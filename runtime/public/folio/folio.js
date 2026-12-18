@@ -312,8 +312,14 @@
   }
   input.oninput = search
   input.onkeydown = e => {
+    if (e.isComposing) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      dialog.close()
+      return
+    }
     const n = results.children.length
-    if (!n || e.isComposing) return
+    if (!n) return
     if (e.key === 'Enter') results.children[active]?.click()
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()

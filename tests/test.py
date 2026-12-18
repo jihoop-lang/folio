@@ -106,6 +106,10 @@ See [the book](README.md#lessons) and [source](../lib/util/item.jhp).
 | :---: | ---: |
 | `a | b` | a \| b |
 
+| Pair | Sum |
+| --- | --- |
+| 1, 2 | 3 |
+
 > <unsafe> & stuff
 
 1. One
@@ -147,6 +151,8 @@ $plain$
                   '```\n$plain$', 'Source https://example.org/blob/main/docs/tables.md v7.3']:
         assert value in table, value
     assert table.count('class="folio-math"') == 1 and "data-mode" not in table
+    assert 'aria-label="Heading · Table 1"' in table
+    assert 'aria-label="Heading · Table 2"' in table
     api = (root / "ko/api/util/item/index.html").read_text()
     assert 'href="../../../api/bool/"' in api and '@std/util/item.jhp' in api
     assert 'href="https://example.org/blob/main/lib/util/item.jhp#L3"' in api

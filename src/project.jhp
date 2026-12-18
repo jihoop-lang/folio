@@ -45,6 +45,7 @@ struct Page {
     body: *Buffer
     first: *Heading
     last: *Heading
+    tables: i64
     math: bool
     module: bool
     prev: *Page

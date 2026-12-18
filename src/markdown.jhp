@@ -170,8 +170,11 @@ fn table_row(page: *Page, line: *Line, rules: *Entry, header: bool) {
 fn render_table(page: *Page, line: *Line) -> *Line {
     let b = page.body
     let rules = cells(page, line.next)
+    page.tables += 1
     add(b, "<div class=\"folio-table\" tabindex=\"0\" role=\"region\" aria-label=\"")
     html(b, page.last.title)
+    add(b, localize(page.book, " · Table ", " · 표 "))
+    add(b, number(page.book.site.a, page.tables))
     add(b, "\"><table><thead>")
     table_row(page, line, rules, true)
     add(b, "</thead><tbody>\n")
