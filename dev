@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+compiler=${JIHOOP:-jihoop}
+"$compiler" build --offline -O3
+case "${1-}" in
+    '') out/folio --version ;;
+    playground)
+        # Compile once for the optional interactive starter, never at page load.
+        root=${2:?usage: ./dev playground /path/to/jihoop}
+        mkdir -p out/playground
+        "$compiler" build --offline -O3 --target wasm32 "$root/compiler/main.jhp" -o out/playground/jihoop.wasm
+        cp "$root/LICENSE" out/playground/jihoop-LICENSE.txt
+        python3 - "$root" <<'PY'
+import json
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+lib = {str(p.relative_to(root)): p.read_text() for p in sorted((root / 'lib').rglob('*.jhp'))}
+Path('out/playground/lib.json').write_text(json.dumps(lib, ensure_ascii=False))
+PY
+        echo "Run and Check enabled in out/playground" ;;
+    test) python3 -B tests/test.py ;;
+    *) echo "usage: ./dev [test | playground /path/to/jihoop]" >&2; exit 2 ;;
+esac

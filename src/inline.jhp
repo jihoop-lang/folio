@@ -1,0 +1,206 @@
+include "project.jhp"
+
+fn slug(a: *Arena, title: *u8) -> *u8 {
+    let b = buffer(a)
+    var i = 0
+    while title[i] != 0 {
+        let c = lower(title[i])
+        if alpha(c) || digit(c) || c >= 128 || c == '-' || c == '_' { emit(b, c) }
+        else if space(c) { emit(b, '-') }
+        i += 1
+    }
+    if b.len == 0 { return "section" }
+    return finish(b)
+}
+
+fn anchor_taken(page: *Page, id: *u8) -> bool {
+    if equal(id, "content") { return true }
+    var h = page.first
+    while h != null {
+        if equal(h.id, id) { return true }
+        h = h.next
+    }
+    return false
+}
+
+fn heading(page: *Page, title: *u8, level: i64) -> *Heading {
+    let a = page.book.site.a
+    let item = alloc(a, size_of(Heading)) as *Heading
+    item.level = level
+    item.title = title
+    item.text = buffer(a)
+    let base = slug(a, title)
+    var id = base
+    var n = 0
+    while anchor_taken(page, id) {
+        n += 1
+        id = join(a, base, join(a, "-", number(a, n)))
+    }
+    item.id = id
+    if page.last == null { page.first = item } else { page.last.next = item }
+    page.last = item
+    return item
+}
+
+fn safe_link(a: *Arena, url: *u8) -> bool {
+    var i = 0
+    var scheme_possible = true
+    while url[i] != 0 {
+        let c = url[i]
+        if c <= 32 || c == 127 || c == '\\' { return false }
+        if scheme_possible && c == ':' {
+            let scheme = ascii_lower(a, substring(a, url, i))
+            if !equal(scheme, "https") && !equal(scheme, "http") && !equal(scheme, "mailto") { return false }
+            scheme_possible = false
+        }
+        if c == '#' || c == '?' || c == '/' { scheme_possible = false }
+        i += 1
+    }
+    return true
+}
+
+fn resolve_url(page: *Page, url: *u8, line: i64) -> *u8 {
+    let site = page.book.site
+    let a = site.a
+    if !safe_link(a, url) { fail_at(page.path, line, "unsupported link destination") }
+    if starts(url, "@/") { return join(a, page.root, url + 2) }
+    if url[0] == '#' || url[0] == '/' || find(url, 0, ":") >= 0 { return url }
+    if starts(url, "../") && (site.repository != null || site.library != null) {
+        var name = url + 3
+        if page.book != site.books && starts(name, "../") { name = name + 3 }
+        if site.library != null && ends(name, ".jhp") {
+            let module = lookup(page.book, name)
+            if module != null && module.module { return join(a, page.up, module.url) }
+        }
+        if site.repository == null { return join(a, page.up, url) }
+        var repo = site.repository
+        let blob = find(repo, 0, "/blob/")
+        if blob >= 0 && ends(name, "/") {
+            repo = join(a, substring(a, repo, blob), join(a, "/tree/", repo + blob + 6))
+        }
+        return join(a, repo, name)
+    }
+    var start = url
+    if starts(start, "./") { start = start + 2 }
+    var i = 0
+    while start[i] != 0 && start[i] != '#' && start[i] != '?' { i += 1 }
+    let file = substring(a, start, i)
+    if ends(file, ".md") && find(file, 0, "/") < 0 {
+        let target = lookup(page.book, file)
+        if target == null { fail_at(page.path, line, join(a, "unknown page ", file)) }
+        let base = if target.prev == null { page.up } else { join(a, page.up, target.url) }
+        return join(a, base, start + i)
+    }
+    if start[0] == '?' { return start }
+    return join(a, page.up, start)
+}
+
+fn math_span(page: *Page, b: *Buffer, formula: *u8, display: bool) {
+    page.math = true
+    if display { add(b, "<div class=\"folio-math\" data-display=\"true\">") }
+    else { add(b, "<span class=\"folio-math\" data-display=\"false\">") }
+    html(b, formula)
+    if display { add(b, "</div>") } else { add(b, "</span>") }
+}
+
+fn delimiter_end(s: *u8, start: i64, token: *u8) -> i64 {
+    var i = start
+    while s[i] != 0 {
+        if s[i] == '\\' && s[i + 1] != 0 { i += 2; continue }
+        if starts(s + i, token) { return i }
+        i += 1
+    }
+    return -1
+}
+
+fn link_end(s: *u8, start: i64) -> i64 {
+    var depth = 1
+    var i = start
+    while s[i] != 0 {
+        if s[i] == '(' { depth += 1 }
+        if s[i] == ')' {
+            depth -= 1
+            if depth == 0 { return i }
+        }
+        i += 1
+    }
+    return -1
+}
+
+fn link_at(page: *Page, b: *Buffer, s: *u8, image: bool, depth: i64, line: i64) -> i64 {
+    let a = page.book.site.a
+    let start = if image { 2 } else { 1 }
+    let mid = delimiter_end(s, start, "]")
+    if mid < 0 || s[mid + 1] != '(' { return 0 }
+    let end = link_end(s, mid + 2)
+    if end < 0 { return 0 }
+    let label = substring(a, s + start, mid - start)
+    let url = resolve_url(page, substring(a, s + mid + 2, end - mid - 2), line)
+    if image {
+        add(b, "<img loading=\"lazy\" src=\"")
+        html(b, url)
+        add(b, "\" alt=\"")
+        html(b, label)
+        add(b, "\">")
+    } else {
+        add(b, "<a href=\"")
+        html(b, url)
+        add(b, "\">")
+        inline_text(page, b, label, depth + 1, false, line)
+        add(b, "</a>")
+    }
+    return end + 1
+}
+
+fn inline_text(page: *Page, b: *Buffer, s: *u8, depth: i64, links: bool, line: i64) {
+    let a = page.book.site.a
+    if depth > 12 { fail_at(page.path, line, "too many nested inline elements") }
+    var i = 0
+    while s[i] != 0 {
+        let c = s[i]
+        if c == '\\' && s[i + 1] != 0 && !alpha(s[i + 1]) && !space(s[i + 1]) {
+            html_char(b, s[i + 1])
+            i += 2
+            continue
+        }
+        if c == 96 {
+            var size = 1
+            while s[i + size] == 96 { size += 1 }
+            let end = find(s, i + size, substring(a, s + i, size))
+            if end > i + size {
+                add(b, "<code>")
+                html(b, substring(a, s + i + size, end - i - size))
+                add(b, "</code>")
+                i = end + size
+                continue
+            }
+        }
+        if links && (c == '[' || (c == '!' && s[i + 1] == '[')) {
+            let n = link_at(page, b, s + i, c == '!', depth, line)
+            if n != 0 { i += n; continue }
+        }
+        if c == '$' && s[i + 1] != '$' && !space(s[i + 1]) {
+            let end = delimiter_end(s, i + 1, "$")
+            if end > i + 1 && !space(s[end - 1]) && !digit(s[end + 1]) {
+                math_span(page, b, substring(a, s + i + 1, end - i - 1), false)
+                i = end + 1
+                continue
+            }
+        }
+        if c == '*' && s[i + 1] != 0 && !space(s[i + 1]) {
+            let strong = s[i + 1] == '*'
+            let marker = if strong { "**" } else { "*" }
+            let size = if strong { 2 } else { 1 }
+            let end = delimiter_end(s, i + size, marker)
+            if end > i + size && !space(s[end - 1]) {
+                add(b, if strong { "<strong>" } else { "<em>" })
+                inline_text(page, b, substring(a, s + i + size, end - i - size), depth + 1, links, line)
+                add(b, if strong { "</strong>" } else { "</em>" })
+                i = end + size
+                continue
+            }
+        }
+        html_char(b, c)
+        i += 1
+    }
+}

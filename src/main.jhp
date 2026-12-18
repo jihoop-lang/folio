@@ -1,0 +1,183 @@
+include "template.jhp"
+include "library.jhp"
+
+fn initialize(a: *Arena, dir: *u8) {
+    let runtime = at(a, parent(a, parent(a, exe_path(a))), "runtime")
+    let starter = at(a, runtime, "starter")
+    let config = at(a, dir, "folio.toml")
+    if kind(a, config) != 0 || kind(a, at(a, dir, "docs")) != 0 || kind(a, at(a, dir, "layout.html")) != 0 {
+        fail_at(dir, 0, "init needs an unused folio.toml, layout.html and docs/ path")
+    }
+    make_dirs(a, dir)
+    if starts(canonical_dir(a, dir), canonical_dir(a, starter)) {
+        fail_at(dir, 0, "cannot initialize inside the starter template")
+    }
+    copy_tree(a, starter, dir, 0)
+    print("Created ")
+    println(config)
+}
+
+fn playground(site: *Site) {
+    let a = site.a
+    if equal(site.playground, "off") { return }
+    if equal(site.playground, "local") {
+        if kind(a, at(a, site.output, "jihoop.wasm")) != FILE || kind(a, at(a, site.output, "lib.json")) != FILE {
+            fail_at(site.output, 0, "playground = \"local\" needs jihoop.wasm and lib.json in the output directory")
+        }
+        return
+    }
+    copy_file(a, at(a, site.playground, "jihoop.wasm"), at(a, site.output, "jihoop.wasm"))
+    copy_file(a, at(a, site.playground, "lib.json"), at(a, site.output, "lib.json"))
+    let license = at(a, site.playground, "jihoop-LICENSE.txt")
+    if kind(a, license) == FILE { copy_file(a, license, at(a, site.output, "jihoop-LICENSE.txt")) }
+    let projects = at(a, site.playground, "projects.json")
+    if kind(a, projects) == FILE { copy_file(a, projects, at(a, site.output, "projects.json")) }
+}
+
+fn protect_input(site: *Site, output: *u8, dir: *u8, recursive: bool) {
+    if dir == null { return }
+    let input = canonical_dir(site.a, dir)
+    if starts(input, output) || (recursive && starts(output, input)) {
+        fail_at(site.output, 0, join(site.a, "output overlaps input directory ", dir))
+    }
+}
+
+fn generate(site: *Site) {
+    let a = site.a
+    if site.layout == null { site.layout = at(a, site.runtime, "starter/layout.html") }
+    let layout = read_text(a, site.layout)
+    let assets = at(a, site.runtime, "public")
+    make_dirs(a, site.output)
+    let output = canonical_dir(a, site.output)
+    protect_input(site, output, site.dir, false)
+    protect_input(site, output, parent(a, site.layout), false)
+    if site.home != null { protect_input(site, output, parent(a, site.home), false) }
+    protect_input(site, output, site.content, false)
+    protect_input(site, output, assets, true)
+    protect_input(site, output, site.public_dir, true)
+    protect_input(site, output, site.library, true)
+    read_books(site)
+    if site.playground == null {
+        let dir = at(a, parent(a, site.runtime), "out/playground")
+        site.playground = if kind(a, dir) == DIR { dir } else { "off" }
+    }
+    var count = 0
+    var book = site.books
+    while book != null {
+        if site.library != null { register_modules(book, "", 0) }
+        var page = book.pages
+        while page != null {
+            if page.module { render_module(page) }
+            else {
+                render_page(page)
+                if site.library != null && equal(page.filename, "api.md") { module_list(page) }
+            }
+            page = page.next
+            count += 1
+        }
+        book = book.next
+    }
+    playground(site)
+    copy_tree(a, assets, site.output, 0)
+    if site.public_dir != null { copy_tree(a, site.public_dir, site.output, 0) }
+    book = site.books
+    while book != null {
+        let base = at(a, site.output, book.route)
+        var page = book.pages
+        while page != null {
+            let html_out = buffer(a)
+            expand(html_out, layout, site.layout, page, 0)
+            let dir = if page.prev == null { base } else { at(a, base, page.url) }
+            save(a, at(a, dir, "index.html"), finish(html_out))
+            page = page.next
+        }
+        save(a, at(a, base, "search.json"), search_index(book))
+        book = book.next
+    }
+    if site.home != null {
+        var home = *site.books.pages
+        home.root = "./"
+        home.up = site.books.route
+        let html_out = buffer(a)
+        expand(html_out, read_text(a, site.home), site.home, &home, 0)
+        save(a, at(a, site.output, "index.html"), finish(html_out))
+        count += 1
+    }
+    print("Built ")
+    print_int(count)
+    print(" pages in ")
+    println(site.output)
+}
+
+fn preview(site: *Site, argc: i64, argv: **u8) {
+    let a = site.a
+    let env = argv + argc + 1
+    let args = alloc(a, (argc + 10) * size_of(*u8)) as **u8
+    args[0] = "python3"
+    args[1] = at(a, site.runtime, "serve.py")
+    args[2] = site.output
+    args[3] = site.dir
+    args[4] = site.content
+    args[5] = if site.public_dir == null { "" } else { site.public_dir }
+    args[6] = if site.library == null { "" } else { site.library }
+    args[7] = site.runtime
+    args[8] = exe_path(a)
+    args[9] = "build"
+    var j = 2
+    while j < argc { args[j + 8] = argv[j]; j += 1 }
+    var k = 0
+    while env[k] != null {
+        if starts(env[k], "PATH=") {
+            let s = env[k] + 5
+            var i = 0
+            while s[i] != 0 {
+                let start = i
+                while s[i] != 0 && s[i] != ':' { i += 1 }
+                if i > start {
+                    let fd = os_open(at(a, substring(a, s + start, i - start), "python3"))
+                    if fd >= 0 { os_exec(fd, "", args, env); os_close(fd) }
+                }
+                if s[i] != 0 { i += 1 }
+            }
+        }
+        k += 1
+    }
+    fatal("folio dev needs python3 on PATH")
+}
+
+fn usage(fd: i64) {
+    put(fd, "Usage: folio init [DIR]\n")
+    put(fd, "       folio build [folio.toml] [--out DIR] [--runtime DIR] [--release VERSION]\n")
+    put(fd, "       folio dev [folio.toml] [same options]\n")
+    put(fd, "       folio --version\n")
+}
+
+fn main(argc: i64, argv: **u8) -> i64 {
+    let a = arena()
+    if argc < 2 || equal(argv[1], "--help") { usage(1); return 0 }
+    if equal(argv[1], "--version") { println("folio 0.1.0"); return 0 }
+    if equal(argv[1], "init") && argc <= 3 {
+        if argc == 3 && argv[2][0] == '-' { usage(2); return 2 }
+        initialize(a, if argc == 3 { argv[2] } else { "." })
+        return 0
+    }
+    let dev = equal(argv[1], "dev")
+    if !dev && !equal(argv[1], "build") { usage(2); return 2 }
+    var i = 2
+    var path: *u8 = "folio.toml"
+    if i < argc && argv[i][0] != '-' { path = argv[i]; i += 1 }
+    let site = read_config(a, path)
+    while i < argc {
+        if i + 1 >= argc { usage(2); return 2 }
+        let value = argv[i + 1]
+        if equal(argv[i], "--out") { site.output = value }
+        else if equal(argv[i], "--runtime") { site.runtime = value }
+        else if equal(argv[i], "--release") { site.release = value }
+        else { usage(2); return 2 }
+        i += 2
+    }
+    generate(site)
+    if dev { preview(site, argc, argv) }
+    release(a)
+    return 0
+}

@@ -1,0 +1,339 @@
+(() => {
+  const {root, book} = document.currentScript.dataset
+  const t = (en, ko) => document.documentElement.lang === 'ko' ? ko : en
+  const element = (tag, className, text) => {
+    const node = document.createElement(tag)
+    if (className) node.className = className
+    if (text != null) node.textContent = text
+    return node
+  }
+  const icons = {
+    copy: 'M8 8h12v13H8zM15 5V3H3v13h2',
+    reset: 'M3 4v6h6M3.5 10a9 9 0 1 1 1 7',
+    check: 'm4 12 5 5 11-11',
+    run: 'M6 4v16l13-8z',
+    stop: 'M5 5h14v14H5z',
+    close: 'M5 5l14 14M19 5 5 19'
+  }
+  function label(button, icon, text, show = false) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    const path = document.createElementNS(svg.namespaceURI, 'path')
+    path.setAttribute('d', icons[icon])
+    if (icon === 'run' || icon === 'stop') path.setAttribute('fill', 'currentColor')
+    svg.setAttribute('aria-hidden', 'true')
+    svg.setAttribute('viewBox', '0 0 24 24')
+    svg.append(path)
+    button.replaceChildren(svg)
+    button.title = text
+    button.setAttribute('aria-label', text)
+    if (show) button.append(text)
+  }
+
+  // Static builds can typeset at build time. Other builds load local KaTeX
+  // only on pages with formulas. Shell examples and code are never scanned.
+  for (const math of document.querySelectorAll('.folio-math')) {
+    if (!window.katex || math.querySelector('.katex')) continue
+    katex.render(math.textContent, math, {
+      displayMode: math.dataset.display === 'true', throwOnError: false, trust: false
+    })
+  }
+
+  for (const signature of document.querySelectorAll('.folio-signature code')) {
+    FolioJihoop.highlight(signature.textContent, signature)
+  }
+
+  const runner = FolioJihoop.runner(root + 'worker.js')
+  for (const block of document.querySelectorAll('.folio-block')) {
+    const {lang, mode, project} = block.dataset
+    const pre = block.querySelector('pre')
+    const code = pre.querySelector('code')
+    const original = code.textContent.replace(/\n$/, '')
+    const bar = element('div', 'folio-bar')
+    const title = element('span', '', lang)
+    const copy = element('button')
+    const copyName = t('Copy code', '코드 복사')
+    label(copy, 'copy', copyName)
+    bar.append(title, copy)
+    block.prepend(bar)
+    let editor, revert
+    copy.onclick = async () => {
+      const value = editor ? editor.value : original
+      try {
+        await navigator.clipboard.writeText(value)
+        label(copy, 'check', t('Copied', '복사됨'))
+        clearTimeout(revert)
+        revert = setTimeout(() => label(copy, 'copy', copyName), 1400)
+      } catch {
+        window.prompt(copyName, value)
+      }
+    }
+    if (!mode) {
+      if (lang === 'jihoop') FolioJihoop.highlight(original, code)
+      continue
+    }
+
+    const check = mode === 'check'
+    const action = check ? t('Check', '검사') : t('Run', '실행')
+    const reset = element('button', 'folio-reset')
+    const go = element('button', 'folio-go')
+    label(reset, 'reset', t('Reset code', '코드 초기화'))
+    bar.insertBefore(reset, copy)
+    bar.append(go)
+    const area = element('div', 'folio-editor')
+    const numbers = element('pre', 'folio-lines')
+    numbers.setAttribute('aria-hidden', 'true')
+    pre.setAttribute('aria-hidden', 'true')
+    editor = element('textarea')
+    editor.value = original
+    editor.wrap = 'off'
+    editor.spellcheck = false
+    editor.setAttribute('autocapitalize', 'off')
+    editor.setAttribute('autocorrect', 'off')
+    editor.setAttribute('aria-label', check ? t('jihoop proof', 'jihoop 증명') : t('jihoop program', 'jihoop 프로그램'))
+    const output = element('pre', 'folio-output')
+    output.setAttribute('aria-live', 'polite')
+    area.append(numbers, pre, editor)
+    block.append(area, output)
+    let running = false
+    function busy(value) {
+      running = value
+      label(go, value ? 'stop' : mode, value ? t('Stop', '중지') : action, true)
+      go.title += ' (Ctrl/⌘ + Enter)'
+      go.classList.toggle('busy', value)
+      output.setAttribute('aria-busy', String(value))
+    }
+    function show(text, state = '') {
+      output.hidden = !text
+      output.textContent = text
+      output.dataset.state = state
+    }
+    function execute() {
+      if (running) return runner.stop()
+      busy(true)
+      show(check ? t('Checking…', '검사 중…') : t('Compiling…', '컴파일 중…'))
+      runner.start({source: editor.value, mode, project}, result => {
+        busy(false)
+        if (result.stopped) return show(t('Stopped.', '중지했습니다.'))
+        if (result.timeout) return show(t('Stopped after 10 seconds.', '10초가 지나 중지했습니다.'), 'error')
+        if (result.error) return show(result.output || t('Compiler failed.', '컴파일러 오류'), 'error')
+        if (check) return show(t('✓ Type check passed.', '✓ 타입 검사를 통과했습니다.'), 'success')
+        const status = 'exit ' + result.status
+        const text = result.output.trimEnd()
+        show(result.status && text ? text + '\n' + status : text || status, result.status ? 'error' : 'success')
+      })
+    }
+    function scroll() {
+      pre.scrollTop = numbers.scrollTop = editor.scrollTop
+      pre.scrollLeft = editor.scrollLeft
+    }
+    function paint() {
+      if (running) runner.stop()
+      const value = editor.value
+      const count = value.split('\n').length
+      area.style.setProperty('--rows', Math.min(21, Math.max(3, count)))
+      numbers.textContent = Array.from({length: count}, (_, i) => i + 1).join('\n')
+      FolioJihoop.highlight(value + '\n', code)
+      reset.disabled = value === original
+      show('')
+      scroll()
+    }
+    reset.onclick = () => {
+      editor.value = original
+      editor.scrollTop = editor.scrollLeft = 0
+      paint()
+      editor.focus({preventScroll: true})
+    }
+    go.onclick = execute
+    editor.onkeydown = e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault()
+        execute()
+      }
+    }
+    editor.onscroll = scroll
+    editor.oninput = paint
+    busy(false)
+    paint()
+  }
+
+  // Long formulas and output need to be keyboard-scrollable, but short
+  // examples should not add redundant tab stops.
+  const scrollAreas = new ResizeObserver(records => {
+    for (const {target} of records) {
+      if (target.scrollWidth > target.clientWidth || target.scrollHeight > target.clientHeight) {
+        target.tabIndex = 0
+      } else {
+        target.removeAttribute('tabindex')
+      }
+    }
+  })
+  for (const area of document.querySelectorAll('div.folio-math, .folio-block>pre, .folio-table')) {
+    scrollAreas.observe(area)
+  }
+  const translations = [...document.querySelectorAll('a.folio-locale[data-sections]')]
+  if (translations.length) {
+    const sections = [...document.querySelectorAll('article :is(h1,h2,h3,h4,h5,h6)[id]')]
+    function syncLinks() {
+      let hash
+      try { hash = decodeURIComponent(location.hash.slice(1)) } catch {}
+      const index = sections.findIndex(h => h.id === hash)
+      for (const link of translations) {
+        link.hash = link.dataset.sections.split(' ')[index] || ''
+      }
+    }
+    addEventListener('hashchange', syncLinks)
+    syncLinks()
+  }
+
+  function reveal(link, nav) {
+    const bounds = nav.getBoundingClientRect()
+    const item = link.getBoundingClientRect()
+    if (item.bottom > bounds.bottom) nav.scrollTop += item.bottom - bounds.bottom + 48
+    if (item.top < bounds.top) nav.scrollTop -= bounds.top - item.top + 48
+  }
+  const menu = document.querySelector('details.folio-menu')
+  if (menu) {
+    const mobile = matchMedia('(max-width: 880px)')
+    const adapt = () => {
+      menu.open = !mobile.matches
+      const active = menu.querySelector('[aria-current=page]')
+      if (active && menu.open) reveal(active, menu.querySelector('nav'))
+    }
+    mobile.addEventListener('change', adapt)
+    adapt()
+  }
+  const links = [...document.querySelectorAll('.folio-rail nav a[href^="#"]')]
+  const headings = links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))))
+  let current
+  function track() {
+    const bottom = document.documentElement.scrollHeight - scrollY - innerHeight < 2
+    const position = bottom && scrollY > 0 ? headings.length - 1
+      : headings.findLastIndex(h => h && h.getBoundingClientRect().top < 130)
+    const link = links[position]
+    if (current === link) return
+    current?.removeAttribute('aria-current')
+    link?.setAttribute('aria-current', 'location')
+    if (link) reveal(link, link.parentElement)
+    else links[0].parentElement.scrollTop = 0
+    current = link
+  }
+  if (links.length) {
+    addEventListener('scroll', track, {passive: true})
+    track()
+  }
+
+  const triggers = [...document.querySelectorAll('button.folio-search')]
+  if (!triggers.length) return
+  const dialog = element('dialog', 'folio-dialog')
+  const close = element('button')
+  const input = element('input')
+  const results = element('div', 'folio-results')
+  const message = element('p')
+  const row = element('div', 'folio-query')
+  message.setAttribute('role', 'status')
+  label(close, 'close', t('Close', '닫기'))
+  close.onclick = () => dialog.close()
+  input.type = 'search'
+  input.placeholder = t('Search the manual', '문서 전체 검색')
+  input.setAttribute('aria-label', input.placeholder)
+  dialog.setAttribute('aria-label', input.placeholder)
+  row.append(input, close)
+  dialog.append(row, message, results)
+  document.body.append(dialog)
+  let entries, loading, active = -1
+  function select(index) {
+    const list = results.children
+    if (list[active]) list[active].classList.remove('selected')
+    active = index
+    if (list[active]) {
+      list[active].classList.add('selected')
+      list[active].scrollIntoView({block: 'nearest'})
+    }
+  }
+  function search() {
+    if (!entries) return
+    const query = input.value.trim().toLowerCase()
+    const terms = query.split(/\s+/)
+    results.replaceChildren()
+    active = -1
+    if (!query) {
+      message.textContent = t('Search by topic, code or theorem name.', '주제, 코드 또는 정리 이름을 입력하세요.')
+      return
+    }
+    const matches = []
+    for (const e of entries) {
+      if (!terms.every(term => e.content.includes(term))) continue
+      const h = e.heading.toLowerCase()
+      const score = h === query ? 6 : h.startsWith(query) ? 5 : h.includes(query) ? 4
+        : e.page.toLowerCase().includes(query) ? 3 : e.content.includes(query) ? 2 : 1
+      matches.push({e, score})
+    }
+    matches.sort((a, b) => b.score - a.score)
+    message.textContent = matches.length > 50 ? t('First 50 of ' + matches.length + ' results', matches.length + '개 중 처음 50개')
+      : matches.length ? t(matches.length + ' results', matches.length + '개 항목')
+      : t('No matches. Try a different phrase.', '검색 결과가 없습니다. 다른 표현을 입력해 보세요.')
+    for (const {e} of matches.slice(0, 50)) {
+      const a = element('a')
+      a.href = book + e.url
+      a.onclick = () => dialog.close()
+      if (e.heading !== e.page) a.append(element('small', '', e.page))
+      a.append(element('strong', '', e.heading))
+      const at = e.clean.toLowerCase().indexOf(terms[0])
+      const start = Math.max(0, at - 45)
+      const snippet = e.clean.slice(start, start + 150)
+      a.append(element('span', '', (start ? '…' : '') + snippet + (start + 150 < e.clean.length ? '…' : '')))
+      results.append(a)
+    }
+    results.scrollTop = 0
+    select(0)
+  }
+  async function open() {
+    if (!dialog.open) dialog.showModal()
+    input.focus()
+    input.select()
+    if (!entries && !loading) {
+      loading = true
+      message.textContent = t('Loading…', '불러오는 중…')
+      try {
+        const response = await fetch(book + 'search.json')
+        if (!response.ok) throw Error()
+        entries = (await response.json()).map(e => ({
+          ...e,
+          content: [e.page, e.heading, e.text].join(' ').toLowerCase(),
+          clean: e.text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[\x60*]/g, '').replace(/\s+/g, ' ')
+        }))
+      } catch {
+        message.textContent = t('Search unavailable. Reopen to retry.', '색인을 불러오지 못했습니다. 다시 열어 보세요.')
+      } finally {
+        loading = false
+      }
+    }
+    search()
+  }
+  input.oninput = search
+  input.onkeydown = e => {
+    const n = results.children.length
+    if (!n || e.isComposing) return
+    if (e.key === 'Enter') results.children[active]?.click()
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    e.preventDefault()
+    select((active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n)
+  }
+  dialog.onclick = e => {
+    if (e.target === dialog) {
+      const r = dialog.getBoundingClientRect()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close()
+    }
+  }
+  for (const button of triggers) {
+    button.hidden = false
+    button.onclick = open
+  }
+  document.addEventListener('keydown', e => {
+    if (dialog.open || e.target.closest('textarea,input,[contenteditable]')) return
+    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+      e.preventDefault()
+      open()
+    }
+  })
+})()

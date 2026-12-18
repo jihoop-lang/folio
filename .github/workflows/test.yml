@@ -1,0 +1,27 @@
+name: Build and test Folio
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jihoop-lang/jihoop
+          ref: db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4
+          path: out/toolchain
+          persist-credentials: false
+      - name: Bootstrap jihoop and test static and interactive builds
+        run: |
+          ./out/toolchain/dev
+          export JIHOOP="$PWD/out/toolchain/out/jihoop"
+          ./dev test
+          ./dev playground out/toolchain
+          ./dev test

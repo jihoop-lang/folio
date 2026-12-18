@@ -1,0 +1,249 @@
+include "markdown.jhp"
+
+// Optional @std reference. Keep generated modules out of chapter navigation,
+// but use the same templates, heading links, localization and search index.
+fn register_modules(book: *Book, relative: *u8, level: i64) {
+    let site = book.site
+    let a = site.a
+    if level == 0 && lookup(book, "api.md") == null {
+        fail_at(site.config, 0, "library needs an api.md landing page")
+    }
+    if level > 24 { fail_at(relative, 0, "too many library subdirectories") }
+    let dir = at(a, site.library, relative)
+    let head = entries(a, dir)
+    var entry = head
+    while entry != null {
+        let name = entry.name
+        entry = entry.next
+        if !ends(name, ".jhp") { continue }
+        let rel = join(a, relative, name)
+        let stem = substring(a, rel, length(rel) - 4)
+        let p = alloc(a, size_of(Page)) as *Page
+        p.module = true
+        p.book = book
+        p.path = at(a, site.library, rel)
+        p.filename = at(a, basename(a, site.library), rel)
+        p.title = join(a, "@std/", rel)
+        p.label = name
+        p.group = localize(book, "Standard library", "표준 라이브러리")
+        p.url = join(a, "api/", join(a, stem, "/"))
+        p.up = "../../"
+        var i = 0
+        while i < level { p.up = join(a, "../", p.up); i += 1 }
+        p.root = if equal(book.root, "./") { p.up } else { join(a, p.up, book.root) }
+        p.prev = book.last
+        book.last.next = p
+        book.last = p
+        p.body = buffer(a)
+    }
+    entry = head
+    while entry != null {
+        if kind(a, at(a, dir, entry.name)) == DIR {
+            register_modules(book, join(a, relative, join(a, entry.name, "/")), level + 1)
+        }
+        entry = entry.next
+    }
+}
+
+fn module_list(page: *Page) {
+    let a = page.book.site.a
+    let b = page.body
+    var group: *u8 = ""
+    var p = page.book.pages
+    while p != null {
+        if p.module {
+            let dir = parent(a, p.title)
+            if !equal(dir, group) {
+                if group[0] != 0 { add(b, "</ul>\n") }
+                let h = heading(page, dir, 2)
+                add(b, "<h2 id=\"")
+                html(b, h.id)
+                add(b, "\">")
+                html(b, dir)
+                add(b, "</h2>\n<ul class=\"folio-modules\">\n")
+                group = dir
+            }
+            add(b, "<li><a href=\"")
+            html(b, page.up)
+            html(b, p.url)
+            add(b, "\">")
+            html(b, p.label)
+            add(b, "</a></li>\n")
+            index_text(page, p.label)
+        }
+        p = p.next
+    }
+    if group[0] != 0 { add(b, "</ul>\n") }
+}
+
+// Only source declarations are indexed. This is a reader for jihoop
+// signatures, not an elaborator. Keep constructors on records and HITs.
+fn declaration(s: *u8) -> bool {
+    return starts(s, "def ") || starts(s, "fn ") || starts(s, "theorem ") ||
+        starts(s, "opaque ") || starts(s, "hit ") || starts(s, "type ") ||
+        starts(s, "struct ") || starts(s, "const ")
+}
+
+fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
+    let b = buffer(a)
+    let body = equal(keyword, "struct") || equal(keyword, "hit")
+    if equal(keyword, "const") || equal(keyword, "type") { return line.text }
+    var cur = line
+    var braces = 0
+    var parens = 0
+    while cur != null {
+        let s = if cur == line { trim(a, cur.text) } else { cur.text }
+        var i = 0
+        while s[i] != 0 {
+            let c = s[i]
+            if c == '/' && s[i + 1] == '/' { break }
+            if c == '(' || c == '[' { parens += 1 }
+            if c == ')' || c == ']' { parens -= 1 }
+            if c == '{' {
+                if !body && parens == 0 && braces == 0 && (i == 0 || s[i - 1] != '.') {
+                    var result = trim(a, finish(b))
+                    if ends(result, " by") { result = substring(a, result, length(result) - 3) }
+                    return result
+                }
+                braces += 1
+            }
+            emit(b, c)
+            if c == '}' {
+                braces -= 1
+                if body && braces == 0 && parens == 0 { return finish(b) }
+            }
+            i += 1
+        }
+        push(b, 10)
+        cur = cur.next
+    }
+    fail_at("missing declaration body", line.index, line.text)
+    return null
+}
+
+fn source_link(p: *Page, n: i64) {
+    let site = p.book.site
+    let b = p.body
+    if site.repository == null { return }
+    add(b, "<a class=\"folio-source\" href=\"")
+    html(b, site.repository)
+    html(b, p.filename)
+    add(b, "#L")
+    add(b, number(site.a, n))
+    add(b, "\">")
+    add(b, localize(p.book, "Source", "소스"))
+    add(b, "</a>")
+}
+
+fn render_declaration(p: *Page, line: *Line, comment: *Buffer) {
+    let a = p.book.site.a
+    let b = p.body
+    let s = trim(a, line.text)
+    let end = find(s, 0, " ")
+    let keyword = substring(a, s, end)
+    let rest = trim(a, s + end + 1)
+    var i = 0
+    while alpha(rest[i]) || digit(rest[i]) || rest[i] == '_' { i += 1 }
+    if i == 0 { fail_at(p.path, line.index, "expected a declaration name") }
+    let name = substring(a, rest, i)
+    let h = heading(p, name, 2)
+    add(b, "<h2 class=\"folio-decl\" id=\"")
+    html(b, h.id)
+    add(b, "\"><a href=\"#")
+    html(b, h.id)
+    add(b, "\">")
+    html(b, name)
+    add(b, "</a>")
+    source_link(p, line.index)
+    add(b, "</h2>\n")
+    if comment.len != 0 {
+        add(b, "<p>")
+        html(b, finish(comment))
+        add(b, "</p>\n")
+        index_text(p, finish(comment))
+    }
+    let sig = signature(a, line, keyword)
+    add(b, "<pre class=\"folio-signature\"><code>")
+    html(b, sig)
+    add(b, "</code></pre>\n")
+    index_text(p, sig)
+}
+
+fn module_import(p: *Page, s: *u8) {
+    let a = p.book.site.a
+    let b = p.body
+    let end = find(s, 9, "\"")
+    if end < 0 { return }
+    var file = substring(a, s + 9, end - 9)
+    var dir = parent(a, p.filename)
+    while starts(file, "../") { dir = parent(a, dir); file = file + 3 }
+    if starts(file, "./") { file = file + 2 }
+    let imported = lookup(p.book, at(a, dir, file))
+    if imported == null || !imported.module { return }
+    add(b, "<li><a href=\"")
+    html(b, p.up)
+    html(b, imported.url)
+    add(b, "\">")
+    html(b, imported.title)
+    add(b, "</a></li>\n")
+}
+
+fn render_module(p: *Page) {
+    let a = p.book.site.a
+    let b = p.body
+    let h = heading(p, p.title, 1)
+    add(b, "<h1 class=\"folio-path\" id=\"")
+    html(b, h.id)
+    add(b, "\">")
+    html(b, p.title)
+    add(b, "</h1>\n<p><a href=\"")
+    html(b, p.up)
+    add(b, "api/\">")
+    add(b, localize(p.book, "All modules", "전체 모듈"))
+    add(b, "</a></p>\n<div class=\"folio-block\" data-lang=\"jihoop\"><pre><code>include &quot;")
+    html(b, p.title)
+    add(b, "&quot;\n</code></pre></div>\n")
+    let first = lines(a, read_text(a, p.path))
+    var line = first
+    while line != null && !declaration(line.text) && !starts(trim(a, line.text), "hit ") {
+        line = line.next
+    }
+    let imports_only = line == null
+    line = first
+    var imports = false
+    while line != null {
+        if starts(line.text, "include \"") {
+            if !imports {
+                add(b, "<details class=\"folio-imports\"")
+                if imports_only { add(b, " open") }
+                add(b, "><summary>")
+                add(b, localize(p.book, "Direct imports", "직접 가져오는 모듈"))
+                add(b, "</summary><ul>")
+                imports = true
+            }
+            module_import(p, line.text)
+        }
+        line = line.next
+    }
+    if imports { add(b, "</ul></details>") }
+    var comment = buffer(a)
+    line = first
+    while line != null {
+        let s = trim(a, line.text)
+        if starts(s, "//") {
+            if comment.len != 0 { emit(comment, ' ') }
+            add(comment, trim(a, s + 2))
+        } else {
+            if declaration(line.text) || starts(s, "hit ") {
+                render_declaration(p, line, comment)
+            } else if comment.len != 0 && (line.next == null || starts(s, "include ") || starts(s, "mutual ")) {
+                add(b, "<p>")
+                html(b, finish(comment))
+                add(b, "</p>\n")
+                index_text(p, finish(comment))
+            }
+            comment = buffer(a)
+        }
+        line = line.next
+    }
+}

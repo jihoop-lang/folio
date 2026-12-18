@@ -1,0 +1,175 @@
+include "text.jhp"
+
+fn at(a: *Arena, dir: *u8, path: *u8) -> *u8 {
+    if path[0] == '/' || dir[0] == 0 || equal(dir, ".") { return path }
+    if ends(dir, "/") { return join(a, dir, path) }
+    return join(a, dir, join(a, "/", path))
+}
+
+fn parent(a: *Arena, path: *u8) -> *u8 {
+    var n = length(path)
+    while n > 1 && path[n - 1] == '/' { n -= 1 }
+    while n > 0 && path[n - 1] != '/' { n -= 1 }
+    if n == 0 { return "." }
+    if n == 1 { return "/" }
+    return substring(a, path, n - 1)
+}
+
+fn basename(a: *Arena, path: *u8) -> *u8 {
+    var end = length(path)
+    while end > 0 && path[end - 1] == '/' { end -= 1 }
+    var i = end
+    while i > 0 && path[i - 1] != '/' { i -= 1 }
+    return substring(a, path + i, end - i)
+}
+
+fn exe_path(a: *Arena) -> *u8 {
+    let dest = alloc(a, 4097)
+    let n = os_readlink("/proc/self/exe", dest, 4096)
+    if n <= 0 || n >= 4096 { fatal("cannot locate executable") }
+    return dest
+}
+
+const DIR: i64 = 0x4000
+const FILE: i64 = 0x8000
+
+fn kind(a: *Arena, path: *u8) -> i64 {
+    let stat = alloc(a, 144) as *i64
+    let n = os_stat(path, stat, 0x100)
+    if n == -2 { return 0 }
+    if n < 0 { fail_at(path, 0, "cannot inspect file") }
+    return stat[3] & 0xf000
+}
+
+fn load_bytes(a: *Arena, path: *u8) -> *Buffer {
+    if kind(a, path) != FILE { fail_at(path, 0, "expected a regular file") }
+    let fd = os_open(path)
+    if fd < 0 { fail_at(path, 0, "cannot open file") }
+    let b = buffer(a)
+    while true {
+        reserve(b, 8192)
+        let n = os_read(fd, b.data + b.len, 8192)
+        if n == -4 { continue }
+        if n < 0 { fail_at(path, 0, "read failed") }
+        if n == 0 { break }
+        b.len += n
+        if b.len > 67108864 { fail_at(path, 0, "file exceeds 64 MiB") }
+    }
+    os_close(fd)
+    return b
+}
+
+fn read_text(a: *Arena, path: *u8) -> *u8 {
+    let b = load_bytes(a, path)
+    let text = finish(b)
+    if length(text) != b.len { fail_at(path, 0, "unexpected zero byte") }
+    if starts(text, "\xef\xbb\xbf") { return text + 3 }
+    return text
+}
+
+// Use the normal umask for web content. The stdlib's create and mkdir
+// intentionally produce private Linux files.
+fn make_dirs(a: *Arena, dir: *u8) {
+    if dir[0] == 0 { fatal("empty directory name") }
+    let existing = kind(a, dir)
+    if existing == DIR { return }
+    if existing != 0 { fail_at(dir, 0, "expected a directory") }
+    let up = parent(a, dir)
+    if equal(up, dir) { fail_at(dir, 0, "bad directory name") }
+    make_dirs(a, up)
+    let nr = if HOST_TARGET == 1 { 258 } else { 34 }
+    if syscall(nr, -100, dir, 0o755) != 0 && kind(a, dir) != DIR {
+        fail_at(dir, 0, "cannot create directory")
+    }
+}
+
+// Include the trailing separator to compare directories by component.
+// Like exe_path, this uses procfs to resolve ".." and aliases.
+fn canonical_dir(a: *Arena, dir: *u8) -> *u8 {
+    if kind(a, dir) != DIR { fail_at(dir, 0, "expected a directory") }
+    let fd = os_open(dir)
+    if fd < 0 { fail_at(dir, 0, "cannot open directory") }
+    let path = alloc(a, 4097)
+    let n = os_readlink(join(a, "/proc/self/fd/", number(a, fd)), path, 4096)
+    os_close(fd)
+    if n <= 0 || n >= 4096 { fail_at(dir, 0, "cannot resolve directory") }
+    return if n == 1 { path } else { join(a, path, "/") }
+}
+
+fn write_bytes(a: *Arena, path: *u8, data: *u8, size: i64) {
+    make_dirs(a, parent(a, path))
+    let tmp = join(a, path, join(a, ".folio-", number(a, os_id())))
+    let nr = if HOST_TARGET == 1 { 257 } else { 56 }
+    let fd = syscall(nr, -100, tmp, 0xc1, 0o644)
+    if fd < 0 { fail_at(path, 0, "cannot stage output") }
+    let ok = write_all(fd, data, size)
+    if os_close(fd) != 0 || !ok || os_rename(tmp, path) != 0 {
+        os_unlink(tmp)
+        fail_at(path, 0, "cannot write output")
+    }
+}
+
+fn save(a: *Arena, path: *u8, s: *u8) { write_bytes(a, path, s, length(s)) }
+
+struct Entry {
+    name: *u8
+    next: *Entry
+}
+
+fn before(s: *u8, t: *u8) -> bool {
+    var i = 0
+    while s[i] != 0 && s[i] == t[i] { i += 1 }
+    return s[i] < t[i]
+}
+
+// Linux getdents64 has the same record layout on x86-64 and AArch64.
+fn entries(a: *Arena, dir: *u8) -> *Entry {
+    if kind(a, dir) != DIR { fail_at(dir, 0, "expected a directory") }
+    let fd = os_open(dir)
+    if fd < 0 { fail_at(dir, 0, "cannot open directory") }
+    var head: *Entry = null
+    let data = alloc(a, 8192)
+    let nr = if HOST_TARGET == 1 { 217 } else { 61 }
+    while true {
+        let n = syscall(nr, fd, data, 8192)
+        if n == -4 { continue }
+        if n < 0 { fail_at(dir, 0, "cannot list directory") }
+        if n == 0 { break }
+        var i = 0
+        while i < n {
+            let p = data + i
+            let size = p[16] as i64 + 256 * (p[17] as i64)
+            if size < 20 || i + size > n { fail_at(dir, 0, "invalid directory entry") }
+            i += size
+            let name = p + 19
+            if name[0] == '.' { continue }
+            let entry = alloc(a, size_of(Entry)) as *Entry
+            entry.name = substring(a, name, length(name))
+            var link = &head
+            while *link != null && before((*link).name, name) { link = &(*link).next }
+            entry.next = *link
+            *link = entry
+        }
+    }
+    os_close(fd)
+    return head
+}
+
+fn copy_file(a: *Arena, src: *u8, dst: *u8) {
+    let scratch = arena()
+    let b = load_bytes(scratch, src)
+    write_bytes(a, dst, b.data, b.len)
+    release(scratch)
+}
+
+fn copy_tree(a: *Arena, src: *u8, dst: *u8, depth: i64) {
+    if depth > 32 { fail_at(src, 0, "asset tree too deep") }
+    var item = entries(a, src)
+    while item != null {
+        let from = at(a, src, item.name)
+        let to = at(a, dst, item.name)
+        if kind(a, from) == DIR { copy_tree(a, from, to, depth + 1) }
+        else { copy_file(a, from, to) }
+        item = item.next
+    }
+}

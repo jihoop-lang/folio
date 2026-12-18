@@ -1,0 +1,100 @@
+# Folio
+
+[English](README.md) · [jihoop 한국어 문서](https://jihoop-lang.github.io/jihoop/docs/ko/) · [실행과 증명 실습](https://jihoop-lang.github.io/jihoop/docs/ko/start/)
+
+Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. 파서와 HTML
+생성기, 템플릿, 링크 처리, 검색 색인, 표준 라이브러리 레퍼런스 생성을
+[jihoop으로 구현](src/main.jhp)했습니다. 수식을 적고 독자가 브라우저에서
+직접 실행하거나 증명을 검사할 수 있는 예제를 넣을 수 있습니다.
+
+## 첫 사이트 만들기
+
+리눅스 x86-64와 AArch64에서 사용할 수 있습니다. 명령줄에서 `jihoop`을
+이미 쓸 수 있다면 `./dev`로 Folio만 빌드해도 됩니다. 실행기까지 포함해
+처음부터 준비하려면 두 저장소를 나란히 내려받으세요.
+
+```sh
+git clone https://github.com/jihoop-lang/jihoop.git
+git clone https://github.com/jihoop-lang/folio.git
+./jihoop/dev
+cd folio
+export JIHOOP="$PWD/../jihoop/out/jihoop"
+./dev playground ../jihoop
+out/folio init out/notes
+out/folio dev out/notes/folio.toml
+```
+
+[미리보기](http://127.0.0.1:4173/)를 열고 `out/notes/docs/README.md`를 고쳐
+저장하면 페이지가 갱신됩니다. `FOLIO_PORT`로 포트를 바꿀 수 있습니다.
+미리보기와 실행기 준비에는 Python 3.9 이상이 필요합니다.
+
+`out/notes/folio.toml`에 `languages = "ko"`를 추가하면 기본 인터페이스가
+한국어로 바뀝니다. `languages = "en ko"`라면 영문 파일과 같은 이름으로
+한국어 파일을 `docs/ko/`에 두세요. 장별로 언어를 전환할 수 있습니다.
+각 언어의 목차는 해당 디렉터리의 `README.md`에서 가져옵니다.
+
+## 수식과 실습 넣기
+
+다음 내용을 `out/notes/docs/logic.md`로 저장해 보세요.
+
+````md
+# 논리
+
+## 두 번 부정하기
+
+불 값 $x$를 두 번 부정하면 원래 값으로 돌아옵니다.
+
+$$
+\neg(\neg x) = x
+$$
+
+```jihoop check
+theorem twice : (x: Bool) -> Path(Bool, !(!x), x) by {
+    intro x
+    cases x
+    refl
+}
+```
+
+```jihoop run
+include "@std/io.jhp"
+
+fn main() { println("안녕, Folio!") }
+```
+````
+
+`docs/README.md`의 `##` 제목 아래에 `- [논리](logic.md)`를 추가하면 목차에서
+순서를 정할 수 있습니다. `/`나 Ctrl+K로 이 책에서 내용을 검색합니다.
+
+`jihoop run`은 프로그램을 컴파일해 실행하고 `jihoop check`는 소스를
+검사합니다. 각 블록은 독립된 파일입니다. `refl`을 지우고 Ctrl+Enter 또는
+Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 예제를
+읽고 복사할 수 있습니다. 실행기를 준비하지 않은 경우에도 코드는 보입니다.
+
+컴파일러는 실행이나 검사를 요청할 때 브라우저가 불러옵니다. 워커 안의
+임시 파일 시스템에서 오프라인으로 동작하며 10초 또는 출력 64 KiB에서
+중지합니다. 여러 파일이 필요한 예제는 [프로젝트 설정](README.md#write-a-lesson)을
+참고하세요.
+
+## 배포하기
+
+Ctrl+C로 미리보기를 종료하고 다음을 실행합니다.
+
+```sh
+out/folio build out/notes/folio.toml
+node runtime/typeset.cjs out/notes/dist
+```
+
+`out/notes/dist/`의 내용을 정적 웹 서버에 올리면 됩니다. 상대 경로를
+사용하므로 하위 경로에서도 동작합니다. 배포할 때는 이전 빌드에만 있던
+파일이 남지 않도록 `--out DIR`로 새 출력 디렉터리를 지정하세요.
+
+두 번째 명령은 선택 사항입니다. 빌드할 때 KaTeX 수식을 HTML과 MathML로
+변환하면 자바스크립트를 끈 독자도 수식을 볼 수 있습니다. 생략하면 해당
+페이지에서 사이트에 포함된 KaTeX로 수식을 표시합니다. 지원하는 범위는
+Markdown의 일부 구문과 KaTeX 수식입니다. 본문 안의 HTML은 문자 그대로
+표시하며 레이아웃과 부분 템플릿에는 HTML을 쓸 수 있습니다.
+
+[설정과 템플릿 전체 목록](README.md#configure-a-book)과
+[jihoop 웹사이트의 실제 구성](https://github.com/jihoop-lang/jihoop/tree/main/site)을
+함께 참고하세요. 라이선스와 외부 코드 정보는 [개발 안내](README.md#develop)에 있습니다.

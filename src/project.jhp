@@ -1,0 +1,266 @@
+include "files.jhp"
+
+struct Site {
+    a: *Arena
+    config: *u8
+    dir: *u8
+    runtime: *u8
+    output: *u8
+    content: *u8
+    public_dir: *u8
+    prefix: *u8
+    title: *u8
+    languages: *u8
+    layout: *u8
+    home: *u8
+    repository: *u8
+    release: *u8
+    playground: *u8
+    library: *u8
+    books: *Book
+}
+
+struct Book {
+    site: *Site
+    lang: *u8
+    dir: *u8
+    route: *u8
+    root: *u8
+    pages: *Page
+    last: *Page
+    next: *Book
+}
+
+struct Page {
+    book: *Book
+    path: *u8
+    filename: *u8
+    text: *Line
+    title: *u8
+    label: *u8
+    group: *u8
+    url: *u8
+    root: *u8
+    up: *u8
+    body: *Buffer
+    first: *Heading
+    last: *Heading
+    math: bool
+    module: bool
+    prev: *Page
+    next: *Page
+}
+
+struct Heading {
+    id: *u8
+    title: *u8
+    level: i64
+    text: *Buffer
+    next: *Heading
+}
+
+fn setting(site: *Site, key: *u8, value: *u8, line: i64) {
+    let a = site.a
+    if equal(key, "title") { site.title = value }
+    else if equal(key, "languages") { site.languages = value }
+    else if equal(key, "content") { site.content = at(a, site.dir, value) }
+    else if equal(key, "output") { site.output = at(a, site.dir, value) }
+    else if equal(key, "library") { site.library = at(a, site.dir, value) }
+    else if equal(key, "public") { site.public_dir = at(a, site.dir, value) }
+    else if equal(key, "prefix") {
+        if !identifier(value) { fail_at(site.config, line, "prefix must be a single path component") }
+        site.prefix = value
+    }
+    else if equal(key, "layout") { site.layout = at(a, site.dir, value) }
+    else if equal(key, "home") { site.home = at(a, site.dir, value) }
+    else if equal(key, "repository") {
+        if !(starts(value, "https://") || starts(value, "http://")) || !ends(value, "/") {
+            fail_at(site.config, line, "use an HTTP(S) repository URL ending in /")
+        }
+        site.repository = value
+    }
+    else if equal(key, "release") { site.release = value }
+    else if equal(key, "playground") {
+        if equal(value, "local") || equal(value, "off") { site.playground = value }
+        else { site.playground = at(a, site.dir, value) }
+    }
+    else { fail_at(site.config, line, join(a, "unknown setting ", key)) }
+}
+
+// A deliberately small TOML subset. Reject unsupported syntax instead of
+// treating invalid settings as file names.
+fn read_config(a: *Arena, path: *u8) -> *Site {
+    let site = alloc(a, size_of(Site)) as *Site
+    site.a = a
+    site.config = path
+    site.dir = parent(a, path)
+    site.content = at(a, site.dir, "docs")
+    site.output = at(a, site.dir, "dist")
+    site.prefix = ""
+    site.title = "Folio"
+    site.languages = "en"
+    site.release = ""
+    site.runtime = at(a, parent(a, parent(a, exe_path(a))), "runtime")
+    var seen: *Entry = null
+    var line = lines(a, read_text(a, path))
+    while line != null {
+        let s = trim(a, line.text)
+        let n = line.index
+        line = line.next
+        if s[0] == 0 || s[0] == '#' { continue }
+        let i = find(s, 0, "=")
+        if i < 1 { fail_at(path, n, "expected key = \"value\"") }
+        let key = trim(a, substring(a, s, i))
+        let rest = trim(a, s + i + 1)
+        if rest[0] != '"' { fail_at(path, n, "expected a quoted string") }
+        let j = find(rest, 1, "\"")
+        if j < 2 || find(rest, 0, "\\") >= 0 { fail_at(path, n, "expected a nonempty string without escapes") }
+        let after = trim(a, rest + j + 1)
+        if after[0] != 0 && after[0] != '#' { fail_at(path, n, "unexpected text after string") }
+        var prior = seen
+        while prior != null {
+            if equal(prior.name, key) { fail_at(path, n, join(a, "duplicate setting ", key)) }
+            prior = prior.next
+        }
+        let record = alloc(a, size_of(Entry)) as *Entry
+        record.name = key
+        record.next = seen
+        seen = record
+        setting(site, key, substring(a, rest + 1, j - 1), n)
+    }
+    if site.home != null && site.prefix[0] == 0 { fail_at(path, 0, "a home template needs a docs prefix") }
+    return site
+}
+
+fn lookup(book: *Book, filename: *u8) -> *Page {
+    var page = book.pages
+    while page != null {
+        if equal(page.filename, filename) { return page }
+        page = page.next
+    }
+    return null
+}
+
+fn read_page(book: *Book, file: *u8, label: *u8, group: *u8) -> *Page {
+    let a = book.site.a
+    let page = alloc(a, size_of(Page)) as *Page
+    let name = substring(a, file, length(file) - 3)
+    if !identifier(name) { fail_at(file, 0, "invalid page name") }
+    if lookup(book, file) != null { fail_at(file, 0, "page is listed twice in the contents") }
+    page.book = book
+    page.filename = file
+    page.path = at(a, book.dir, file)
+    page.text = lines(a, read_text(a, page.path))
+    if page.text == null || !starts(page.text.text, "# ") { fail_at(page.path, 1, "start a page with # Title") }
+    page.title = trim(a, page.text.text + 2)
+    if page.title[0] == 0 { fail_at(page.path, 1, "expected a title") }
+    page.label = if label == null { page.title } else { label }
+    page.group = group
+    page.prev = book.last
+    if book.last == null {
+        book.pages = page
+        page.url = "./"
+        page.up = "./"
+        page.root = book.root
+    } else {
+        book.last.next = page
+        page.url = join(a, name, "/")
+        page.up = "../"
+        page.root = if equal(book.root, "./") { "../" } else { join(a, "../", book.root) }
+    }
+    book.last = page
+    page.body = buffer(a)
+    return page
+}
+
+// An ordinary Markdown list doubles as navigation. Pages still appear if
+// their author has not placed them in the reading order yet.
+fn read_pages(book: *Book) {
+    let a = book.site.a
+    let index = read_page(book, "README.md", null, "")
+    var group: *u8 = ""
+    var line = index.text
+    var fence: *u8 = null
+    var display = false
+    while line != null {
+        let s = line.text
+        line = line.next
+        if fence != null {
+            if equal(trim(a, s), fence) { fence = null }
+            continue
+        }
+        if display {
+            if ends(trim(a, s), "$$") { display = false }
+            continue
+        }
+        if starts(s, "\x60\x60\x60") || starts(s, "~~~") {
+            var n = 3
+            while s[n] == s[0] { n += 1 }
+            fence = substring(a, s, n)
+            continue
+        }
+        if starts(s, "$$") { display = !ends(trim(a, s + 2), "$$"); continue }
+        if starts(s, "## ") { group = trim(a, s + 3) }
+        if !starts(s, "- [") { continue }
+        let end = find(s, 3, "](")
+        if end <= 3 { continue }
+        let close = find(s, end + 2, ")")
+        if close < 0 { continue }
+        let file = substring(a, s + end + 2, close - end - 2)
+        if !ends(file, ".md") || find(file, 0, "/") >= 0 || equal(file, "README.md") { continue }
+        read_page(book, file, substring(a, s + 3, end - 3), group)
+    }
+    var entry = entries(a, book.dir)
+    while entry != null {
+        if ends(entry.name, ".md") && lookup(book, entry.name) == null {
+            read_page(book, entry.name, null, "")
+        }
+        entry = entry.next
+    }
+}
+
+fn read_books(site: *Site) {
+    let a = site.a
+    let s = site.languages
+    var link = &site.books
+    var i = 0
+    while s[i] != 0 {
+        if space(s[i]) { i += 1; continue }
+        let start = i
+        while s[i] != 0 && !space(s[i]) { i += 1 }
+        let code = substring(a, s + start, i - start)
+        if !identifier(code) { fail_at(site.config, 0, "invalid language code") }
+        let book = alloc(a, size_of(Book)) as *Book
+        book.site = site
+        book.lang = code
+        book.dir = site.content
+        book.route = ""
+        book.root = "./"
+        if site.prefix[0] != 0 {
+            book.route = join(a, site.prefix, "/")
+            book.root = "../"
+        }
+        if site.books != null {
+            var old = site.books
+            while old != null {
+                if equal(old.lang, code) { fail_at(site.config, 0, "duplicate language code") }
+                old = old.next
+            }
+            if lookup(site.books, join(a, code, ".md")) != null {
+                fail_at(site.config, 0, "page and language share the same URL")
+            }
+            book.dir = at(a, site.content, code)
+            book.route = join(a, book.route, join(a, code, "/"))
+            book.root = if equal(book.root, "./") { "../" } else { "../../" }
+        }
+        *link = book
+        link = &book.next
+        read_pages(book)
+    }
+    if site.books == null { fail_at(site.config, 0, "missing language code") }
+}
+
+fn localize(book: *Book, en: *u8, ko: *u8) -> *u8 {
+    if equal(book.lang, "ko") { return ko }
+    return en
+}
