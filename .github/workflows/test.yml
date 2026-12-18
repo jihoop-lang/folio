@@ -15,13 +15,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jihoop-lang/jihoop
-          ref: db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4
+          ref: 6c0f276416388c2038dfe45a4b1e196b55e0ef4c # jihoop v0.7.0
           path: out/toolchain
           persist-credentials: false
       - name: Bootstrap jihoop and test static and interactive builds
         run: |
           ./out/toolchain/dev
           export JIHOOP="$PWD/out/toolchain/out/jihoop"
+          test "$("$JIHOOP" --version)" = "jihoop 0.7.0"
           ./dev test
           ./dev playground out/toolchain
           ./dev test

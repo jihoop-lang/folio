@@ -84,6 +84,56 @@
 .folio-table .center { text-align: center }
 .folio-table .right { text-align: right; font-variant-numeric: tabular-nums }
 .folio-table code { overflow-wrap: normal }
+.folio-diagram {
+  container-type: inline-size; overflow-x: auto; scrollbar-width: thin; margin: 1.5rem 0;
+  break-inside: avoid; font: 1em/1.45 var(--folio-mono); letter-spacing: normal; white-space: pre;
+}
+.folio-square, .folio-flow, .folio-tree { width: max-content; margin: 0 auto; text-align: center }
+.folio-square { display: grid; grid-template-columns: auto minmax(7em, auto) auto; align-items: center }
+.folio-square .face { padding-inline: 1em; font-size: .88em; color: var(--folio-muted) }
+.folio-flow { display: flex; align-items: center }
+.folio-flow > span:not(.folio-arrow), .folio-tree li > span {
+  display: inline-block; padding: .28em .65em; background: var(--folio-tint);
+  border: 1px solid var(--folio-line); border-radius: .35em;
+}
+/* Equal tracks keep each arrow centered, even for wide labels. */
+.folio-arrow {
+  display: grid; position: relative; align-items: center; align-self: stretch;
+  color: var(--folio-accent); font-size: .94em; line-height: 1.8;
+}
+.folio-arrow:is(.west,.south) { color: var(--folio-path, var(--folio-ink)) }
+.folio-arrow:is(.north,.south) { grid-template-rows: 1fr 1fr; padding-inline: 1em; min-width: 4em }
+.folio-arrow.south span { grid-row: 2 }
+.folio-arrow:is(.east,.west) { grid-template-columns: 1fr 1fr; min-height: 3em }
+.folio-arrow.east span { grid-column: 2; padding-left: .65em; text-align: left }
+.folio-arrow.west span { padding-right: .65em; text-align: right }
+.folio-arrow::before, .folio-arrow::after { content: ""; position: absolute }
+.folio-arrow::after { width: .46em; height: .46em; border-right: .13em solid; border-bottom: .13em solid }
+.folio-arrow:is(.north,.south)::before { inset: 50% .5em auto; border-top: .13em solid }
+.folio-arrow:is(.north,.south)::after { top: 50%; right: .5em; transform: translateY(calc(-50% + .065em)) rotate(-45deg) }
+.folio-arrow:is(.east,.west)::before { inset: 0 auto 0 50%; border-left: .13em solid }
+.folio-arrow:is(.east,.west)::after { bottom: 0; left: 50%; transform: translateX(calc(-50% + .065em)) rotate(45deg) }
+@container (max-width: 30rem) {
+  .folio-flow { flex-direction: column }
+  .folio-flow .folio-arrow { grid-template: auto / 1fr 1fr; min-height: 3.2em; padding: 0 }
+  .folio-flow .folio-arrow span { grid-column: 2; padding-left: .65em }
+  .folio-flow .folio-arrow::before { inset: .5em auto .5em 50%; border: 0; border-left: .13em solid }
+  .folio-flow .folio-arrow::after { inset: auto auto .5em 50%; transform: translateX(calc(-50% + .065em)) rotate(45deg) }
+}
+/* A parent spans all its children. Each child draws its half of the branch. */
+.folio article .folio-tree, .folio article .folio-tree ul {
+  display: flex; justify-content: center; position: relative; list-style: none; padding: 0; margin-block: 0;
+}
+.folio article .folio-tree li { position: relative; margin: 0; padding: 0 }
+.folio article .folio-tree ul { padding-top: 1em }
+.folio article .folio-tree ul > li { padding: 1em .7em 0 }
+.folio-tree ul::before, .folio-tree ul > li::before, .folio-tree ul > li::after {
+  content: ""; position: absolute; top: 0; height: 1em; box-sizing: border-box; color: var(--folio-accent);
+}
+.folio-tree ul::before { left: 50%; border-left: .1em solid }
+.folio-tree ul > li::before { left: 50%; right: 0; border-left: .1em solid }
+.folio-tree ul > li:not(:last-child)::before { border-top: .1em solid }
+.folio-tree ul > li:not(:first-child)::after { left: 0; right: 50%; border-top: .1em solid }
 div.folio-math { overflow: auto hidden; scrollbar-width: thin; padding: .25rem 0; margin: 1.5rem 0; text-align: center }
 .folio-math .katex-display { width: max-content; margin: .4rem auto; padding: .25em .1em }
 .folio-math .katex { font-size: 1.16em }

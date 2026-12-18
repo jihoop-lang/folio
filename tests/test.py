@@ -36,6 +36,8 @@ def starter(project):
     lesson = (dist / "boolean/index.html").read_text()
     assert 'href="./boolean/"' in page and 'href="../#compute-a-square"' in lesson
     assert 'data-display="true"' in lesson and 'src="../folio/katex/katex.min.js"' in lesson
+    assert 'class="folio-flow"' in lesson
+    assert 'aria-label="From false via not to true via not to false."' in lesson
     assert 'data-display="false">6^2+6' in page
     assert (dist / "folio/katex/fonts/KaTeX_Main-Regular.woff2").is_file()
     assert "twice" in next(e["text"] for e in json.loads((dist / "search.json").read_text())
@@ -165,6 +167,103 @@ $plain$
     assert any(r["url"] == "api/util/item/#yes" and "A proof." in r["text"] for r in records)
 
 
+def diagrams(project):
+    docs = project / "docs"
+    (docs / "ko").mkdir(parents=True)
+    (project / "folio.toml").write_text('languages = "en ko"\nplayground = "off"\n')
+    source = """# Diagrams
+
+## Paths
+
+The unit square.
+
+```diagram square
+x --η(x)--> T(x) --T(f)--> T(y)
+x --f--> y --η(y)--> T(y)
+```
+
+~~~~diagram square tile & "<face>"
+  o --lon--> o --lat--> o
+
+  o --lat--> o --lon--> o
+~~~~
+
+## Flow
+```diagram flow
+입력 값 --> A & B --"read"--> <result>
+```
+After the path.
+
+## Tree
+```diagram tree
+root
+  left
+    leaf
+      <script>
+  right
+    leaf
+```
+
+## Literal
+```diagram
+untyped fence
+```
+"""
+    page = docs / "README.md"
+    page.write_text(source)
+    (docs / "ko/README.md").write_text(source.replace("\n", "\r\n"))
+    cli("build", cwd=project)
+    for lang in ("", "ko"):
+        dest = project / "dist" / lang
+        html = (dest / "index.html").read_text()
+        assert html.count('class="folio-square"') == 2
+        assert html.count('class="folio-arrow ') == 10
+        assert 'class="folio-arrow north"><span>η(x)</span>' in html
+        assert 'class="folio-arrow east"><span>T(f)</span>' in html
+        assert 'class="folio-arrow west"><span>f</span>' in html
+        assert 'class="folio-arrow south"><span>η(y)</span>' in html
+        assert html.count('<span>o</span>') == 4
+        assert 'class="face">tile &amp; &quot;&lt;face&gt;&quot;</span>' in html
+        assert 'class="folio-flow"' in html and '<p>After the path.</p>' in html
+        assert '<span>입력 값</span>' in html and '<span>&quot;read&quot;</span>' in html
+        assert '<span>A &amp; B</span>' in html and '<span>&lt;result&gt;</span>' in html
+        spoken = "시작점 x, 화살표 η(x)" if lang else "From x via η(x)"
+        assert f'aria-label="{spoken}' in html
+        assert '<ul class="folio-tree"><li><span>root</span><ul><li><span>left</span>' in html
+        assert '<span>&lt;script&gt;</span></li></ul></li></ul></li><li><span>right</span>' in html
+        assert '<span>leaf</span></li></ul></li></ul></li></ul>' in html
+        assert 'data-lang="diagram"' in html and 'untyped fence' in html
+        assert 'katex.min.js' not in html and 'data-mode' not in html
+        records = {e["heading"]: e["text"] for e in json.loads((dest / "search.json").read_text())}
+        assert 'x —η(x)→ T(x) —T(f)→ T(y)' in records["Paths"]
+        assert 'tile & "<face>"' in records["Paths"] and 'o —lat→ o —lon→ o' in records["Paths"]
+        assert records["Flow"] == '입력 값 → A & B —"read"→ <result> After the path.'
+        assert records["Tree"] == "root left leaf <script> right leaf"
+        assert records["Literal"] == "untyped fence"
+    # Show the author the offending line, including on the second path.
+    route = "A --f--> B --g--> D"
+    for kind, contents, line, problem in [
+            ("square", route, 2, "a square needs exactly two paths"),
+            ("square", "A --> D\n" + route, 3, "a square path needs exactly two arrows"),
+            ("square", route + "\nA --> B --> C --> D", 4, "a square path needs exactly two arrows"),
+            ("square", route + "\nX --> B --> D", 4, "square paths must have the same start and end"),
+            ("square", route + "\nA --> B --> X", 4, "square paths must have the same start and end"),
+            ("square", "\n".join([route] * 3), 5, "a square needs exactly two paths"),
+            ("flow", "", 2, "a flow needs exactly one path"),
+            ("flow", "A --> B\nC --> D", 4, "a flow needs exactly one path"),
+            ("flow", "A", 3, "expected a path"), ("flow", "A --x-> B", 3, "expected --label-->"),
+            ("flow", " --> B", 3, "expected a node"), ("flow", "A -->  ", 3, "expected a node"),
+            ("flow", "A -- --> B", 3, "use --> for an unlabeled arrow"),
+            ("tree", "", 2, "expected a tree root"), ("tree", "A\nB", 4, "a tree needs a single root"),
+            ("tree", "  A", 3, "indent"), ("tree", "A\n    B", 4, "indent"),
+            ("tree", "A\n B", 4, "indent"), ("tree", "A\n\tB", 4, "indent"),
+            ("squares", route, 2, "expected diagram")]:
+        page.write_text(f"# Example\n```diagram {kind}\n{contents}\n```\n")
+        cli("build", cwd=project, status=1, error=f"README.md:{line}: {problem}")
+    page.write_text("# Example\n~~~diagram flow\nA --> B\n")
+    cli("build", cwd=project, status=1, error="README.md:2: unclosed code fence")
+
+
 def rejections(project):
     config = project / "folio.toml"
     settings = config.read_text()
@@ -233,6 +332,7 @@ if __name__ == "__main__":
         project = base / "field notes"
         starter(project)
         book(project)
+        diagrams(base / "diagrams")
         rejections(project)
         watch(base / "preview")
-    print("Starter, Markdown, math, localized navigation, search, API, errors and live reload passed")
+    print("Starter, Markdown, diagrams, math, localized navigation, search, API, errors and live reload passed")

@@ -4,18 +4,18 @@
 
 Folio turns a directory of Markdown files into a static site. The parser,
 link resolver, template engine, search indexer and library reference generator
-are [written in jihoop](src/main.jhp). A page can include LaTeX math and
-editable jihoop examples. Readers can **Run** a program or **Check** a proof
+are [written in jihoop](src/main.jhp). A page can include LaTeX math,
+[diagrams](#diagrams) and editable jihoop examples. Readers can **Run** a program or **Check** a proof
 using the compiler in a browser worker.
 
 ## Make a site
 
-Use Linux on x86-64 or AArch64 with procfs. With jihoop on `PATH`, `./dev`
-builds the native binary offline. To build the compiler and the interactive
+Use Linux on x86-64 or AArch64 with procfs. With jihoop 0.7.0 on `PATH`,
+`./dev` builds the native binary offline. To build the compiler and the interactive
 starter from source, place the two repositories side by side.
 
 ```sh
-git clone https://github.com/jihoop-lang/jihoop.git
+git clone --branch v0.7.0 https://github.com/jihoop-lang/jihoop.git
 git clone https://github.com/jihoop-lang/folio.git
 ./jihoop/dev
 cd folio
@@ -100,6 +100,46 @@ a literal dollar with `\$`. Code is kept literal. Raw HTML in Markdown
 is escaped. This is a subset of Markdown. Use trusted layouts for HTML
 and KaTeX-supported math commands for formulas.
 
+## Diagrams
+
+Write a short sentence about the result before the block. Readers of the
+Markdown and `jihoop search` can then see what the paths mean. For example,
+the unit of a monad gives two ways to get the same arrow from `x` to `T(y)`.
+
+```diagram square
+x --η(x)--> T(x) --T(f)--> T(y)
+x --f--> y --η(y)--> T(y)
+```
+
+The first path goes right then down. The second goes down then right.
+Each must have two arrows, with the same start and end as the other path.
+All four corners can have the same name. An optional label after
+`diagram square` goes in the center. Folio checks the shape. A separate
+`jihoop check` block can prove that the composites agree.
+
+A flow follows a single line. Use `--label-->` on a labeled arrow or
+`-->` on an unlabeled arrow in either kind of path.
+
+```diagram flow
+Red --tick--> Green --tick--> Amber --tick--> Red
+```
+
+A tree has one root. Start it at the left margin and indent each child
+two spaces beyond its parent. Siblings can share a label.
+
+```diagram tree
+true
+  true
+  false
+    bit
+```
+
+Labels are literal text, including spaces and Unicode. In paths, `--`
+is reserved for arrows. Blank lines are ignored. Folio reports the file
+and line of a malformed diagram. The build emits HTML with CSS arrows or
+a nested list and indexes the labels in reading order. Diagrams work
+without JavaScript, the playground or the optional math step.
+
 ## Configure a book
 
 Run `out/folio build` in the project directory to read `folio.toml`, or
@@ -162,7 +202,7 @@ is configured. Use `jihoop check --lib` for semantic checks.
 
 ## Develop
 
-`./dev test` builds Folio and exercises rendering, links, localization,
+`./dev test` builds Folio and exercises rendering, diagrams, links, localization,
 error handling, pre-rendered math and live reload. It needs Python 3.9+
 and a recent Node.js. After `./dev playground ../jihoop` it also executes
 the two starter blocks with the real WebAssembly compiler.

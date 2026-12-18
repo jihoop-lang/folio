@@ -1,9 +1,5 @@
 include "inline.jhp"
-
-fn index_text(page: *Page, text: *u8) {
-    if page.last.text.len != 0 { emit(page.last.text, ' ') }
-    add(page.last.text, text)
-}
+include "diagram.jhp"
 
 fn prose(page: *Page, text: *u8, line: i64) {
     inline_text(page, page.body, text, 0, true, line)
@@ -47,6 +43,9 @@ fn fenced(page: *Page, line: *Line) -> *Line {
     while info[end] != 0 && !space(info[end]) { end += 1 }
     let lang = if end == 0 { "text" } else { substring(a, info, end) }
     let flags = trim(a, info + end)
+    if equal(lang, "diagram") && flags[0] != 0 {
+        return render_diagram(page, line, fence, flags)
+    }
     add(b, "<div class=\"folio-block\" data-lang=\"")
     html(b, lang)
     emit(b, '"')

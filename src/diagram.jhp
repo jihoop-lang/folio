@@ -1,0 +1,200 @@
+include "project.jhp"
+
+// A path is written in travel order. The last node has no outgoing edge.
+// Labels are plain text. Only -- and --> have special meaning in a path.
+struct DiagramStep {
+    node: *u8
+    arrow: *u8
+    next: *DiagramStep
+}
+
+fn diagram_path(page: *Page, line: *Line, square: bool) -> *DiagramStep {
+    let a = page.book.site.a
+    let first = alloc(a, size_of(DiagramStep)) as *DiagramStep
+    var step = first
+    var s = line.text
+    var edges = 0
+    while true {
+        let end = find(s, 0, "--")
+        step.node = trim(a, if end < 0 { s } else { substring(a, s, end) })
+        if step.node[0] == 0 { fail_at(page.path, line.index, "expected a node in the diagram path") }
+        if end < 0 { break }
+        s = s + end + 2
+        if s[0] == '>' {
+            step.arrow = ""
+            s += 1
+        } else {
+            let close = find(s, 0, "--")
+            if close < 0 || s[close + 2] != '>' {
+                fail_at(page.path, line.index, "expected --label--> or --> between nodes")
+            }
+            step.arrow = trim(a, substring(a, s, close))
+            if step.arrow[0] == 0 { fail_at(page.path, line.index, "use --> for an unlabeled arrow") }
+            s = s + close + 3
+        }
+        edges += 1
+        step.next = alloc(a, size_of(DiagramStep)) as *DiagramStep
+        step = step.next
+    }
+    if square && edges != 2 { fail_at(page.path, line.index, "a square path needs exactly two arrows") }
+    if edges == 0 { fail_at(page.path, line.index, "expected a path like A --f--> B") }
+    return first
+}
+
+// Spell out the arrows for speech. Keep generated words out of search.
+fn describe_path(page: *Page, description: *Buffer, first: *DiagramStep) {
+    let book = page.book
+    let text = buffer(book.site.a)
+    add(description, localize(book, "From ", "시작점 "))
+    add(description, first.node)
+    add(text, first.node)
+    var step = first
+    while step.next != null {
+        if step.arrow[0] != 0 {
+            add(description, localize(book, " via ", ", 화살표 "))
+            add(description, step.arrow)
+            add(text, " —")
+            add(text, step.arrow)
+        } else { emit(text, ' ') }
+        add(description, localize(book, " to ", ", 다음 점 "))
+        add(description, step.next.node)
+        add(text, "→ ")
+        add(text, step.next.node)
+        step = step.next
+    }
+    emit(description, '.')
+    index_text(page, finish(text))
+}
+
+fn diagram_node(b: *Buffer, label: *u8) {
+    add(b, "<span>")
+    html(b, label)
+    add(b, "</span>")
+}
+
+fn diagram_arrow(b: *Buffer, side: *u8, label: *u8) {
+    add(b, `<span class="folio-arrow `)
+    add(b, side)
+    add(b, `">`)
+    diagram_node(b, label)
+    add(b, "</span>")
+}
+
+// Use positions rather than the node names as keys. All four corners
+// of a square can be the same point, as in a presentation of the torus.
+fn draw_square(b: *Buffer, upper: *DiagramStep, lower: *DiagramStep, name: *u8) {
+    add(b, `<div class="folio-square">`)
+    diagram_node(b, upper.node)
+    diagram_arrow(b, "north", upper.arrow)
+    diagram_node(b, upper.next.node)
+    diagram_arrow(b, "west", lower.arrow)
+    add(b, `<span class="face">`)
+    html(b, name)
+    add(b, "</span>")
+    diagram_arrow(b, "east", upper.next.arrow)
+    diagram_node(b, lower.next.node)
+    diagram_arrow(b, "south", lower.next.arrow)
+    diagram_node(b, upper.next.next.node)
+    add(b, "</div>")
+}
+
+fn draw_flow(b: *Buffer, first: *DiagramStep) {
+    add(b, `<div class="folio-flow">`)
+    var step = first
+    diagram_node(b, step.node)
+    while step.next != null {
+        diagram_arrow(b, "north", step.arrow)
+        step = step.next
+        diagram_node(b, step.node)
+    }
+    add(b, "</div>")
+}
+
+// A nested list preserves the parent-child relationships without CSS.
+// Close completed branches iteratively, even when a line returns to the root.
+fn draw_tree(page: *Page, line: *Line, stop: *Line) {
+    let b = page.body
+    add(b, `<div class="folio-diagram" role="group" tabindex="0" aria-label="`)
+    add(b, localize(page.book, "Tree", "트리"))
+    add(b, `"><ul class="folio-tree">`)
+    var depth = -1
+    var cur = line.next
+    while cur != stop {
+        let s = cur.text
+        var i = 0
+        while s[i] == ' ' { i += 1 }
+        let label = trim(page.book.site.a, s)
+        if label[0] != 0 {
+            let level = i / 2
+            if s[i] == 9 || i % 2 != 0 || level > depth + 1 {
+                fail_at(page.path, cur.index, "indent each child two spaces beyond its parent")
+            }
+            if depth >= 0 {
+                if level == 0 { fail_at(page.path, cur.index, "a tree needs a single root") }
+                if level > depth { add(b, "<ul>") }
+                else {
+                    while depth > level { add(b, "</li></ul>"); depth -= 1 }
+                    add(b, "</li>")
+                }
+            }
+            add(b, "<li>")
+            diagram_node(b, label)
+            index_text(page, label)
+            depth = level
+        }
+        cur = cur.next
+    }
+    if depth < 0 { fail_at(page.path, line.index, "expected a tree root") }
+    while depth >= 0 { add(b, "</li></ul>"); depth -= 1 }
+    add(b, "</div>\n")
+}
+
+fn render_diagram(page: *Page, line: *Line, fence: *u8, flags: *u8) -> *Line {
+    let a = page.book.site.a
+    let square = starts(flags, "square") && (flags[6] == 0 || space(flags[6]))
+    let tree = equal(flags, "tree")
+    if !tree && !square && !equal(flags, "flow") {
+        fail_at(page.path, line.index, "expected diagram square [NAME], diagram flow or diagram tree")
+    }
+    var upper: *DiagramStep = null
+    var lower: *DiagramStep = null
+    var cur = line.next
+    while cur != null {
+        let text = trim(a, cur.text)
+        if equal(text, fence) { break }
+        if !tree && text[0] != 0 {
+            if upper == null { upper = diagram_path(page, cur, square) }
+            else if !square { fail_at(page.path, cur.index, "a flow needs exactly one path") }
+            else if lower != null { fail_at(page.path, cur.index, "a square needs exactly two paths") }
+            else {
+                lower = diagram_path(page, cur, true)
+                if !equal(upper.node, lower.node) || !equal(upper.next.next.node, lower.next.next.node) {
+                    fail_at(page.path, cur.index, "square paths must have the same start and end")
+                }
+            }
+        }
+        cur = cur.next
+    }
+    if cur == null { fail_at(page.path, line.index, "unclosed code fence") }
+    if tree { draw_tree(page, line, cur); return cur.next }
+    if square && lower == null { fail_at(page.path, line.index, "a square needs exactly two paths") }
+    if upper == null { fail_at(page.path, line.index, "a flow needs exactly one path") }
+
+    let name = if square { trim(a, flags + 6) } else { "" }
+    let description = buffer(a)
+    if name[0] != 0 {
+        add(description, name)
+        add(description, ". ")
+        index_text(page, name)
+    }
+    describe_path(page, description, upper)
+    if square { emit(description, ' '); describe_path(page, description, lower) }
+    let b = page.body
+    add(b, `<div class="folio-diagram" role="img" tabindex="0" aria-label="`)
+    html(b, finish(description))
+    add(b, `">`)
+    if square { draw_square(b, upper, lower, name) }
+    else { draw_flow(b, upper) }
+    add(b, "</div>\n")
+    return cur.next
+}
