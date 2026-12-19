@@ -1,4 +1,4 @@
-# Folio 0.9.0
+# Folio 0.1.0
 
 [English](README.md) · [jihoop 한국어 문서](https://jihoop-lang.github.io/jihoop/docs/ko/) · [실행과 증명 실습](https://jihoop-lang.github.io/jihoop/docs/ko/start/)
 

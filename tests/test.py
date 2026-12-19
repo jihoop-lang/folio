@@ -28,7 +28,9 @@ def assets(dist):
 
 
 def starter(project):
-    assert cli("--version").strip() == "folio 0.9.0"
+    version = cli("--version").strip()
+    assert version == "folio 0.1.0"
+    assert 'version "0.1.0"' in (ROOT / "jihoop.jihoop").read_text()
     cli("init", project)
     cli("init", project, status=1, error="unused")
     assert "Built 2 pages" in cli("build", cwd=project)
