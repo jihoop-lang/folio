@@ -28,6 +28,7 @@ def assets(dist):
 
 
 def starter(project):
+    assert cli("--version").strip() == "folio 0.9.0"
     cli("init", project)
     cli("init", project, status=1, error="unused")
     assert "Built 2 pages" in cli("build", cwd=project)
@@ -81,16 +82,22 @@ repository = "https://example.org/blob/main/"
     (project / "images").mkdir()
     (project / "images/plot.png").write_bytes(b"test\0bytes")
     (project / "images/.ignored").write_text("ignore")
-    (project / "lib/util").mkdir(parents=True)
-    (project / "lib/bool.jhp").write_text("""// A Boolean.
-def keep.{u}[T: Type.{u}](x: T) -> T { x }
+    core = project / "lib/core"
+    (core / "util").mkdir(parents=True)
+    (core / "bool.jhp").write_text("""// A Boolean.
+pub def keep.{u}[T: Type.{u}](x: T) -> T { x }
 """)
-    (project / "lib/util/item.jhp").write_text("""include "../bool.jhp"
+    (core / "util/item.jhp").write_text("""import "../bool.jhp" { keep }
 // A proof.
-theorem yes :
+pub theorem yes :
     Path(Bool, true, true) by { refl }
 """)
-    (project / "lib/all.jhp").write_text('include "util/item.jhp"\n')
+    (core / "mod.jhp").write_text('''// The public interface.
+pub import "util/item.jhp" as item
+pub import "./bool.jhp" {
+    keep as identity,
+}
+''')
     (docs / "api.md").write_text("# Modules\n")
     (docs / "ko").mkdir()
     (docs / "ko/README.md").write_text("# 시작\n\n- [첫 장](첫장.md)\n")
@@ -98,7 +105,7 @@ theorem yes :
     (docs / "ko/api.md").write_text("# 모듈\n")
     (docs / "tables.md").write_text(r"""# Content
 
-See [the book](README.md#lessons) and [source](../lib/util/item.jhp).
+See [the book](README.md#lessons) and [source](../lib/core/util/item.jhp).
 ![A & B](@/plot.png) **bold** *italic* `$inline$` and \$5.
 
 ## Heading
@@ -145,7 +152,7 @@ $plain$
     assert 'hreflang="en"' not in ko and 'id="이름-둘"' in ko
     assert '원문 https://example.org/blob/main/docs/ko/첫장.md v7.3' in ko
     table = (root / "tables/index.html").read_text()
-    for value in ['id="content-1"', 'id="heading-1"', 'href="../#lessons"', 'href="../api/util/item/"',
+    for value in ['id="content-1"', 'id="heading-1"', 'href="../#lessons"', 'href="../api/core/util/item/"',
                   'src="../../plot.png" alt="A &amp; B"', 'class="center"', 'class="right"',
                   '<strong>bold</strong>', '<em>italic</em>', '<code>$inline$</code> and $5',
                   '<code>a | b</code>', '>a | b</td>', '<blockquote><p>&lt;unsafe&gt; &amp; stuff',
@@ -155,16 +162,108 @@ $plain$
     assert table.count('class="folio-math"') == 1 and "data-mode" not in table
     assert 'aria-label="Heading · Table 1"' in table
     assert 'aria-label="Heading · Table 2"' in table
-    api = (root / "ko/api/util/item/index.html").read_text()
-    assert 'href="../../../api/bool/"' in api and '@std/util/item.jhp' in api
-    assert 'href="https://example.org/blob/main/lib/util/item.jhp#L3"' in api
+    api = (root / "ko/api/core/util/item/index.html").read_text()
+    assert 'href="../../../../api/core/bool/"' in api and '@core/util/item.jhp' in api
+    assert 'href="https://example.org/blob/main/lib/core/util/item.jhp#L3"' in api
     assert 'A proof.' in api and 'Path(Bool, true, true)</code>' in api
     assert "{ refl }" not in api and "id=\"yes\"" in api
-    assert 'keep.{u}[T: Type.{u}](x: T) -&gt; T</code>' in (root / "api/bool/index.html").read_text()
-    assert '<details class="folio-imports" open>' in (root / "api/all/index.html").read_text()
-    assert 'data-sections="stdutilitemjhp yes"' in api
+    assert 'keep.{u}[T: Type.{u}](x: T) -&gt; T</code>' in (root / "api/core/bool/index.html").read_text()
+    assert 'import &quot;@core/util/item.jhp&quot; *' in api
+    assert '<details class="folio-imports">' in api and '<code>{ keep }</code>' in api
+    interface = (root / "api/core/mod/index.html").read_text()
+    assert '<details class="folio-imports" open>' in interface and 'The public interface.' in interface
+    assert interface.count('<code>pub</code>') == 2
+    assert '<code>as item</code>' in interface and '<code>{ keep as identity, }</code>' in interface
+    assert 'data-sections="coreutilitemjhp yes"' in api
     records = json.loads((root / "search.json").read_text())
-    assert any(r["url"] == "api/util/item/#yes" and "A proof." in r["text"] for r in records)
+    assert any(r["page"] == "@core/mod.jhp" and "keep as identity" in r["text"] for r in records)
+    assert any(r["url"] == "api/core/util/item/#yes" and "A proof." in r["text"] for r in records)
+
+
+def library(project):
+    docs = project / "docs"
+    docs.mkdir(parents=True)
+    (docs / "README.md").write_text("# Library\n")
+    (docs / "api.md").write_text("# API\n")
+    (project / "folio.toml").write_text(
+        'library = "lib"\nrepository = "https://example.org/main/"\nplayground = "off"\n')
+    lib = project / "lib"
+    (lib / "base/data").mkdir(parents=True)
+    (lib / "base/data/bit.jhp").write_text("pub def bit : Bool { true }\n")
+    (lib / "base/mod.jhp").write_text('pub import "data/bit.jhp" *\n')
+    (lib / "base/id.jhp").write_text("pub def id(x: Bool) -> Bool { x }\n")
+    (lib / "app").mkdir()
+    source = '''import base as root
+import "@base" as other
+import "@base/id.jhp" { id as privateAlias }
+pub import base {
+    data.bit as bits, // the comma separates paths
+    id { id as keep }
+}
+import base.data.bit
+import external.io
+// Shared context.
+pub module Choice.{u}[A: Type.{u}](
+    x: A) {
+    def secret : A { x }
+    // A public member.
+    pub def value : A { secret }
+}
+pub module On = Choice(true)
+pub module Nested {
+    module Private {
+        pub const privateConstant = 1
+    }
+    pub module More {
+        pub struct Box { value: i64 }
+        pub type Tag = First | Last
+    }
+}
+/* outer /* inner */
+pub fn commented() {}
+*/
+fn helper() -> *u8 {
+    return `{
+pub fn literal() {}
+`
+}
+pub mutual {
+    hit Tree { leaf: Tree }
+    hit Forest { bare: Forest }
+}
+mutual {
+    hit Unlisted { skip: Unlisted }
+}
+pub fn final() -> i64 { 42 }
+pub def selectValue(A: Type, B: Type, x: A, y: B, b: Bool) -> if b { A } else { B } {
+    if b { x } else { y }
+}
+pub import "extra.jhp" { foo as lateName }
+'''
+    (lib / "app/extra.jhp").write_text("pub const foo = 3\n")
+    (lib / "app/mod.jhp").write_text(source)
+    cli("build", cwd=project)
+    dist = project / "dist"
+    api = (dist / "api/app/mod/index.html").read_text()
+    for file in ("base/mod", "base/id", "base/data/bit"):
+        assert api.count(f'href="../../../api/{file}/"') == 2, file
+    assert '<code>as bits</code>' in api and '<code>{ id as keep }</code>' in api
+    assert '<code>@external/<wbr>io.jhp</code>' in api
+    assert 'pub module Choice.{u}[A: Type.{u}](\n    x: A)</code>' in api
+    assert 'pub module On = Choice(true)</code>' in api
+    assert 'if b { A } else { B }</code>' in api and 'if b { x }' not in api
+    assert 'leaf: Tree' in api and 'bare: Forest' in api
+    line = source.splitlines().index("    pub def value : A { secret }") + 1
+    assert f'lib/app/mod.jhp#L{line}"' in api
+    records = [e for e in json.loads((dist / "search.json").read_text()) if e["page"] == "@app/mod.jhp"]
+    assert [e["heading"] for e in records] == [
+        "@app/mod.jhp", "Choice", "Choice.value", "On", "Nested", "Nested.More",
+        "Nested.More.Box", "Nested.More.Tag", "Tree", "Forest", "final", "selectValue"]
+    assert "lateName" in records[0]["text"] and "lateName" not in records[-1]["text"]
+    assert "as bits" in records[0]["text"] and "privateAlias" not in records[0]["text"]
+    assert "A public member." in records[2]["text"]
+    for private in ("secret", "privateConstant", "commented", "literal", "helper", "Unlisted"):
+        assert private not in api and private not in str(records), private
 
 
 def diagrams(project):
@@ -332,6 +431,7 @@ if __name__ == "__main__":
         project = base / "field notes"
         starter(project)
         book(project)
+        library(base / "library")
         diagrams(base / "diagrams")
         rejections(project)
         watch(base / "preview")

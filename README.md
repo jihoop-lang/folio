@@ -1,4 +1,4 @@
-# Folio
+# Folio 0.9.0
 
 [한국어](README.ko.md) · [Read the jihoop manual](https://jihoop-lang.github.io/jihoop/docs/) · [Try a program and proof](https://jihoop-lang.github.io/jihoop/docs/start/)
 
@@ -10,16 +10,16 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-Use Linux on x86-64 or AArch64 with procfs. With jihoop 0.7.0 on `PATH`,
-`./dev` builds the native binary offline. To build the compiler and the interactive
-starter from source, place the two repositories side by side.
+Use Linux on x86-64 or AArch64 with procfs and jihoop 0.9.0. `./dev` builds
+the native binary offline. It looks for the compiler in `JIHOOP`, then at
+`../jihoop/out/jihoop`, then on `PATH`. To build the compiler and the
+interactive starter from source, place the two repositories side by side.
 
 ```sh
-git clone --branch v0.7.0 https://github.com/jihoop-lang/jihoop.git
+git clone --branch v0.9.0 https://github.com/jihoop-lang/jihoop.git
 git clone https://github.com/jihoop-lang/folio.git
 ./jihoop/dev
 cd folio
-export JIHOOP="$PWD/../jihoop/out/jihoop"
 ./dev playground ../jihoop
 out/folio init out/notes
 out/folio dev out/notes/folio.toml
@@ -71,9 +71,9 @@ theorem twice : (x: Bool) -> Path(Bool, !(!x), x) by {
 ```
 
 ```jihoop run
-include "@std/io.jhp"
+import std.io
 
-fn main() { println("Hello, Folio!") }
+fn main() { io.println("Hello, Folio!") }
 ```
 ````
 
@@ -193,12 +193,19 @@ show the template slots in context.
 
 ### Library reference
 
-Set `library = "../lib"` and add `api.md` to each book. Folio appends a module
-directory, generates a page for each `.jhp` file and indexes declarations.
-The reader follows jihoop's library conventions, including declarations at
-the left margin, `hit` inside mutual blocks and preceding `//` comments.
-It displays written signatures and links to the source when `repository`
-is configured. Use `jihoop check --lib` for semantic checks.
+Set `library = "../lib"` and add `api.md` to each book. The library directory
+contains one folder per package. For example, `lib/std/io.jhp` gets a page
+at `api/std/io/` with a copyable `import "@std/io.jhp" *`. Each page lists
+direct imports, including aliases and selected names. A `pub` marks a
+re-export. Links to other files stay in the reader's language.
+
+Folio indexes public signatures, preceding `//` comments and names selected
+by re-exports. It includes the types in a `pub mutual` block and qualifies
+members of public modules, such as `Choice.value`. Set `repository` to link
+each declaration to its source line. The reader follows the layout of the
+jihoop libraries. Start each declaration on its own line, put the name on
+that line and write one-line `const` and `type` declarations. It reads the
+source as written. Use `jihoop check --lib` to check the types.
 
 ## Develop
 

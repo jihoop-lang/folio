@@ -1,5 +1,8 @@
-include "@std/io.jhp"
-include "@std/arena.jhp"
+import std {
+    arena { Arena, Buffer, alloc, append, arena, buffer, join, push, release, reserve, substring }
+    bytes { equal, length }
+    io { exit, fatal, print, print_int, println, put, put_int, write_all }
+}
 
 // Byte offsets are exclusive at the right edge. Text in an arena is immutable
 // after finishing a buffer. Non-ASCII text passes through as UTF-8.

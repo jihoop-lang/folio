@@ -1,24 +1,23 @@
-# Folio
+# Folio 0.9.0
 
 [English](README.md) · [jihoop 한국어 문서](https://jihoop-lang.github.io/jihoop/docs/ko/) · [실행과 증명 실습](https://jihoop-lang.github.io/jihoop/docs/ko/start/)
 
 Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. 파서와 HTML
-생성기, 템플릿, 링크 처리, 검색 색인, 표준 라이브러리 레퍼런스 생성을
+생성기, 템플릿, 링크 처리, 검색 색인, 라이브러리 레퍼런스 생성을
 [jihoop으로 구현](src/main.jhp)했습니다. 수식과 [그림](#그림-그리기)을 넣고 독자가 브라우저에서
 직접 실행하거나 증명을 검사할 수 있는 예제를 넣을 수 있습니다.
 
 ## 첫 사이트 만들기
 
-리눅스 x86-64와 AArch64에서 사용할 수 있습니다. 명령줄에서 jihoop 0.7.0을
-이미 쓸 수 있다면 `./dev`로 Folio만 빌드해도 됩니다. 실행기까지 포함해
-처음부터 준비하려면 두 저장소를 나란히 내려받으세요.
+리눅스 x86-64와 AArch64에서 jihoop 0.9.0으로 빌드합니다. `./dev`는
+`JIHOOP`에 지정한 경로, `../jihoop/out/jihoop`, `PATH` 순서로 컴파일러를
+찾습니다. 실행기까지 포함해 처음부터 준비하려면 두 저장소를 나란히 내려받으세요.
 
 ```sh
-git clone --branch v0.7.0 https://github.com/jihoop-lang/jihoop.git
+git clone --branch v0.9.0 https://github.com/jihoop-lang/jihoop.git
 git clone https://github.com/jihoop-lang/folio.git
 ./jihoop/dev
 cd folio
-export JIHOOP="$PWD/../jihoop/out/jihoop"
 ./dev playground ../jihoop
 out/folio init out/notes
 out/folio dev out/notes/folio.toml
@@ -57,9 +56,9 @@ theorem twice : (x: Bool) -> Path(Bool, !(!x), x) by {
 ```
 
 ```jihoop run
-include "@std/io.jhp"
+import std.io
 
-fn main() { println("안녕, Folio!") }
+fn main() { io.println("안녕, Folio!") }
 ```
 ````
 
@@ -116,6 +115,21 @@ true
 줄 번호를 알려 줍니다. 빌드할 때 HTML과 CSS로 그림을 만들고 라벨은 읽는
 순서대로 검색 색인에 넣습니다. 자바스크립트를 끄거나 실행기와 수식 변환
 단계를 생략해도 그림이 보입니다.
+
+## 라이브러리 문서 만들기
+
+`folio.toml`에 `library = "../lib"`를 지정하고 언어별로 `api.md`를 추가하세요.
+`lib/` 아래에 패키지별로 디렉터리를 둡니다. 예를 들어 `lib/std/io.jhp`의
+문서는 `api/std/io/`에 생깁니다. 이 페이지에서 `import "@std/io.jhp" *`를
+복사하고, 이 파일이 가져온 모듈과 선택한 이름, 별칭을 확인할 수 있습니다.
+`pub`은 다시 공개한 항목을 나타냅니다.
+
+공개 선언과 바로 앞의 `//` 주석, 다시 공개할 때 선택한 이름은 검색할 수
+있습니다. `pub mutual` 안의 타입도 포함하며 공개 모듈의 멤버는
+`Choice.value`처럼 모듈 이름과 함께 표시합니다. `repository`를 지정하면
+선언이 시작되는 소스 줄로 연결합니다. 각 선언은 새 줄에서 시작하고 이름을
+그 줄에 적으세요. `const`와 `type` 선언은 한 줄에 씁니다. 타입을 확인하려면
+`jihoop check --lib`를 사용하세요.
 
 ## 배포하기
 

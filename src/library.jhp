@@ -1,7 +1,8 @@
 include "markdown.jhp"
+include "imports.jhp"
 
-// Optional @std reference. Keep generated modules out of chapter navigation,
-// but use the same templates, heading links, localization and search index.
+// Library pages share chapter templates, localization and search, but
+// stay out of the reading order.
 fn register_modules(book: *Book, relative: *u8, level: i64) {
     let site = book.site
     let a = site.a
@@ -23,9 +24,9 @@ fn register_modules(book: *Book, relative: *u8, level: i64) {
         p.book = book
         p.path = at(a, site.library, rel)
         p.filename = at(a, basename(a, site.library), rel)
-        p.title = join(a, "@std/", rel)
+        p.title = join(a, "@", rel)
         p.label = name
-        p.group = localize(book, "Standard library", "표준 라이브러리")
+        p.group = localize(book, "Libraries", "라이브러리")
         p.url = join(a, "api/", join(a, stem, "/"))
         p.up = "../../"
         var i = 0
@@ -76,8 +77,8 @@ fn module_list(page: *Page) {
     if group[0] != 0 { add(b, "</ul>\n") }
 }
 
-// Only source declarations are indexed. This is a reader for jihoop
-// signatures, not an elaborator. Keep constructors on records and HITs.
+// Keep constructors on records and HITs. Other declarations show their
+// signatures and omit their implementations.
 fn declaration(s: *u8) -> bool {
     return starts(s, "def ") || starts(s, "fn ") || starts(s, "theorem ") ||
         starts(s, "opaque ") || starts(s, "hit ") || starts(s, "type ") ||
@@ -87,10 +88,11 @@ fn declaration(s: *u8) -> bool {
 fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     let b = buffer(a)
     let body = equal(keyword, "struct") || equal(keyword, "hit")
-    if equal(keyword, "const") || equal(keyword, "type") { return line.text }
+    if equal(keyword, "const") || equal(keyword, "type") { return trim(a, line.text) }
     var cur = line
     var braces = 0
     var parens = 0
+    var branches = 0
     while cur != null {
         let s = if cur == line { trim(a, cur.text) } else { cur.text }
         var i = 0
@@ -99,11 +101,18 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
             if c == '/' && s[i + 1] == '/' { break }
             if c == '(' || c == '[' { parens += 1 }
             if c == ')' || c == ']' { parens -= 1 }
+            // In a result type such as "if b { A } else { B }", both
+            // branches belong to the signature before the body begins.
+            if parens == 0 && braces == 0 && (i == 0 || !name_byte(s[i - 1])) &&
+                starts(s + i, "if") && !name_byte(s[i + 2]) { branches += 2 }
             if c == '{' {
                 if !body && parens == 0 && braces == 0 && (i == 0 || s[i - 1] != '.') {
-                    var result = trim(a, finish(b))
-                    if ends(result, " by") { result = substring(a, result, length(result) - 3) }
-                    return result
+                    if branches == 0 {
+                        var result = trim(a, finish(b))
+                        if ends(result, " by") { result = substring(a, result, length(result) - 3) }
+                        return result
+                    }
+                    branches -= 1
                 }
                 braces += 1
             }
@@ -121,9 +130,8 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     return null
 }
 
-fn source_link(p: *Page, n: i64) {
+fn source_link(p: *Page, b: *Buffer, n: i64) {
     let site = p.book.site
-    let b = p.body
     if site.repository == null { return }
     add(b, "<a class=\"folio-source\" href=\"")
     html(b, site.repository)
@@ -135,17 +143,16 @@ fn source_link(p: *Page, n: i64) {
     add(b, "</a>")
 }
 
-fn render_declaration(p: *Page, line: *Line, comment: *Buffer) {
+fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, comment: *Buffer) -> *u8 {
     let a = p.book.site.a
-    let b = p.body
-    let s = trim(a, line.text)
     let end = find(s, 0, " ")
     let keyword = substring(a, s, end)
     let rest = trim(a, s + end + 1)
     var i = 0
-    while alpha(rest[i]) || digit(rest[i]) || rest[i] == '_' { i += 1 }
+    while name_byte(rest[i]) { i += 1 }
     if i == 0 { fail_at(p.path, line.index, "expected a declaration name") }
-    let name = substring(a, rest, i)
+    let name = join(a, prefix, substring(a, rest, i))
+    let instance = equal(keyword, "module") && trim(a, rest + i)[0] == '='
     let h = heading(p, name, 2)
     add(b, "<h2 class=\"folio-decl\" id=\"")
     html(b, h.id)
@@ -154,7 +161,7 @@ fn render_declaration(p: *Page, line: *Line, comment: *Buffer) {
     add(b, "\">")
     html(b, name)
     add(b, "</a>")
-    source_link(p, line.index)
+    source_link(p, b, line.index)
     add(b, "</h2>\n")
     if comment.len != 0 {
         add(b, "<p>")
@@ -162,30 +169,110 @@ fn render_declaration(p: *Page, line: *Line, comment: *Buffer) {
         add(b, "</p>\n")
         index_text(p, finish(comment))
     }
-    let sig = signature(a, line, keyword)
+    let sig = if instance { trim(a, line.text) } else { signature(a, line, keyword) }
     add(b, "<pre class=\"folio-signature\"><code>")
     html(b, sig)
     add(b, "</code></pre>\n")
     index_text(p, sig)
+    return if instance { null } else { name }
 }
 
-fn module_import(p: *Page, s: *u8) {
+// Only a public module or a public mutual block opens another scope for
+// documentation. A pub member of a private module stays private to it.
+struct ApiScope {
+    parent: *ApiScope
+    prefix: *u8
+    mutual: bool
+    depth: i64
+}
+
+struct ApiReader {
+    scope: *ApiScope
+    pending: *ApiScope
+    depth: i64
+    comments: i64
+    quote: u8
+}
+
+// Ignore braces and declaration-like lines in comments and literals.
+// A module header can span several lines and contain universe levels .{u}.
+fn read_braces(r: *ApiReader, s: *u8) {
+    var i = 0
+    while s[i] != 0 {
+        let c = s[i]
+        if r.quote != 0 {
+            if c == r.quote { r.quote = 0 }
+            else if c == '\\' && r.quote != 96 && s[i + 1] != 0 { i += 1 }
+        } else if c == '/' && s[i + 1] == '*' {
+            r.comments += 1
+            i += 1
+        } else if r.comments != 0 {
+            if c == '*' && s[i + 1] == '/' { r.comments -= 1; i += 1 }
+        } else if c == '/' && s[i + 1] == '/' { return }
+        else if c == '"' || c == '\'' || c == 96 { r.quote = c }
+        else if c == '{' {
+            if r.pending != null && r.depth == r.scope.depth && (i == 0 || s[i - 1] != '.') {
+                r.scope = r.pending
+                r.pending = null
+            }
+            r.depth += 1
+        } else if c == '}' {
+            r.depth -= 1
+            if r.depth < r.scope.depth && r.scope.parent != null { r.scope = r.scope.parent }
+        }
+        i += 1
+    }
+}
+
+fn api_scope(a: *Arena, parent: *ApiScope, prefix: *u8, mutual: bool) -> *ApiScope {
+    let child = alloc(a, size_of(ApiScope)) as *ApiScope
+    child.parent = parent
+    child.depth = parent.depth + 1
+    child.prefix = prefix
+    child.mutual = mutual
+    return child
+}
+
+fn read_api(p: *Page, imports: *Buffer, body: *Buffer) {
     let a = p.book.site.a
-    let b = p.body
-    let end = find(s, 9, "\"")
-    if end < 0 { return }
-    var file = substring(a, s + 9, end - 9)
-    var dir = parent(a, p.filename)
-    while starts(file, "../") { dir = parent(a, dir); file = file + 3 }
-    if starts(file, "./") { file = file + 2 }
-    let imported = lookup(p.book, at(a, dir, file))
-    if imported == null || !imported.module { return }
-    add(b, "<li><a href=\"")
-    html(b, p.up)
-    html(b, imported.url)
-    add(b, "\">")
-    html(b, imported.title)
-    add(b, "</a></li>\n")
+    var root = zeroed(ApiScope)
+    root.prefix = ""
+    var r = zeroed(ApiReader)
+    r.scope = &root
+    let comment = buffer(a)
+    var line = lines(a, read_text(a, p.path))
+    while line != null {
+        let s = trim(a, line.text)
+        if r.quote == 0 && r.comments == 0 && r.pending == null && r.depth == r.scope.depth {
+            if starts(s, "//") {
+                if comment.len != 0 { emit(comment, ' ') }
+                add(comment, trim(a, s + 2))
+                line = line.next
+                continue
+            }
+            let public = starts(s, "pub ")
+            let text = if public { trim(a, s + 4) } else { s }
+            let imported = r.depth == 0 && starts(text, "import ")
+            let mutual = public && starts(text, "mutual ")
+            if comment.len != 0 && (imported || mutual) {
+                add(body, "<p>")
+                html(body, finish(comment))
+                add(body, "</p>\n")
+                index_heading(p.first, finish(comment))
+            }
+            if imported { import_entries(p, imports, line, public) }
+            else if mutual { r.pending = api_scope(a, r.scope, r.scope.prefix, true) }
+            else if public && starts(text, "module ") {
+                let name = render_declaration(p, body, line, text, r.scope.prefix, comment)
+                if name != null { r.pending = api_scope(a, r.scope, join(a, name, "."), false) }
+            } else if (public && declaration(text)) || (r.scope.mutual && starts(text, "hit ")) {
+                render_declaration(p, body, line, text, r.scope.prefix, comment)
+            }
+            comment.len = 0
+        }
+        read_braces(&r, s)
+        line = line.next
+    }
 }
 
 fn render_module(p: *Page) {
@@ -195,55 +282,25 @@ fn render_module(p: *Page) {
     add(b, "<h1 class=\"folio-path\" id=\"")
     html(b, h.id)
     add(b, "\">")
-    html(b, p.title)
+    display_path(b, p.title)
     add(b, "</h1>\n<p><a href=\"")
     html(b, p.up)
     add(b, "api/\">")
     add(b, localize(p.book, "All modules", "전체 모듈"))
-    add(b, "</a></p>\n<div class=\"folio-block\" data-lang=\"jihoop\"><pre><code>include &quot;")
+    add(b, "</a></p>\n<div class=\"folio-block\" data-lang=\"jihoop\"><pre><code>import &quot;")
     html(b, p.title)
-    add(b, "&quot;\n</code></pre></div>\n")
-    let first = lines(a, read_text(a, p.path))
-    var line = first
-    while line != null && !declaration(line.text) && !starts(trim(a, line.text), "hit ") {
-        line = line.next
+    add(b, "&quot; *\n</code></pre></div>\n")
+    let imports = buffer(a)
+    let body = buffer(a)
+    read_api(p, imports, body)
+    if imports.len != 0 {
+        add(b, "<details class=\"folio-imports\"")
+        if h.next == null { add(b, " open") }
+        add(b, "><summary>")
+        add(b, localize(p.book, "Direct imports", "직접 가져오는 모듈"))
+        add(b, "</summary><ul>")
+        add(b, finish(imports))
+        add(b, "</ul></details>")
     }
-    let imports_only = line == null
-    line = first
-    var imports = false
-    while line != null {
-        if starts(line.text, "include \"") {
-            if !imports {
-                add(b, "<details class=\"folio-imports\"")
-                if imports_only { add(b, " open") }
-                add(b, "><summary>")
-                add(b, localize(p.book, "Direct imports", "직접 가져오는 모듈"))
-                add(b, "</summary><ul>")
-                imports = true
-            }
-            module_import(p, line.text)
-        }
-        line = line.next
-    }
-    if imports { add(b, "</ul></details>") }
-    var comment = buffer(a)
-    line = first
-    while line != null {
-        let s = trim(a, line.text)
-        if starts(s, "//") {
-            if comment.len != 0 { emit(comment, ' ') }
-            add(comment, trim(a, s + 2))
-        } else {
-            if declaration(line.text) || starts(s, "hit ") {
-                render_declaration(p, line, comment)
-            } else if comment.len != 0 && (line.next == null || starts(s, "include ") || starts(s, "mutual ")) {
-                add(b, "<p>")
-                html(b, finish(comment))
-                add(b, "</p>\n")
-                index_text(p, finish(comment))
-            }
-            comment = buffer(a)
-        }
-        line = line.next
-    }
+    add(b, finish(body))
 }

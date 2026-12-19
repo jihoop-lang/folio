@@ -60,10 +60,12 @@ struct Heading {
     next: *Heading
 }
 
-fn index_text(page: *Page, text: *u8) {
-    if page.last.text.len != 0 { emit(page.last.text, ' ') }
-    add(page.last.text, text)
+fn index_heading(h: *Heading, text: *u8) {
+    if h.text.len != 0 { emit(h.text, ' ') }
+    add(h.text, text)
 }
+
+fn index_text(page: *Page, text: *u8) { index_heading(page.last, text) }
 
 fn setting(site: *Site, key: *u8, value: *u8, line: i64) {
     let a = site.a

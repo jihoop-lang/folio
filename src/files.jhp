@@ -1,4 +1,7 @@
 include "text.jhp"
+import libjihoop.platform {
+    HOST_TARGET, os_close, os_exec, os_id, os_open, os_read, os_readlink, os_rename, os_stat, os_unlink
+}
 
 fn at(a: *Arena, dir: *u8, path: *u8) -> *u8 {
     if path[0] == '/' || dir[0] == 0 || equal(dir, ".") { return path }

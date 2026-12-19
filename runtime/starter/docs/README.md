@@ -12,12 +12,12 @@ this page. Add a Markdown file to `docs/` to create another one.
 The block below computes $6^2+6$. Change the input and try again.
 
 ```jihoop run
-include "@std/io.jhp"
+import std.io
 
 fn square(n: i64) -> i64 { n * n }
 
 fn main() {
-    print_int(square(6) + 6)
-    println("")
+    io.print_int(square(6) + 6)
+    io.println("")
 }
 ```

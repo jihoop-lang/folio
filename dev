@@ -1,7 +1,14 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-compiler=${JIHOOP:-jihoop}
+compiler=${JIHOOP:-}
+if [ -z "$compiler" ]; then
+    if [ -x ../jihoop/out/jihoop ]; then
+        compiler=../jihoop/out/jihoop
+    else
+        compiler=jihoop
+    fi
+fi
 "$compiler" build --offline -O3
 case "${1-}" in
     '') out/folio --version ;;
