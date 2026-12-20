@@ -3,7 +3,7 @@
 import "@std/path.jhps" as path
 import "@std/re.jhps" as re
 
-fn decode(s) {
+fn url_decode(s) {
     if !("%" in s) { return s }
     let chunks = s.split("%")
     var data = bytes(chunks[0])
@@ -31,7 +31,7 @@ fn resolve(origin, href) {
     dest + href[len(name):]
 }
 fn example(opts, name) {
-    assert("examples/" + decode(name) + opts.suffix in opts.examples, name)
+    assert("examples/" + url_decode(name) + opts.suffix in opts.examples, name)
 }
 fn parse(html, origin, opts) {
     let p = {"ids": set(), "links": [], "lines": [], "headings": [], "formulas": [],
@@ -82,7 +82,7 @@ fn parse(html, origin, opts) {
 }
 fn verify(url, pages, opts) {
     let local = if url.starts_with(opts.base) { url[len(opts.base):] } else { url }
-    let file = decode(local.split("#")[0].split("?")[0])
+    let file = url_decode(local.split("#")[0].split("?")[0])
     if file.starts_with("https://") {
         for kind in ["tree", "blob"] {
             let prefix = opts.repo + kind + "/main/"
@@ -102,7 +102,7 @@ fn verify(url, pages, opts) {
         return
     }
     let parts = local.split("#")
-    if len(parts) > 1 && parts[1] != "" { assert(decode(parts[1]) in pages[file].ids, url) }
+    if len(parts) > 1 && parts[1] != "" { assert(url_decode(parts[1]) in pages[file].ids, url) }
     for query in parts[0].split("?")[1:] {
         for arg in query.split("&") { if arg.starts_with("example=") { example(opts, arg[8:]) } }
     }
