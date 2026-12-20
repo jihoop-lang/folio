@@ -27,7 +27,7 @@ out/folio dev out/notes/folio.toml
 
 Visit [localhost](http://127.0.0.1:4173/). Change `out/notes/docs/README.md`
 and save. The preview rebuilds and reloads. `FOLIO_PORT` selects another port.
-Stop it with Ctrl+C. Preview uses Python 3.9 or newer. Playground setup uses [Jihoop Script](https://github.com/jihoop-lang/jihoop-script).
+Stop it with Ctrl+C. The native Linux preview listens only on loopback. Use `folio serve DIR` to serve a generated site without live reload. Playground setup uses [Jihoop Script](https://github.com/jihoop-lang/jihoop-script).
 
 ```sh
 out/folio build out/notes/folio.toml

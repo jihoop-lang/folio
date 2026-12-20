@@ -1,0 +1,260 @@
+// Local preview. Bind only to loopback and reopen every file relative to
+// the output directory without following links, including intermediate ones.
+import "net.jhp" as net
+import libjihoop.linux { os_poll, os_fork, os_wait }
+import libjihoop.numbers { LINUX_NR_OPENAT, LINUX_NR_EXECVE, LINUX_NR_LSEEK }
+
+fn preview_port(env: **u8) -> i64 {
+    var i = 0
+    while env[i] != null {
+        if starts(env[i], "FOLIO_PORT=") {
+            let s = env[i] + 11
+            var port = 0
+            var j = 0
+            while s[j] != 0 {
+                if s[j] < '0' || s[j] > '9' { fatal("invalid FOLIO_PORT") }
+                port = port * 10 + s[j] as i64 - 48
+                if port > 65535 { fatal("invalid FOLIO_PORT") }
+                j += 1
+            }
+            if j == 0 { fatal("empty FOLIO_PORT") }
+            return port
+        }
+        i += 1
+    }
+    4173
+}
+
+fn listen_local(a: *Arena, port: i64) -> i64 {
+    let fd = syscall(net.SOCKET, 2, 0x80001, 0)
+    let addr = alloc(a, 16)
+    addr[0] = 2
+    addr[2] = (port >> 8) as u8
+    addr[3] = (port & 255) as u8
+    addr[4] = 127
+    addr[7] = 1
+    var size = 16
+    if fd < 0 || syscall(net.BIND, fd, addr, size) < 0 || syscall(net.LISTEN, fd, 32) < 0 ||
+       syscall(net.ADDRESS, fd, addr, &size) < 0 { fatal("cannot listen on 127.0.0.1") }
+    print("Preview at http://127.0.0.1:")
+    print_int((addr[2] as i64) * 256 + addr[3] as i64)
+    println("/")
+    fd
+}
+
+fn media_type(name: *u8) -> *u8 {
+    if ends(name, ".html") { return "text/html; charset=utf-8" }
+    if ends(name, ".css") { return "text/css" }
+    if ends(name, ".js") || ends(name, ".mjs") { return "text/javascript" }
+    if ends(name, ".json") { return "application/json" }
+    if ends(name, ".wasm") { return "application/wasm" }
+    if ends(name, ".svg") { return "image/svg+xml" }
+    if ends(name, ".woff2") { return "font/woff2" }
+    if ends(name, ".woff") { return "font/woff" }
+    if ends(name, ".webp") { return "image/webp" }
+    if ends(name, ".png") { return "image/png" }
+    if ends(name, ".jpg") || ends(name, ".jpeg") { return "image/jpeg" }
+    if ends(name, ".txt") || ends(name, ".md") { return "text/plain; charset=utf-8" }
+    "application/octet-stream"
+}
+fn transmit(fd: i64, data: *u8, size: i64) {
+    var pos = 0
+    while pos < size {
+        let n = syscall(net.SEND, fd, data + pos, size - pos, 0x4040, 0, 0)
+        if n == -11 {
+            var writable = fd | (4 << 32)
+            if os_poll(&writable, 1, 2000) <= 0 { return }
+            continue
+        }
+        if n == -4 { continue }
+        if n <= 0 { return }
+        pos += n
+    }
+}
+fn hex_digit(ch: u8) -> i64 {
+    if ch >= '0' && ch <= '9' { return ch as i64 - 48 }
+    if ch >= 'a' && ch <= 'f' { return ch as i64 - 87 }
+    if ch >= 'A' && ch <= 'F' { return ch as i64 - 55 }
+    -1
+}
+fn request_name(a: *Arena, request: *u8) -> *u8 {
+    let b = buffer(a)
+    var i = 0
+    while request[i] != 0 && request[i] != ' ' && request[i] != '?' {
+        var ch = request[i] as i64
+        if ch == 37 {
+            if request[i+1] == 0 || request[i+2] == 0 { return null }
+            let hi = hex_digit(request[i+1])
+            let lo = hex_digit(request[i+2])
+            if hi < 0 || lo < 0 { return null }
+            ch = hi * 16 + lo
+            i += 2
+        }
+        if ch < 32 || ch == 127 { return null }
+        push(b, ch)
+        i += 1
+    }
+    if b.len == 0 || b.data[b.len-1] == '/' { add(b, "index.html") }
+    finish(b)
+}
+
+fn open_output(a: *Arena, base: *u8, name: *u8) -> i64 {
+    var parent_fd = os_open(base)
+    if parent_fd < 0 { return -1 }
+    var i = 0
+    while true {
+        let start = i
+        while name[i] != 0 && name[i] != '/' { i += 1 }
+        let part = substring(a, name + start, i - start)
+        if part[0] == 0 || equal(part, "..") || equal(part, ".") { os_close(parent_fd); return -1 }
+        let nofollow = if HOST_TARGET == 1 { 0x20000 } else { 0x8000 }
+        let child = syscall(LINUX_NR_OPENAT, parent_fd, part, nofollow | 0x80800)
+        os_close(parent_fd)
+        if child < 0 { return -1 }
+        if name[i] == 0 {
+            let info = alloc(a, 144) as *i64
+            let proc = join(a, "/proc/self/fd/", number(a, child))
+            if os_stat(proc, info, 0) == 0 && (info[3] & 0xf000) == FILE { return child }
+            os_close(child)
+            return -1
+        }
+        parent_fd = child
+        i += 1
+    }
+    -1
+}
+
+fn serve(a: *Arena, fd: i64, base: *u8, rev: i64) {
+    let req = alloc(a, 8193)
+    var used = 0
+    while used < 8192 {
+        var ready = fd | (1 << 32)
+        if os_poll(&ready, 1, 1000) <= 0 { return }
+        let n = os_read(fd, req + used, 8192 - used)
+        if n <= 0 { return }
+        used += n
+        if ends(req, "\r\n\r\n") { break }
+    }
+    let head = starts(req, "HEAD /")
+    if !head && !starts(req, "GET /") { return }
+    let name = request_name(a, req + if head { 6 } else { 5 })
+    let body = buffer(a)
+    var file = -1
+    var size = 0
+    var status = "200 OK"
+    var mime = "text/plain"
+    if rev >= 0 && name != null && equal(name, "__folio_revision") { add(body, number(a, rev)) }
+    else {
+        file = if name == null { -1 } else { open_output(a, base, name) }
+        if file < 0 { status = "404 Not Found"; add(body, "Not found") }
+        else {
+            mime = media_type(name)
+            size = syscall(LINUX_NR_LSEEK, file, 0, 2)
+            if size < 0 || syscall(LINUX_NR_LSEEK, file, 0, 0) != 0 { os_close(file); return }
+            if rev >= 0 && ends(name, ".html") {
+                add(body, `<script>setInterval(async()=>{try{if(await (await fetch('/__folio_revision')).text()!=='`)
+                add(body, number(a, rev))
+                add(body, `')location.reload()}catch{}},700)</script>`)
+            }
+        }
+    }
+    let header = buffer(a)
+    add(header, "HTTP/1.1 ")
+    add(header, status)
+    add(header, "\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: ")
+    add(header, mime)
+    add(header, "\r\nContent-Length: ")
+    add(header, number(a, size + body.len))
+    add(header, "\r\n\r\n")
+    transmit(fd, header.data, header.len)
+    if file >= 0 {
+        let chunk = alloc(a, 65536)
+        while !head && size > 0 {
+            let n = os_read(file, chunk, if size > 65536 { 65536 } else { size })
+            if n == -4 { continue }
+            if n <= 0 { break }
+            transmit(fd, chunk, n)
+            size -= n
+        }
+        os_close(file)
+    }
+    if !head { transmit(fd, body.data, body.len) }
+}
+
+fn watch_tree(a: *Arena, fd: i64, dir: *u8, output: *u8, depth: i64) {
+    if dir == null || depth > 32 || kind(a, dir) != DIR || equal(canonical_dir(a, dir), output) { return }
+    // CLOSE_WRITE, MOVED_FROM/TO, CREATE, DELETE and DELETE_SELF.
+    if syscall(net.WATCH_ADD, fd, dir, 0x7c8) < 0 { fail_at(dir, 0, "cannot watch directory") }
+    var e = entries(a, dir)
+    while e != null {
+        if !equal(e.name, "out") && !equal(e.name, "node_modules") {
+            watch_tree(a, fd, at(a, dir, e.name), output, depth + 1)
+        }
+        e = e.next
+    }
+}
+fn watches(site: *Site) -> i64 {
+    let a = arena()
+    let output = canonical_dir(a, site.output)
+    let fd = syscall(net.WATCH_INIT, 0x80800)
+    if fd < 0 { fatal("cannot initialize inotify") }
+    watch_tree(a, fd, site.dir, output, 0)
+    watch_tree(a, fd, site.content, output, 0)
+    watch_tree(a, fd, site.public_dir, output, 0)
+    watch_tree(a, fd, site.library, output, 0)
+    watch_tree(a, fd, site.runtime, output, 0)
+    release(a)
+    fd
+}
+struct Ready { socket: i64, watch: i64 }
+fn preview(site: *Site, argc: i64, argv: **u8) {
+    let env = argv + argc + 1
+    let exe = exe_path(site.a)
+    argv[1] = "build"
+    var events = watches(site)
+    let listener = listen_local(site.a, preview_port(env))
+    var rev = 0
+    while true {
+        var ready = zeroed(Ready)
+        ready.socket = listener | (1 << 32)
+        ready.watch = events | (1 << 32)
+        if os_poll(&ready.socket, 2, -1) <= 0 { continue }
+        if ready.watch >> 48 != 0 {
+            os_poll(null, 0, 100)
+            os_close(events)
+            events = watches(site)
+            let pid = os_fork()
+            if pid == 0 { syscall(LINUX_NR_EXECVE, exe, argv, env); exit(127) }
+            var status = 0
+            if pid > 0 {
+                var done = os_wait(pid, &status)
+                while done == -4 { done = os_wait(pid, &status) }
+                if done == pid && status == 0 { rev += 1 }
+            }
+        }
+        if ready.socket >> 48 != 0 {
+            let fd = syscall(net.ACCEPT, listener, 0, 0, 0x80000)
+            if fd >= 0 {
+                let scratch = arena()
+                serve(scratch, fd, site.output, rev)
+                release(scratch)
+                os_close(fd)
+            }
+        }
+    }
+}
+
+// Serve generated project sites as-is, without a build or reload injection.
+fn serve_static(a: *Arena, dir: *u8, env: **u8) {
+    let base = canonical_dir(a, dir)
+    let listener = listen_local(a, preview_port(env))
+    while true {
+        let fd = syscall(net.ACCEPT, listener, 0, 0, 0x80000)
+        if fd >= 0 {
+            let scratch = arena()
+            serve(scratch, fd, base, -1)
+            release(scratch)
+            os_close(fd)
+        }
+    }
+}

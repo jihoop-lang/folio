@@ -1,0 +1,9 @@
+// Linux AArch64
+pub const SOCKET = 198
+pub const BIND = 200
+pub const LISTEN = 201
+pub const ADDRESS = 204
+pub const ACCEPT = 242
+pub const SEND = 206
+pub const WATCH_INIT = 26
+pub const WATCH_ADD = 27

@@ -109,46 +109,13 @@ fn generate(site: *Site) {
     println(site.output)
 }
 
-fn preview(site: *Site, argc: i64, argv: **u8) {
-    let a = site.a
-    let env = argv + argc + 1
-    let args = alloc(a, (argc + 10) * size_of(*u8)) as **u8
-    args[0] = "python3"
-    args[1] = at(a, site.runtime, "serve.py")
-    args[2] = site.output
-    args[3] = site.dir
-    args[4] = site.content
-    args[5] = if site.public_dir == null { "" } else { site.public_dir }
-    args[6] = if site.library == null { "" } else { site.library }
-    args[7] = site.runtime
-    args[8] = exe_path(a)
-    args[9] = "build"
-    var j = 2
-    while j < argc { args[j + 8] = argv[j]; j += 1 }
-    var k = 0
-    while env[k] != null {
-        if starts(env[k], "PATH=") {
-            let s = env[k] + 5
-            var i = 0
-            while s[i] != 0 {
-                let start = i
-                while s[i] != 0 && s[i] != ':' { i += 1 }
-                if i > start {
-                    let fd = os_open(at(a, substring(a, s + start, i - start), "python3"))
-                    if fd >= 0 { os_exec(fd, "", args, env); os_close(fd) }
-                }
-                if s[i] != 0 { i += 1 }
-            }
-        }
-        k += 1
-    }
-    fatal("folio dev needs python3 on PATH")
-}
+include "preview.jhp"
 
 fn usage(fd: i64) {
     put(fd, "Usage: folio init [DIR]\n")
     put(fd, "       folio build [folio.toml] [--out DIR] [--runtime DIR] [--release VERSION]\n")
     put(fd, "       folio dev [folio.toml] [same options]\n")
+    put(fd, "       folio serve DIR\n")
     put(fd, "       folio --version\n")
 }
 
@@ -156,6 +123,7 @@ fn main(argc: i64, argv: **u8) -> i64 {
     let a = arena()
     if argc < 2 || equal(argv[1], "--help") { usage(1); return 0 }
     if equal(argv[1], "--version") { println("folio 0.1.0"); return 0 }
+    if equal(argv[1], "serve") && argc == 3 { serve_static(a, argv[2], argv + argc + 1); return 0 }
     if equal(argv[1], "init") && argc <= 3 {
         if argc == 3 && argv[2][0] == '-' { usage(2); return 2 }
         initialize(a, if argc == 3 { argv[2] } else { "." })
