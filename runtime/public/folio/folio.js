@@ -167,7 +167,7 @@
       }
     }
   })
-  for (const area of document.querySelectorAll('div.folio-math, .folio-block>pre, .folio-table, .folio-diagram')) {
+  for (const area of document.querySelectorAll('div.folio-math, .folio-block>pre, .folio-table')) {
     scrollAreas.observe(area)
   }
   const translations = [...document.querySelectorAll('a.folio-locale[data-sections]')]

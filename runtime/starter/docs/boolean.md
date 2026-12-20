@@ -8,12 +8,6 @@ $$
 \forall x \in \{0,1\},\qquad \neg(\neg x) = x.
 $$
 
-Starting at `false`, two negations return to the starting value.
-
-```diagram flow
-false --not--> true --not--> false
-```
-
 ```jihoop check
 theorem twice : (x: Bool) -> Path(Bool, !(!x), x) by {
     intro x
