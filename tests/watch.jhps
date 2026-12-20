@@ -15,6 +15,9 @@ fn get(path) {
     result.stdout
 }
 let html = read_bytes(project + "/dist/index.html")
+let moved = run(["curl", "--noproxy", "*", "-fsSI", url + "boolean?lang=en"], {"timeout_ms":3000})
+assert(moved.status == 0 && "301 Moved Permanently" in moved.stdout)
+assert("Location: /boolean/?lang=en\r\n" in moved.stdout)
 assert(!(b"/__folio_revision" in html))
 if args[1] == "dev" {
     assert(b"/__folio_revision" in get(""))
