@@ -25,7 +25,7 @@ out/folio dev out/notes/folio.toml
 
 [미리보기](http://127.0.0.1:4173/)를 열고 `out/notes/docs/README.md`를 고쳐
 저장하면 페이지가 갱신됩니다. `FOLIO_PORT`로 포트를 바꿀 수 있습니다.
-미리보기와 실행기 준비에는 Python 3.9 이상이 필요합니다.
+미리보기에는 Python 3.9 이상이, 실행기 준비에는 [Jihoop Script](https://github.com/jihoop-lang/jihoop-script)가 필요합니다.
 
 `out/notes/folio.toml`에 `languages = "ko"`를 추가하면 기본 인터페이스가
 한국어로 바뀝니다. `languages = "en ko"`라면 영문 파일과 같은 이름으로

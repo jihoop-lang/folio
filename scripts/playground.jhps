@@ -1,0 +1,8 @@
+// Use the standard library from the same checkout as the Wasm compiler.
+import "@std/path.jhps" as path
+
+let root = path.normalize(args[0])
+let files = path.glob("**/*.jhp", path.join(root, "lib"))
+assert(len(files) > 0, "missing compiler library under {root}")
+let library = {path.relative(file, root): read_text(file) for file in sorted(files)}
+write_text("out/playground/lib.json", json_stringify(library))

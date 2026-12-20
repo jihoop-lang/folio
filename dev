@@ -18,14 +18,11 @@ case "${1-}" in
         mkdir -p out/playground
         "$compiler" build --offline -O3 --target wasm32 "$root/compiler/main.jhp" -o out/playground/jihoop.wasm
         cp "$root/LICENSE" out/playground/jihoop-LICENSE.txt
-        python3 - "$root" <<'PY'
-import json
-from pathlib import Path
-import sys
-root = Path(sys.argv[1])
-lib = {str(p.relative_to(root)): p.read_text() for p in sorted((root / 'lib').rglob('*.jhp'))}
-Path('out/playground/lib.json').write_text(json.dumps(lib, ensure_ascii=False))
-PY
+        script=${JIHOOP_SCRIPT:-jihoop-script}
+        if [ -z "${JIHOOP_SCRIPT:-}" ] && [ -x ../jihoop-script/out/jihoop-script ]; then
+            script=../jihoop-script/out/jihoop-script
+        fi
+        "$script" scripts/playground.jhps "$root"
         echo "Run and Check enabled in out/playground" ;;
     test) python3 -B tests/test.py ;;
     *) echo "usage: ./dev [test | playground /path/to/jihoop]" >&2; exit 2 ;;
