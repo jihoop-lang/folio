@@ -111,6 +111,8 @@ node runtime/typeset.cjs out/notes/dist
 Markdown의 일부 구문과 KaTeX 수식입니다. 본문 안의 HTML은 문자 그대로
 표시하며 레이아웃과 부분 템플릿에는 HTML을 쓸 수 있습니다.
 
+`./dev test`는 Jihoop Script와 curl, Node.js로 빌드 결과와 실시간 미리보기를 검사합니다.
+
 [설정과 템플릿 전체 목록](README.md#configure-a-book)과
 [jihoop 웹사이트의 실제 구성](https://github.com/jihoop-lang/jihoop/tree/main/site)을
 함께 참고하세요. 라이선스와 외부 코드 정보는 [개발 안내](README.md#develop)에 있습니다.

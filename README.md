@@ -172,7 +172,7 @@ source as written. Use `jihoop check --lib` to check the types.
 ## Develop
 
 `./dev test` builds Folio and exercises rendering, links, localization,
-error handling, pre-rendered math and live reload. It needs Python 3.9+
+error handling, pre-rendered math and live reload. It needs Jihoop Script, curl
 and a recent Node.js. After `./dev playground ../jihoop` it also executes
 the two starter blocks with the real WebAssembly compiler.
 

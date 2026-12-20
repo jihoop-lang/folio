@@ -1,0 +1,34 @@
+let project = args[0]
+let log = project + "/log"
+var url = ""
+for i in range(60) {
+    if exists(log) && "Preview at " in read_text(log) {
+        url = read_text(log).split("Preview at ")[1].split("\n")[0]
+        break
+    }
+    sleep_ms(50)
+}
+assert(url.starts_with("http://127.0.0.1:"))
+fn get(path) {
+    let result = run(["curl", "--noproxy", "*", "-fsS", url + path], {"timeout_ms": 3000, "binary": true})
+    assert(result.status == 0, path)
+    result.stdout
+}
+let html = read_bytes(project + "/dist/index.html")
+assert(!(b"/__folio_revision" in html))
+if args[1] == "dev" {
+    assert(b"/__folio_revision" in get(""))
+    let before = get("__folio_revision")
+    write_text(project + "/docs/boolean.md", "# New lesson\n")
+    for i in range(50) {
+        sleep_ms(100)
+        if get("__folio_revision") != before { break }
+    }
+    assert(b"New lesson" in get("boolean/") && b"New lesson" in get("search.json"))
+} else {
+    assert(get("") == html)
+    assert(get("boolean/?lang=en") == read_bytes(project + "/dist/boolean/index.html"))
+    let font = "folio/katex/fonts/KaTeX_Main-Regular.woff2"
+    assert(get(font) == read_bytes(project + "/dist/" + font))
+}
+println("Folio {args[1]} preview passed")

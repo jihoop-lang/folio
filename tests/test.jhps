@@ -1,0 +1,238 @@
+import "@std/path.jhps" as path
+
+let work = args[0]
+let folio = path.absolute("out/folio")
+fn cli(argv, cwd = ".", status = 0, error = null) {
+    let proc = run([folio] + argv, {"cwd": cwd, "timeout_ms": 15000})
+    assert(proc.status == status, "{argv}: {proc.stderr}")
+    if error != null { assert(error in proc.stderr, proc.stderr) }
+    proc.stdout
+}
+fn mkdirs(dir) { assert(run(["mkdir", "-p", dir]).status == 0) }
+fn append_text(file, text) { write_text(file, read_text(file) + text) }
+fn assets(dist) { {p: read_bytes(p) for p in path.files(dist)} }
+fn node(argv) {
+    let result = run(["node"] + argv, {"timeout_ms": 30000})
+    assert(result.status == 0, result.stderr)
+    print(result.stdout)
+}
+
+fn starter(project) {
+    assert(cli(["--version"]).trim() == "folio 0.1.0")
+    assert('version "0.1.0"' in read_text("jihoop.jihoop"))
+    cli(["init", project])
+    cli(["init", project], status=1, error="unused")
+    assert("Built 2 pages" in cli(["build"], cwd=project))
+    let dist = project + "/dist"
+    let page = read_text(dist + "/index.html")
+    let lesson = read_text(dist + "/boolean/index.html")
+    assert('href="./boolean/"' in page && 'href="../#compute-a-square"' in lesson)
+    assert('data-display="true"' in lesson && 'src="../folio/katex/katex.min.js"' in lesson)
+    assert('data-display="false">6^2+6' in page)
+    assert(is_file(dist + "/folio/katex/fonts/KaTeX_Main-Regular.woff2"))
+    let index = json_parse(read_text(dist + "/search.json"))
+    assert("twice" in [row.text for row in index if row.heading == "Double negation"][0])
+    let files = assets(dist)
+    cli(["build", project + "/folio.toml", "--runtime", path.absolute("runtime")])
+    assert(files == assets(dist))
+    if is_dir("out/playground") {
+        assert('data-mode="run"' in page && 'data-mode="check"' in lesson)
+        node(["tests/worker.mjs", dist])
+    } else {
+        assert(!("data-mode" in page) && !exists(dist + "/jihoop.wasm"))
+    }
+    node(["runtime/typeset.cjs", dist])
+    let html = read_text(dist + "/boolean/index.html")
+    assert(!("katex.min.js" in html) && count(html, 'class="katex"') == 2 && "<math " in html)
+    let rendered = assets(dist)
+    node(["runtime/typeset.cjs", dist])
+    assert(rendered == assets(dist))
+}
+
+fn book(project) {
+    let docs = project + "/docs"
+    let output = project + "/web"
+    let config = project + "/folio.toml"
+    write_text(config, `# Two languages and a landing page
+title = "A & B"
+languages = "en ko"
+prefix = "book"
+layout = "layout.html"
+home = "home.html"
+playground = "off"
+public = "images"
+library = "lib"
+repository = "https://example.org/blob/main/"
+`)
+    append_text(project + "/layout.html", "{{{{> links.html}}}}")
+    write_text(project + "/links.html", "{{{{if ko 원문|Source}}}} {{{{source}}}} v{{{{version}}}}")
+    write_text(project + "/home.html", "<a href=\"{{{{book}}}}\">{{{{site}}}}</a>")
+    mkdir(project + "/images")
+    write_bytes(project + "/images/plot.png", b"test\0bytes")
+    write_text(project + "/images/.ignored", "ignore")
+    let core = project + "/lib/core"
+    mkdirs(core + "/util")
+    write_text(core + "/bool.jhp", "// A Boolean.\npub def keep.{{u}}[T: Type.{{u}}](x: T) -> T {{ x }}\n")
+    write_text(core + "/util/item.jhp", `import "../bool.jhp" { keep }
+// A proof.
+pub theorem yes :
+    Path(Bool, true, true) by { refl }
+`)
+    write_text(core + "/mod.jhp", `// The public interface.
+pub import "util/item.jhp" as item
+pub import "./bool.jhp" {
+    keep as identity,
+}
+`)
+    write_text(docs + "/api.md", "# Modules\n")
+    mkdir(docs + "/ko")
+    write_text(docs + "/ko/README.md", "# 시작\n\n- [첫 장](첫장.md)\n")
+    write_text(docs + "/ko/첫장.md", "# 첫 장\n\n## 이름 둘\n\n한국어\n")
+    write_text(docs + "/ko/api.md", "# 모듈\n")
+    write_text(docs + "/tables.md", "﻿" + "# Content\n\nSee [the book](README.md#lessons) and [source](../lib/core/util/item.jhp).\n![A & B](@/plot.png) **bold** *italic* `$inline$` and \\$5.\n\n## Heading\n## Heading\n\n| Name | Test |\n| :---: | ---: |\n| `a | b` | a \\| b |\n\n| Pair | Sum |\n| --- | --- |\n| 1, 2 | 3 |\n\n> <unsafe> & stuff\n\n1. One\n2. Two\n\n- Example\n  spread over lines.\n\n$$x < y$$\n\n~~~jihoop run\nfn main() {{ }}\n~~~\n\n~~~diagram flow\ninput --> <value> & name\n~~~\n\n````text\n- [not navigation](missing.md)\n```\n$plain$\n````\n".replace("\n", "\r\n"))
+    append_text(docs + "/README.md", "\n```text\n- [fake](no.md)\n```\n")
+    cli(["build", config, "--release", "7.3", "--out", output])
+    assert(read_text(output + "/index.html") == "<a href=\"book/\">A &amp; B</a>")
+    assert(read_bytes(output + "/plot.png") == b"test\0bytes")
+    assert(!exists(output + "/.ignored") && !exists(output + "/lib.json"))
+    let root = output + "/book"
+    let en = read_text(root + "/index.html")
+    assert(("hreflang=\"ko\" href=\"../book/ko/\"" in en) && (!("data-mode" in en)))
+    let ko = read_text(root + "/ko/첫장/index.html")
+    assert((!("hreflang=\"en\"" in ko)) && ("id=\"이름-둘\"" in ko))
+    assert("원문 https://example.org/blob/main/docs/ko/첫장.md v7.3" in ko)
+    let table = read_text(root + "/tables/index.html")
+    for value in ["id=\"content-1\"",
+        "id=\"heading-1\"",
+        "href=\"../#lessons\"",
+        "href=\"../api/core/util/item/\"",
+        "src=\"../../plot.png\" alt=\"A &amp; B\"",
+        "class=\"center\"",
+        "class=\"right\"",
+        "<strong>bold</strong>",
+        "<em>italic</em>",
+        "<code>$inline$</code> and $5",
+        "<code>a | b</code>",
+        ">a | b</td>",
+        "<blockquote><p>&lt;unsafe&gt; &amp; stuff",
+        "<ol>",
+        "<li>Example spread over lines.</li>",
+        "data-display=\"true\">x &lt; y",
+        "```\n$plain$",
+        "Source https://example.org/blob/main/docs/tables.md v7.3"] {
+        assert(value in table, value)
+    }
+    assert("<code class=\"language-diagram\">input --&gt; &lt;value&gt; &amp; name\n</code>" in table)
+    assert((table.count("class=\"folio-math\"") == 1) && (!("data-mode" in table)))
+    assert("aria-label=\"Heading · Table 1\"" in table)
+    assert("aria-label=\"Heading · Table 2\"" in table)
+    let api = read_text(root + "/ko/api/core/util/item/index.html")
+    assert(("href=\"../../../../api/core/bool/\"" in api) && ("@core/util/item.jhp" in api))
+    assert("href=\"https://example.org/blob/main/lib/core/util/item.jhp#L3\"" in api)
+    assert(("A proof." in api) && ("Path(Bool, true, true)</code>" in api))
+    assert((!("{{ refl }}" in api)) && ("id=\"yes\"" in api))
+    assert("keep.{{u}}[T: Type.{{u}}](x: T) -&gt; T</code>" in read_text(root + "/api/core/bool/index.html"))
+    assert("import &quot;@core/util/item.jhp&quot; *" in api)
+    assert(("<details class=\"folio-imports\">" in api) && ("<code>{{ keep }}</code>" in api))
+    let interface = read_text(root + "/api/core/mod/index.html")
+    assert(("<details class=\"folio-imports\" open>" in interface) && ("The public interface." in interface))
+    assert(interface.count("<code>pub</code>") == 2)
+    assert(("<code>as item</code>" in interface) && ("<code>{{ keep as identity, }}</code>" in interface))
+    assert("data-sections=\"coreutilitemjhp yes\"" in api)
+    let records = json_parse(read_text(root + "/search.json"))
+    assert(true in ([r["url"].starts_with("tables/#") && ("input --> <value> & name" in r["text"]) for r in records]))
+    assert(true in ([(r["page"] == "@core/mod.jhp") && ("keep as identity" in r["text"]) for r in records]))
+    assert(true in ([(r["url"] == "api/core/util/item/#yes") && ("A proof." in r["text"]) for r in records]))
+}
+
+fn library(project) {
+    let docs = project + "/docs"
+    mkdirs(docs)
+    write_text(docs + "/README.md", "# Library\n")
+    write_text(docs + "/api.md", "# API\n")
+    write_text(project + "/folio.toml", "library = \"lib\"\nrepository = \"https://example.org/main/\"\nplayground = \"off\"\n")
+    let lib = project + "/lib"
+    mkdirs(lib + "/base/data")
+    write_text(lib + "/base/data/bit.jhp", "pub def bit : Bool {{ true }}\n")
+    write_text(lib + "/base/mod.jhp", "pub import \"data/bit.jhp\" *\n")
+    write_text(lib + "/base/id.jhp", "pub def id(x: Bool) -> Bool {{ x }}\n")
+    mkdir(lib + "/app")
+    let source = "import base as root\nimport \"@base\" as other\nimport \"@base/id.jhp\" {{ id as privateAlias }}\npub import base {{\n    data.bit as bits, // the comma separates paths\n    id {{ id as keep }}\n}}\nimport base.data.bit\nimport external.io\n// Shared context.\npub module Choice.{{u}}[A: Type.{{u}}](\n    x: A) {{\n    def secret : A {{ x }}\n    // A public member.\n    pub def value : A {{ secret }}\n}}\npub module On = Choice(true)\npub module Nested {{\n    module Private {{\n        pub const privateConstant = 1\n    }}\n    pub module More {{\n        pub struct Box {{ value: i64 }}\n        pub type Tag = First | Last\n    }}\n}}\n/* outer /* inner */\npub fn commented() {{}}\n*/\nfn helper() -> *u8 {{\n    return `{{\npub fn literal() {{}}\n`\n}}\npub mutual {{\n    hit Tree {{ leaf: Tree }}\n    hit Forest {{ bare: Forest }}\n}}\nmutual {{\n    hit Unlisted {{ skip: Unlisted }}\n}}\npub fn final() -> i64 {{ 42 }}\npub def selectValue(A: Type, B: Type, x: A, y: B, b: Bool) -> if b {{ A }} else {{ B }} {{\n    if b {{ x }} else {{ y }}\n}}\npub import \"extra.jhp\" {{ foo as lateName }}\n"
+    write_text(lib + "/app/extra.jhp", "pub const foo = 3\n")
+    write_text(lib + "/app/mod.jhp", source)
+    cli(["build"], cwd=project)
+    let dist = project + "/dist"
+    let api = read_text(dist + "/api/app/mod/index.html")
+    for file in ["base/mod", "base/id", "base/data/bit"] {
+        assert(api.count("href=\"../../../api/{file}/\"") == 2, file)
+    }
+    assert(("<code>as bits</code>" in api) && ("<code>{{ id as keep }}</code>" in api))
+    assert("<code>@external/<wbr>io.jhp</code>" in api)
+    assert("pub module Choice.{{u}}[A: Type.{{u}}](\n    x: A)</code>" in api)
+    assert("pub module On = Choice(true)</code>" in api)
+    assert(("if b {{ A }} else {{ B }}</code>" in api) && (!("if b {{ x }}" in api)))
+    assert(("leaf: Tree" in api) && ("bare: Forest" in api))
+    let line = source.split("\n").find("    pub def value : A {{ secret }}") + 1
+    assert("lib/app/mod.jhp#L{line}\"" in api)
+    let records = [e for e in json_parse(read_text(dist + "/search.json")) if e["page"] == "@app/mod.jhp"]
+    assert([e["heading"] for e in records] == ["@app/mod.jhp",
+        "Choice",
+        "Choice.value",
+        "On",
+        "Nested",
+        "Nested.More",
+        "Nested.More.Box",
+        "Nested.More.Tag",
+        "Tree",
+        "Forest",
+        "final",
+        "selectValue"])
+    assert(("lateName" in records[0]["text"]) && (!("lateName" in records[-1]["text"])))
+    assert(("as bits" in records[0]["text"]) && (!("privateAlias" in records[0]["text"])))
+    assert("A public member." in records[2]["text"])
+    for private in ["secret", "privateConstant", "commented", "literal", "helper", "Unlisted"] {
+        assert((!(private in api)) && (!(private in str(records))), private)
+    }
+}
+
+fn rejections(project) {
+    let config = project + "/folio.toml"
+    let settings = read_text(config)
+    for extra, error in [["nonesuch = \"v\"", "unknown setting"],
+        ["title = \"title\"", "duplicate setting"],
+        ["output = 2", "expected a quoted string"],
+        ["output = \".\"", "overlaps input"],
+        ["output = \"images/generated\"", "overlaps input"]] {
+        write_text(config, (settings + extra) + "\n")
+        cli(["build", config], status=1, error=error)
+    }
+    write_text(config, settings)
+    cli(["build", config, "--unknown", "option"], status=2, error="Usage")
+    let bad = project + "/docs/tables.md"
+    for body, error in [["title\n", "start a page"],
+        ["# Title\n# second", "one # Title"],
+        ["# Title\n```jihoop exec\n```", "run or jihoop check"],
+        ["# Title\n~~~js", "unclosed code fence"],
+        ["# Title\n$$\nxyz", "unclosed display math"],
+        ["# Title\n| a | b |\n| --- | --- |\n| c |", "table columns"],
+        ["# Title\n[unknown](bad.md)", "unknown page"],
+        ["# Title\n[link](JavaScript:alert(1))", "unsupported link"],
+        ["# Title\n![image](data:text/html,html)", "unsupported link"],
+        ["# Title\0", "unexpected zero byte"]] {
+        write_text(bad, body)
+        cli(["build", config], status=1, error=error)
+    }
+    unlink(bad)
+    write_text(project + "/links.html", "{{{{missing}}}}")
+    cli(["build", config], status=1, error="unknown template slot")
+    write_text(project + "/links.html", "{{{{> links.html}}}}")
+    cli(["build", config], status=1, error="too many nested partials")
+}
+
+let project = work + "/field notes"
+starter(project)
+book(project)
+library(work + "/library")
+rejections(project)
+cli(["init", work + "/preview"])
+println("Starter, Markdown, math, localized navigation, search, API and errors passed")
