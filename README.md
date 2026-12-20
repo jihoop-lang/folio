@@ -1,5 +1,7 @@
 # Folio 0.1.0
 
+[The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
+
 [한국어](README.ko.md) · [Read the jihoop manual](https://jihoop-lang.github.io/jihoop/docs/) · [Try a program and proof](https://jihoop-lang.github.io/jihoop/docs/start/)
 
 Folio turns a directory of Markdown files into a static site. The parser,
