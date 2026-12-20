@@ -1,0 +1,202 @@
+// Check bilingual Folio manuals and their GitHub Pages project links.
+// Use the same generated HTML and JSON that a reader downloads.
+import "@std/path.jhps" as path
+import "@std/re.jhps" as re
+
+fn decode(s) {
+    if !("%" in s) { return s }
+    let chunks = s.split("%")
+    var data = bytes(chunks[0])
+    for chunk in chunks[1:] { data += bytes([int(chunk[:2], 16)]) + bytes(chunk[2:]) }
+    data.decode()
+}
+fn unescape(s) {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&#x27;", "'").replace("&amp;", "&")
+}
+fn attr(tag, key) {
+    let token = " " + key + "=\""
+    let start = tag.find(token)
+    if start == -1 { return null }
+    let offset = start + len(token)
+    unescape(tag[offset:tag.find("\"", offset)])
+}
+fn resolve(origin, href) {
+    if href.starts_with("https://") { return href }
+    assert(!href.starts_with("/") && !(":" in href.split("/")[0]), href)
+    let name = href.split("#")[0].split("?")[0]
+    if name == "" { return origin + href }
+    let route = path.normalize(path.join(origin, name))
+    assert(!route.starts_with("../") && route != "..", href)
+    let dest = if route == "." { "" } else if name.ends_with("/") { route + "/" } else { route }
+    dest + href[len(name):]
+}
+fn example(opts, name) {
+    assert("examples/" + decode(name) + opts.suffix in opts.examples, name)
+}
+fn parse(html, origin, opts) {
+    let p = {"ids": set(), "links": [], "lines": [], "headings": [], "formulas": [],
+             "source": null, "lang": null, "alternate": null}
+    assert(!("katex.min.js" in html) && !("katex-error" in html), origin)
+    assert(!('class="folio-diagram"' in html) && !('data-lang="diagram"' in html), origin)
+    var code = false
+    for part in html.split("<")[1:] {
+        let end = part.find(">")
+        if end == -1 { continue }
+        let tag = part[:end]
+        if tag == "code" || tag == "pre" { code = true }
+        if tag == "/code" || tag == "/pre" { code = false }
+        if !code { assert(!('{{' in part), origin) }
+        if tag.starts_with("annotation encoding=\"application/x-tex\"") { p.formulas.push(unescape(part[end+1:])) }
+        if !("=" in tag) { continue }
+        let id = attr(tag, "id")
+        if id != null {
+            assert(!(id in p.ids), "{origin}: {id}")
+            p.ids.add(id)
+        }
+        if tag.starts_with("html ") { p.lang = attr(tag, "lang") }
+        if tag.starts_with("body ") { p.source = attr(tag, "data-page") }
+        if p.source != null && tag[:2] in ["h1","h2","h3","h4","h5","h6"] {
+            assert(id != null, origin)
+            p.headings.push(id)
+        }
+        let cls = attr(tag, "class")
+        if cls == "folio-locale" {
+            p.alternate = [attr(tag, "hreflang"), resolve(origin, attr(tag, "href")), attr(tag, "data-sections").split()]
+        }
+        if cls == "folio-source" { p.lines.push(attr(tag, "href")) }
+        for key in ["src","href","data-ko-href"] {
+            let value = attr(tag, key)
+            if value != null { p.links.push(resolve(origin, value)) }
+        }
+        let file = if tag.starts_with("button ") { attr(tag, "data-file") } else if tag.starts_with("option ") { attr(tag, "value") } else { null }
+        if file != null && file != "" { example(opts, file) }
+    }
+    assert(len(p.formulas) == count(html, 'class="folio-math"'), origin)
+    if p.source != null && p.source.starts_with("lib/") {
+        let module = "@" + p.source[4:]
+        assert("<title>{module} · {opts.title}</title>" in html, origin)
+        assert('import "' + module + '" *\n' in unescape(html), origin)
+        for selection in opts.exports[p.source] { assert("<code>{selection}</code>" in html, origin) }
+    }
+    p
+}
+fn verify(url, pages, opts) {
+    let local = if url.starts_with(opts.base) { url[len(opts.base):] } else { url }
+    let file = decode(local.split("#")[0].split("?")[0])
+    if file.starts_with("https://") {
+        for kind in ["tree", "blob"] {
+            let prefix = opts.repo + kind + "/main/"
+            if file.starts_with(prefix) {
+                let source = file[len(prefix):]
+                assert(if kind == "tree" { is_dir(source) } else { is_file(source) }, source)
+                return
+            }
+        }
+        if file.starts_with("https://jihoop-lang.github.io/") {
+            assert(file == "https://jihoop-lang.github.io/" || file.split("/")[3] in opts.siblings, file)
+        }
+        return
+    }
+    if !(file in pages) {
+        assert(is_file(opts.site + "/" + file), url)
+        return
+    }
+    let parts = local.split("#")
+    if len(parts) > 1 && parts[1] != "" { assert(decode(parts[1]) in pages[file].ids, url) }
+    for query in parts[0].split("?")[1:] {
+        for arg in query.split("&") { if arg.starts_with("example=") { example(opts, arg[8:]) } }
+    }
+}
+fn language(lang, folder, pages, modules, opts, check_index) {
+    let docs = path.glob("*.md", folder)
+    let headings = set()
+    for source in docs + list(modules.keys()) {
+        let api = source in modules
+        let name = if api { opts.prefix + source } else { path.basename(source) }
+        let slug = if api { "api/" + name[4:-4] + "/" } else if name == "README.md" { "" } else { name[:-3] + "/" }
+        let url = folder + slug
+        assert(url in pages, url)
+        let page = pages[url]
+        assert(page.lang == lang && page.source == name, url)
+        assert(opts.repo + "blob/main/" + source in page.links, source)
+        if api { assert(page.lines == modules[source], source) }
+        let other_lang, other_url, sections = page.alternate
+        let other = pages[other_url]
+        assert(other.lang == other_lang && other_lang != lang && other.source == name, url)
+        assert(sections == other.headings && len(sections) == len(page.headings), url)
+        assert(page.formulas == other.formulas, url)
+        for id in page.headings { headings.add(url + "#" + id) }
+    }
+    let index = json_parse(read_text(opts.site + "/" + folder + "search.json"))
+    let found = set([resolve(folder, entry.url) for entry in index])
+    assert(found == headings && len(index) == len(found), folder)
+    check_index(index)
+    println("{lang} {len(index)} search targets and {len(docs)} chapters passed")
+    sorted([path.basename(doc) for doc in docs])
+}
+
+pub fn manual(site, project, title, sources, check_index, prefix = "", suffix = ".jhp", redirects = []) {
+    let base = "https://jihoop-lang.github.io/{project}/"
+    let repo = "https://github.com/jihoop-lang/{project}/"
+    let opts = {"site":site, "title":title, "prefix":prefix, "suffix":suffix, "base":base, "repo":repo,
+                "examples":json_parse(read_text(site + "/examples.json")), "exports":{},
+                "siblings":[p for p in ["jihoop", "libmath", "jihoop-script"] if p != project]}
+    let modules = {}
+    let pattern = re.compile(`^pub import "[^"]+" (as \w+|\*|\{[^}]+\})`, re.M)
+    for file in sources {
+        let source = read_text(file)
+        let lines = []
+        var mutual = false
+        var row = 0
+        let exports = []
+        for line in source.split("\n") {
+            row += 1
+            if line.starts_with("pub mutual ") { mutual = true }
+            if line.starts_with("}}") { mutual = false }
+            if line.starts_with("pub ") && line.split(" ")[1] in ["def","fn","const","type","struct","opaque","theorem","hit"] || mutual && line.trim().starts_with("hit ") {
+                lines.push(repo + "blob/main/{file}#L{row}")
+            }
+        }
+        if "pub import " in source {
+            for selection in re.findall(pattern, source) { exports.push(selection.split().join(" ")) }
+        }
+        opts.exports[prefix + file] = exports
+        modules[file] = lines
+    }
+    let pages = {}
+    let moved = set()
+    let unique = set()
+    var links = 0
+    var math = 0
+    for file in path.glob("**/index.html", site) {
+        let origin = file[len(site)+1:-10]
+        let html = read_text(file)
+        let page = parse(html, origin, opts)
+        if 'name="robots" content="noindex"' in html {
+            assert(len(set(page.links)) == 1 && page.links[0].ends_with(origin), origin)
+            assert(page.links[0].starts_with("https://jihoop-lang.github.io/") && page.links[0].split("/")[3] in opts.siblings)
+            moved.add(origin)
+        } else {
+            pages[origin] = page
+            links += len(page.links)
+            math += len(page.formulas)
+            for link in page.links { unique.add(link) }
+        }
+    }
+    for folder in ["docs/", "docs/ko/"] {
+        for slug in redirects { assert(folder + slug + "/" in moved, slug) }
+    }
+    if len(moved) > 0 { println("{len(moved)} moved documentation URLs passed") }
+    for url in unique { verify(url, pages, opts) }
+    for css in path.glob("**/*.css", site) {
+        for segment in read_text(css).split("url(")[1:] {
+            let asset = segment.split(")")[0].replace("'", "").replace("\"", "")
+            if !asset.starts_with("data:") { assert(is_file(path.join(path.dirname(css), asset)), asset) }
+        }
+    }
+    let en = language("en", "docs/", pages, modules, opts, check_index)
+    let ko = language("ko", "docs/ko/", pages, modules, opts, check_index)
+    assert(en == ko && len(pages) == 2 * (len(en) + len(modules)) + 1)
+    println("{len(pages)} pages, {links} links, {math} formulas, {len(modules)} modules and {sum([len(v) for v in modules.values()])} declarations passed")
+    math
+}
