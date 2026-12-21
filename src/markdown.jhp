@@ -11,7 +11,7 @@ fn render_heading(page: *Page, line: *Line, level: i64) {
     let text = trim(a, line.text + level + 1)
     let h = heading(page, text, level)
     let tag = join(a, "h", number(a, level))
-    emit(b, '<')
+    push(b, '<')
     add(b, tag)
     add(b, " id=\"")
     html(b, h.id)
@@ -44,7 +44,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
     let flags = trim(a, info + end)
     add(b, "<div class=\"folio-block\" data-lang=\"")
     html(b, lang)
-    emit(b, '"')
+    push(b, '"')
     if equal(lang, "jihoop") && flags[0] != 0 {
         var mode = flags
         let sep = find(flags, 0, " ")
@@ -56,7 +56,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
             }
             add(b, " data-project=\"")
             html(b, opts + 8)
-            emit(b, '"')
+            push(b, '"')
         }
         if !equal(mode, "run") && !equal(mode, "check") {
             fail_at(page.path, line.index, "expected jihoop run or jihoop check")
@@ -64,7 +64,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
         if !equal(site.playground, "off") {
             add(b, " data-mode=\"")
             add(b, mode)
-            emit(b, '"')
+            push(b, '"')
         }
     }
     add(b, "><pre><code class=\"language-")
@@ -73,7 +73,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
     var next = line.next
     while next != null && !equal(trim(a, next.text), fence) {
         html(b, next.text)
-        push(b, 10)
+        push(b, '\n')
         index_text(page, next.text)
         next = next.next
     }
@@ -91,7 +91,7 @@ fn display_math(page: *Page, line: *Line) -> *Line {
         let done = ends(s, "$$")
         if done { s = substring(a, s, length(s) - 2) }
         if s[0] != 0 {
-            if b.len > 0 { push(b, 10) }
+            if b.len > 0 { push(b, '\n') }
             add(b, s)
         }
         cur = cur.next
@@ -133,7 +133,7 @@ fn cells(page: *Page, line: *Line) -> *Entry {
             if s[i] == 96 { code = !code }
             i += 1
         }
-        let e = alloc(a, size_of(Entry)) as *Entry
+        let e = alloc_one(Entry, a)
         e.name = trim(a, substring(a, s + start, i - start))
         *tail = e
         tail = &e.next
@@ -152,7 +152,7 @@ fn table_row(page: *Page, line: *Line, rules: *Entry, header: bool) {
         if ends(rule.name, ":") {
             add(b, if rule.name[0] == ':' { " class=\"center\"" } else { " class=\"right\"" })
         }
-        emit(b, '>')
+        push(b, '>')
         prose(page, cell.name, line.index)
         add(b, if header { "</th>" } else { "</td>" })
         cell = cell.next
@@ -218,7 +218,7 @@ fn list_block(page: *Page, line: *Line) -> *Line {
         while cur != null && !block_start(cur) {
             let text = trim(a, cur.text)
             if text[0] == 0 { break }
-            emit(item, ' ')
+            push(item, ' ')
             add(item, text)
             cur = cur.next
         }
@@ -260,7 +260,7 @@ fn render_page(page: *Page) {
                     if block_start(cur) { break }
                     add(text, trim(a, cur.text))
                 }
-                emit(text, ' ')
+                push(text, ' ')
                 cur = cur.next
             }
             if text.len == 0 { fail_at(page.path, first, "cannot parse paragraph") }

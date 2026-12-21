@@ -1,6 +1,9 @@
 include "text.jhp"
+import std.directory { open_dir, next_file, close_dir }
+import libjihoop.numbers { LINUX_NR_MKDIRAT, LINUX_NR_OPENAT }
 import libjihoop.platform {
-    HOST_TARGET, os_close, os_exec, os_id, os_open, os_read, os_readlink, os_rename, os_stat, os_unlink
+    os_close, os_exec, os_id, os_open, os_read, os_readlink, os_rename, os_file_info, os_fd_info, os_unlink,
+    OS_DIRECTORY as DIR, OS_REGULAR as FILE
 }
 
 fn at(a: *Arena, dir: *u8, path: *u8) -> *u8 {
@@ -33,19 +36,15 @@ fn exe_path(a: *Arena) -> *u8 {
     return dest
 }
 
-const DIR: i64 = 0x4000
-const FILE: i64 = 0x8000
-
-fn kind(a: *Arena, path: *u8) -> i64 {
-    let stat = alloc(a, 144) as *i64
-    let n = os_stat(path, stat, 0x100)
-    if n == -2 { return 0 }
-    if n < 0 { fail_at(path, 0, "cannot inspect file") }
-    return stat[3] & 0xf000
+fn kind(path: *u8) -> i64 {
+    let info = os_file_info(path, false)
+    if info.status == -2 { return 0 }
+    if info.status < 0 { fail_at(path, 0, "cannot inspect file") }
+    return info.kind
 }
 
 fn load_bytes(a: *Arena, path: *u8) -> *Buffer {
-    if kind(a, path) != FILE { fail_at(path, 0, "expected a regular file") }
+    if kind(path) != FILE { fail_at(path, 0, "expected a regular file") }
     let fd = os_open(path)
     if fd < 0 { fail_at(path, 0, "cannot open file") }
     let b = buffer(a)
@@ -74,14 +73,13 @@ fn read_text(a: *Arena, path: *u8) -> *u8 {
 // intentionally produce private Linux files.
 fn make_dirs(a: *Arena, dir: *u8) {
     if dir[0] == 0 { fatal("empty directory name") }
-    let existing = kind(a, dir)
+    let existing = kind(dir)
     if existing == DIR { return }
     if existing != 0 { fail_at(dir, 0, "expected a directory") }
     let up = parent(a, dir)
     if equal(up, dir) { fail_at(dir, 0, "bad directory name") }
     make_dirs(a, up)
-    let nr = if HOST_TARGET == 1 { 258 } else { 34 }
-    if syscall(nr, -100, dir, 0o755) != 0 && kind(a, dir) != DIR {
+    if syscall(LINUX_NR_MKDIRAT, -100, dir, 0o755) != 0 && kind(dir) != DIR {
         fail_at(dir, 0, "cannot create directory")
     }
 }
@@ -89,7 +87,7 @@ fn make_dirs(a: *Arena, dir: *u8) {
 // Include the trailing separator to compare directories by component.
 // Like exe_path, this uses procfs to resolve ".." and aliases.
 fn canonical_dir(a: *Arena, dir: *u8) -> *u8 {
-    if kind(a, dir) != DIR { fail_at(dir, 0, "expected a directory") }
+    if kind(dir) != DIR { fail_at(dir, 0, "expected a directory") }
     let fd = os_open(dir)
     if fd < 0 { fail_at(dir, 0, "cannot open directory") }
     let path = alloc(a, 4097)
@@ -102,8 +100,7 @@ fn canonical_dir(a: *Arena, dir: *u8) -> *u8 {
 fn write_bytes(a: *Arena, path: *u8, data: *u8, size: i64) {
     make_dirs(a, parent(a, path))
     let tmp = join(a, path, join(a, ".folio-", number(a, os_id())))
-    let nr = if HOST_TARGET == 1 { 257 } else { 56 }
-    let fd = syscall(nr, -100, tmp, 0xc1, 0o644)
+    let fd = syscall(LINUX_NR_OPENAT, -100, tmp, 0xc1, 0o644)
     if fd < 0 { fail_at(path, 0, "cannot stage output") }
     let ok = write_all(fd, data, size)
     if os_close(fd) != 0 || !ok || os_rename(tmp, path) != 0 {
@@ -119,42 +116,24 @@ struct Entry {
     next: *Entry
 }
 
-fn before(s: *u8, t: *u8) -> bool {
-    var i = 0
-    while s[i] != 0 && s[i] == t[i] { i += 1 }
-    return s[i] < t[i]
-}
-
-// Linux getdents64 has the same record layout on x86-64 and AArch64.
+// Skip hidden files and keep output order independent of the filesystem.
 fn entries(a: *Arena, dir: *u8) -> *Entry {
-    if kind(a, dir) != DIR { fail_at(dir, 0, "expected a directory") }
-    let fd = os_open(dir)
-    if fd < 0 { fail_at(dir, 0, "cannot open directory") }
+    if kind(dir) != DIR { fail_at(dir, 0, "expected a directory") }
+    let d = open_dir(a, dir)
+    if d.error != 0 { fail_at(dir, 0, "cannot open directory") }
     var head: *Entry = null
-    let data = alloc(a, 8192)
-    let nr = if HOST_TARGET == 1 { 217 } else { 61 }
     while true {
-        let n = syscall(nr, fd, data, 8192)
-        if n == -4 { continue }
-        if n < 0 { fail_at(dir, 0, "cannot list directory") }
-        if n == 0 { break }
-        var i = 0
-        while i < n {
-            let p = data + i
-            let size = p[16] as i64 + 256 * (p[17] as i64)
-            if size < 20 || i + size > n { fail_at(dir, 0, "invalid directory entry") }
-            i += size
-            let name = p + 19
-            if name[0] == '.' { continue }
-            let entry = alloc(a, size_of(Entry)) as *Entry
-            entry.name = substring(a, name, length(name))
-            var link = &head
-            while *link != null && before((*link).name, name) { link = &(*link).next }
-            entry.next = *link
-            *link = entry
-        }
+        let name = next_file(d)
+        if name == null { break }
+        if name[0] == '.' { continue }
+        let entry = alloc_one(Entry, a)
+        entry.name = substring(a, name, length(name))
+        var link = &head
+        while *link != null && compare((*link).name, name) < 0 { link = &(*link).next }
+        entry.next = *link
+        *link = entry
     }
-    os_close(fd)
+    if close_dir(d) != 0 { fail_at(dir, 0, "cannot list directory") }
     return head
 }
 
@@ -171,7 +150,7 @@ fn copy_tree(a: *Arena, src: *u8, dst: *u8, depth: i64) {
     while item != null {
         let from = at(a, src, item.name)
         let to = at(a, dst, item.name)
-        if kind(a, from) == DIR { copy_tree(a, from, to, depth + 1) }
+        if kind(from) == DIR { copy_tree(a, from, to, depth + 1) }
         else { copy_file(a, from, to) }
         item = item.next
     }

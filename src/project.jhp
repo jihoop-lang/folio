@@ -61,7 +61,7 @@ struct Heading {
 }
 
 fn index_heading(h: *Heading, text: *u8) {
-    if h.text.len != 0 { emit(h.text, ' ') }
+    if h.text.len != 0 { push(h.text, ' ') }
     add(h.text, text)
 }
 
@@ -98,7 +98,7 @@ fn setting(site: *Site, key: *u8, value: *u8, line: i64) {
 // A deliberately small TOML subset. Reject unsupported syntax instead of
 // treating invalid settings as file names.
 fn read_config(a: *Arena, path: *u8) -> *Site {
-    let site = alloc(a, size_of(Site)) as *Site
+    let site = alloc_one(Site, a)
     site.a = a
     site.config = path
     site.dir = parent(a, path)
@@ -130,7 +130,7 @@ fn read_config(a: *Arena, path: *u8) -> *Site {
             if equal(prior.name, key) { fail_at(path, n, join(a, "duplicate setting ", key)) }
             prior = prior.next
         }
-        let record = alloc(a, size_of(Entry)) as *Entry
+        let record = alloc_one(Entry, a)
         record.name = key
         record.next = seen
         seen = record
@@ -151,7 +151,7 @@ fn lookup(book: *Book, filename: *u8) -> *Page {
 
 fn read_page(book: *Book, file: *u8, label: *u8, group: *u8) -> *Page {
     let a = book.site.a
-    let page = alloc(a, size_of(Page)) as *Page
+    let page = alloc_one(Page, a)
     let name = substring(a, file, length(file) - 3)
     if !identifier(name) { fail_at(file, 0, "invalid page name") }
     if lookup(book, file) != null { fail_at(file, 0, "page is listed twice in the contents") }
@@ -238,7 +238,7 @@ fn read_books(site: *Site) {
         while s[i] != 0 && !space(s[i]) { i += 1 }
         let code = substring(a, s + start, i - start)
         if !identifier(code) { fail_at(site.config, 0, "invalid language code") }
-        let book = alloc(a, size_of(Book)) as *Book
+        let book = alloc_one(Book, a)
         book.site = site
         book.lang = code
         book.dir = site.content

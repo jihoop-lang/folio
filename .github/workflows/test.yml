@@ -15,14 +15,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jihoop-lang/jihoop
-          ref: c081476ed99117dbef31cfac4da4d36faaa6d00f # jihoop v0.9.0
+          ref: f9559ad92ba382c94aa1f758174f1235699bce53
           path: out/toolchain
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: jihoop-lang/jihoop-script
+          ref: fe456d0bb35961c2a10304c52261f44fcb104d63
+          path: out/jihoop-script
           persist-credentials: false
       - name: Bootstrap jihoop and test static and interactive builds
         run: |
           ./out/toolchain/dev
           export JIHOOP="$PWD/out/toolchain/out/jihoop"
-          test "$("$JIHOOP" --version)" = "jihoop 0.9.0"
+          (cd out/jihoop-script/compiler && "$JIHOOP" fetch --local jihoop ../../toolchain)
+          ./out/jihoop-script/dev
+          export JIHOOP_SCRIPT="$PWD/out/jihoop-script/out/jihoop-script"
           ./dev test
           ./dev playground out/toolchain
           ./dev test

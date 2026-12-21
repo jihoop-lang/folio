@@ -12,15 +12,17 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-Use Linux on x86-64 or AArch64 with procfs and jihoop 0.9.0. `./dev` builds
+Use Linux on x86-64 or AArch64 with procfs and a current jihoop source build. `./dev` builds
 the native binary offline. It looks for the compiler in `JIHOOP`, then at
 `../jihoop/out/jihoop`, then on `PATH`. To build the compiler and the
-interactive starter from source, place the two repositories side by side.
+interactive starter from source, place the three repositories side by side.
 
 ```sh
-git clone --branch v0.9.0 https://github.com/jihoop-lang/jihoop.git
+git clone https://github.com/jihoop-lang/jihoop.git
+git clone https://github.com/jihoop-lang/jihoop-script.git
 git clone https://github.com/jihoop-lang/folio.git
 ./jihoop/dev
+JIHOOP="$PWD/jihoop/out/jihoop" ./jihoop-script/dev
 cd folio
 ./dev playground ../jihoop
 out/folio init out/notes

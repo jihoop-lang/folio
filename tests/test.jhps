@@ -1,20 +1,17 @@
+import "@std/testing.jhps" { run_checked }
 import "@std/path.jhps" as path
 
 let work = args[0]
 let folio = path.absolute("out/folio")
 fn cli(argv, cwd = ".", status = 0, error = null) {
-    let proc = run([folio] + argv, {"cwd": cwd, "timeout_ms": 15000})
-    assert(proc.status == status, "{argv}: {proc.stderr}")
-    if error != null { assert(error in proc.stderr, proc.stderr) }
-    proc.stdout
+    let options = {"cwd": cwd, "timeout_ms": 15000}
+    run_checked([folio] + argv, options, status, diagnostic=error).stdout
 }
-fn mkdirs(dir) { assert(run(["mkdir", "-p", dir]).status == 0) }
+fn mkdirs(dir) { run_checked(["mkdir", "-p", dir]) }
 fn append_text(file, text) { write_text(file, read_text(file) + text) }
 fn assets(dist) { {p: read_bytes(p) for p in path.files(dist)} }
 fn node(argv) {
-    let result = run(["node"] + argv, {"timeout_ms": 30000})
-    assert(result.status == 0, result.stderr)
-    print(result.stdout)
+    print(run_checked(["node"] + argv, {"timeout_ms": 30000}).stdout)
 }
 
 fn starter(project) {

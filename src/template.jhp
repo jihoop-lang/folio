@@ -15,9 +15,9 @@ fn navigation(b: *Buffer, page: *Page) {
         add(b, "<a href=\"")
         add(b, page.up)
         if p.prev != null { html(b, p.url) }
-        emit(b, '"')
+        push(b, '"')
         if p == page || (page.module && equal(p.filename, "api.md")) { add(b, " aria-current=\"page\"") }
-        emit(b, '>')
+        push(b, '>')
         html(b, if p.prev == null { localize(page.book, "Overview", "문서 안내") } else { p.label })
         add(b, "</a>\n")
         p = p.next
@@ -66,11 +66,11 @@ fn translated_sections(b: *Buffer, source: *Page, target: *Page) {
     add(b, " data-sections=\"")
     y = target.first
     while y != null {
-        if y != target.first { emit(b, ' ') }
+        if y != target.first { push(b, ' ') }
         html(b, y.id)
         y = y.next
     }
-    emit(b, '"')
+    push(b, '"')
 }
 
 fn alternatives(b: *Buffer, page: *Page) {
@@ -84,9 +84,9 @@ fn alternatives(b: *Buffer, page: *Page) {
             add(b, page.root)
             html(b, book.route)
             if translated.prev != null { html(b, translated.url) }
-            emit(b, '"')
+            push(b, '"')
             translated_sections(b, page, translated)
-            emit(b, '>')
+            push(b, '>')
             if equal(book.lang, "ko") { add(b, "한국어") }
             else if equal(book.lang, "en") { add(b, "English") }
             else { html(b, book.lang) }
@@ -160,8 +160,8 @@ fn expand(b: *Buffer, layout: *u8, file: *u8, page: *Page, depth: i64) {
             html(b, site.repository)
             if !page.module {
                 html(b, basename(a, site.content))
-                emit(b, '/')
-                if book != site.books { html(b, book.lang); emit(b, '/') }
+                push(b, '/')
+                if book != site.books { html(b, book.lang); push(b, '/') }
             }
             html(b, page.filename)
         }
@@ -203,7 +203,7 @@ fn search_index(book: *Book) -> *u8 {
             json(b, join(b.arena, p.url, join(b.arena, "#", h.id)))
             add(b, ",\"text\":")
             json(b, finish(h.text))
-            emit(b, '}')
+            push(b, '}')
             h = h.next
         }
         p = p.next

@@ -1,46 +1,17 @@
 import std {
-    arena { Arena, Buffer, alloc, append, arena, buffer, join, push, release, reserve, substring }
-    bytes { equal, length }
+    arena {
+        Arena, Buffer, alloc, alloc_one, append, arena, buffer, join, push, release, reserve, substring,
+        append_string as add, as_c_string as finish, int_string as number
+    }
+    bytes {
+        equal, length, compare, has_prefix as starts, has_suffix as ends,
+        ascii_digit as digit, ascii_lower as lower
+    }
     io { exit, fatal, print, print_int, println, put, put_int, write_all }
 }
 
 // Byte offsets are exclusive at the right edge. Text in an arena is immutable
 // after finishing a buffer. Non-ASCII text passes through as UTF-8.
-fn add(b: *Buffer, s: *u8) { append(b, s, length(s)) }
-
-fn finish(b: *Buffer) -> *u8 {
-    reserve(b, 1)
-    b.data[b.len] = 0
-    return b.data
-}
-
-fn number(a: *Arena, n: i64) -> *u8 {
-    let p = alloc(a, 24)
-    var pos = 23
-    var x = n
-    while true {
-        pos -= 1
-        p[pos] = (48 + x % 10) as u8
-        if x < 10 { break }
-        x = x / 10
-    }
-    return p + pos
-}
-
-fn starts(s: *u8, prefix: *u8) -> bool {
-    var i = 0
-    while prefix[i] != 0 {
-        if s[i] != prefix[i] { return false }
-        i += 1
-    }
-    return true
-}
-
-fn ends(s: *u8, tail: *u8) -> bool {
-    let i = length(s) - length(tail)
-    return i >= 0 && equal(s + i, tail)
-}
-
 fn find(s: *u8, start: i64, part: *u8) -> i64 {
     var i = start
     while s[i] != 0 {
@@ -52,7 +23,6 @@ fn find(s: *u8, start: i64, part: *u8) -> i64 {
 
 fn space(c: u8) -> bool { c == ' ' || c == 9 || c == 10 || c == 13 }
 fn alpha(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
-fn digit(c: u8) -> bool { c >= '0' && c <= '9' }
 
 fn trim(a: *Arena, s: *u8) -> *u8 {
     var i = 0
@@ -61,11 +31,6 @@ fn trim(a: *Arena, s: *u8) -> *u8 {
     while n > i && space(s[n - 1]) { n -= 1 }
     if s[n] == 0 { return s + i }
     return substring(a, s + i, n - i)
-}
-
-fn lower(c: u8) -> u8 {
-    if c >= 'A' && c <= 'Z' { return (c as i64 + 32) as u8 }
-    return c
 }
 
 fn ascii_lower(a: *Arena, s: *u8) -> *u8 {
@@ -84,7 +49,7 @@ fn html_char(b: *Buffer, c: u8) {
     else if c == '>' { add(b, "&gt;") }
     else if c == '"' { add(b, "&quot;") }
     else if c == '\'' { add(b, "&#39;") }
-    else { push(b, c as i64) }
+    else { push(b, c) }
 }
 
 fn html(b: *Buffer, s: *u8) {
@@ -93,18 +58,18 @@ fn html(b: *Buffer, s: *u8) {
 }
 
 fn json(b: *Buffer, s: *u8) {
-    emit(b, '"')
+    push(b, '"')
     var i = 0
     while s[i] != 0 {
         let c = s[i]
-        if c == '"' || c == '\\' { emit(b, '\\') }
+        if c == '"' || c == '\\' { push(b, '\\') }
         if c == 10 { add(b, "\\n") }
         else if c == 9 { add(b, "\\t") }
-        else if c < 32 { emit(b, ' ') }
-        else { push(b, c as i64) }
+        else if c < 32 { push(b, ' ') }
+        else { push(b, c) }
         i += 1
     }
-    emit(b, '"')
+    push(b, '"')
 }
 
 fn identifier(s: *u8) -> bool {
@@ -133,7 +98,7 @@ fn lines(a: *Arena, s: *u8) -> *Line {
         while s[i] != 0 && s[i] != 10 { i += 1 }
         var end = i
         if end > start && s[end - 1] == 13 { end -= 1 }
-        let line = alloc(a, size_of(Line)) as *Line
+        let line = alloc_one(Line, a)
         line.text = substring(a, s + start, end - start)
         line.index = n
         *tail = line
@@ -152,5 +117,3 @@ fn fail_at(path: *u8, line: i64, message: *u8) {
     put(2, "\n")
     exit(1)
 }
-
-fn emit(b: *Buffer, c: u8) { push(b, c as i64) }

@@ -11,14 +11,16 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 
 ## 첫 사이트 만들기
 
-리눅스 x86-64와 AArch64에서 jihoop 0.9.0으로 빌드합니다. `./dev`는
+리눅스 x86-64와 AArch64에서 현재 jihoop 소스 트리로 빌드합니다. `./dev`는
 `JIHOOP`에 지정한 경로, `../jihoop/out/jihoop`, `PATH` 순서로 컴파일러를
-찾습니다. 실행기까지 포함해 처음부터 준비하려면 두 저장소를 나란히 내려받으세요.
+찾습니다. 실행기까지 포함해 처음부터 준비하려면 세 저장소를 나란히 내려받으세요.
 
 ```sh
-git clone --branch v0.9.0 https://github.com/jihoop-lang/jihoop.git
+git clone https://github.com/jihoop-lang/jihoop.git
+git clone https://github.com/jihoop-lang/jihoop-script.git
 git clone https://github.com/jihoop-lang/folio.git
 ./jihoop/dev
+JIHOOP="$PWD/jihoop/out/jihoop" ./jihoop-script/dev
 cd folio
 ./dev playground ../jihoop
 out/folio init out/notes

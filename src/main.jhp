@@ -5,7 +5,7 @@ fn initialize(a: *Arena, dir: *u8) {
     let runtime = at(a, parent(a, parent(a, exe_path(a))), "runtime")
     let starter = at(a, runtime, "starter")
     let config = at(a, dir, "folio.toml")
-    if kind(a, config) != 0 || kind(a, at(a, dir, "docs")) != 0 || kind(a, at(a, dir, "layout.html")) != 0 {
+    if kind(config) != 0 || kind(at(a, dir, "docs")) != 0 || kind(at(a, dir, "layout.html")) != 0 {
         fail_at(dir, 0, "init needs an unused folio.toml, layout.html and docs/ path")
     }
     make_dirs(a, dir)
@@ -21,7 +21,7 @@ fn playground(site: *Site) {
     let a = site.a
     if equal(site.playground, "off") { return }
     if equal(site.playground, "local") {
-        if kind(a, at(a, site.output, "jihoop.wasm")) != FILE || kind(a, at(a, site.output, "lib.json")) != FILE {
+        if kind(at(a, site.output, "jihoop.wasm")) != FILE || kind(at(a, site.output, "lib.json")) != FILE {
             fail_at(site.output, 0, "playground = \"local\" needs jihoop.wasm and lib.json in the output directory")
         }
         return
@@ -29,9 +29,9 @@ fn playground(site: *Site) {
     copy_file(a, at(a, site.playground, "jihoop.wasm"), at(a, site.output, "jihoop.wasm"))
     copy_file(a, at(a, site.playground, "lib.json"), at(a, site.output, "lib.json"))
     let license = at(a, site.playground, "jihoop-LICENSE.txt")
-    if kind(a, license) == FILE { copy_file(a, license, at(a, site.output, "jihoop-LICENSE.txt")) }
+    if kind(license) == FILE { copy_file(a, license, at(a, site.output, "jihoop-LICENSE.txt")) }
     let projects = at(a, site.playground, "projects.json")
-    if kind(a, projects) == FILE { copy_file(a, projects, at(a, site.output, "projects.json")) }
+    if kind(projects) == FILE { copy_file(a, projects, at(a, site.output, "projects.json")) }
 }
 
 fn protect_input(site: *Site, output: *u8, dir: *u8, recursive: bool) {
@@ -59,7 +59,7 @@ fn generate(site: *Site) {
     read_books(site)
     if site.playground == null {
         let dir = at(a, parent(a, site.runtime), "out/playground")
-        site.playground = if kind(a, dir) == DIR { dir } else { "off" }
+        site.playground = if kind(dir) == DIR { dir } else { "off" }
     }
     var count = 0
     var book = site.books

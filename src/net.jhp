@@ -1,9 +1,0 @@
-// Linux x86-64
-pub const SOCKET = 41
-pub const BIND = 49
-pub const LISTEN = 50
-pub const ADDRESS = 51
-pub const ACCEPT = 288
-pub const SEND = 44
-pub const WATCH_INIT = 294
-pub const WATCH_ADD = 254

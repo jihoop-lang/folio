@@ -5,8 +5,8 @@ fn slug(a: *Arena, title: *u8) -> *u8 {
     var i = 0
     while title[i] != 0 {
         let c = lower(title[i])
-        if alpha(c) || digit(c) || c >= 128 || c == '-' || c == '_' { emit(b, c) }
-        else if space(c) { emit(b, '-') }
+        if alpha(c) || digit(c) || c >= 128 || c == '-' || c == '_' { push(b, c) }
+        else if space(c) { push(b, '-') }
         i += 1
     }
     if b.len == 0 { return "section" }
@@ -25,7 +25,7 @@ fn anchor_taken(page: *Page, id: *u8) -> bool {
 
 fn heading(page: *Page, title: *u8, level: i64) -> *Heading {
     let a = page.book.site.a
-    let item = alloc(a, size_of(Heading)) as *Heading
+    let item = alloc_one(Heading, a)
     item.level = level
     item.title = title
     item.text = buffer(a)

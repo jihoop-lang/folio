@@ -1,22 +1,25 @@
+import "@std/testing.jhps" { run_checked }
 let project = args[0]
 let log = project + "/log"
 var url = ""
 for i in range(60) {
-    if exists(log) && "Preview at " in read_text(log) {
-        url = read_text(log).split("Preview at ")[1].split("\n")[0]
-        break
+    if exists(log) {
+        let _, address = read_text(log).split_once("Preview at ")
+        if address != null {
+            url = address.split_once("\n")[0]
+            if url != "" { break }
+        }
     }
     sleep_ms(50)
 }
 assert(url.starts_with("http://127.0.0.1:"))
 fn get(path) {
-    let result = run(["curl", "--noproxy", "*", "-fsS", url + path], {"timeout_ms": 3000, "binary": true})
-    assert(result.status == 0, path)
-    result.stdout
+    let options = {"timeout_ms": 3000, "binary": true}
+    run_checked(["curl", "--noproxy", "*", "-fsS", url + path], options).stdout
 }
 let html = read_bytes(project + "/dist/index.html")
-let moved = run(["curl", "--noproxy", "*", "-fsSI", url + "boolean?lang=en"], {"timeout_ms":3000})
-assert(moved.status == 0 && "301 Moved Permanently" in moved.stdout)
+let moved = run_checked(["curl", "--noproxy", "*", "-fsSI", url + "boolean?lang=en"], {"timeout_ms":3000})
+assert("301 Moved Permanently" in moved.stdout)
 assert("Location: /boolean/?lang=en\r\n" in moved.stdout)
 assert(!(b"/__folio_revision" in html))
 if args[1] == "dev" {

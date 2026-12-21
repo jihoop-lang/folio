@@ -19,7 +19,7 @@ fn register_modules(book: *Book, relative: *u8, level: i64) {
         if !ends(name, ".jhp") { continue }
         let rel = join(a, relative, name)
         let stem = substring(a, rel, length(rel) - 4)
-        let p = alloc(a, size_of(Page)) as *Page
+        let p = alloc_one(Page, a)
         p.module = true
         p.book = book
         p.path = at(a, site.library, rel)
@@ -39,7 +39,7 @@ fn register_modules(book: *Book, relative: *u8, level: i64) {
     }
     entry = head
     while entry != null {
-        if kind(a, at(a, dir, entry.name)) == DIR {
+        if kind(at(a, dir, entry.name)) == DIR {
             register_modules(book, join(a, relative, join(a, entry.name, "/")), level + 1)
         }
         entry = entry.next
@@ -116,14 +116,14 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
                 }
                 braces += 1
             }
-            emit(b, c)
+            push(b, c)
             if c == '}' {
                 braces -= 1
                 if body && braces == 0 && parens == 0 { return finish(b) }
             }
             i += 1
         }
-        push(b, 10)
+        push(b, '\n')
         cur = cur.next
     }
     fail_at("missing declaration body", line.index, line.text)
@@ -225,7 +225,7 @@ fn read_braces(r: *ApiReader, s: *u8) {
 }
 
 fn api_scope(a: *Arena, parent: *ApiScope, prefix: *u8, mutual: bool) -> *ApiScope {
-    let child = alloc(a, size_of(ApiScope)) as *ApiScope
+    let child = alloc_one(ApiScope, a)
     child.parent = parent
     child.depth = parent.depth + 1
     child.prefix = prefix
@@ -245,7 +245,7 @@ fn read_api(p: *Page, imports: *Buffer, body: *Buffer) {
         let s = trim(a, line.text)
         if r.quote == 0 && r.comments == 0 && r.pending == null && r.depth == r.scope.depth {
             if starts(s, "//") {
-                if comment.len != 0 { emit(comment, ' ') }
+                if comment.len != 0 { push(comment, ' ') }
                 add(comment, trim(a, s + 2))
                 line = line.next
                 continue
