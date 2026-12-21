@@ -4,12 +4,12 @@ import libjihoop.linux {
     os_poll, os_fork, os_wait, PollFd, poll_fd, poll_events, os_poll_fds, os_wait_fd, POLLIN, POLLOUT
 }
 import libjihoop.numbers {
-    LINUX_NR_EXECVE, LINUX_NR_LSEEK, LINUX_O_NOFOLLOW,
+    LINUX_NR_EXECVE, LINUX_NR_LSEEK, LINUX_O_NOFOLLOW, LINUX_NR_WAIT4, LINUX_NR_PIDFD_OPEN,
     LINUX_NR_SOCKET, LINUX_NR_BIND, LINUX_NR_LISTEN, LINUX_NR_GETSOCKNAME,
     LINUX_NR_ACCEPT4, LINUX_NR_SENDTO, LINUX_NR_INOTIFY_ADD_WATCH, LINUX_NR_INOTIFY_INIT1
 }
 
-fn preview_port(env: **u8) -> i64 {
+fn preview_port(env: **u8, fallback: i64) -> i64 {
     var i = 0
     while env[i] != null {
         if starts(env[i], "FOLIO_PORT=") {
@@ -27,10 +27,12 @@ fn preview_port(env: **u8) -> i64 {
         }
         i += 1
     }
-    4173
+    fallback
 }
 
-fn listen_local(a: *Arena, port: i64) -> i64 {
+struct Listener { fd: i64, url: *u8 }
+
+fn listen_local(a: *Arena, port: i64) -> Listener {
     let fd = syscall(LINUX_NR_SOCKET, 2, 0x80001, 0)
     let addr = alloc(a, 16)
     addr[0] = 2
@@ -41,10 +43,11 @@ fn listen_local(a: *Arena, port: i64) -> i64 {
     var size = 16
     if fd < 0 || syscall(LINUX_NR_BIND, fd, addr, size) < 0 || syscall(LINUX_NR_LISTEN, fd, 32) < 0 ||
        syscall(LINUX_NR_GETSOCKNAME, fd, addr, &size) < 0 { fatal("cannot listen on 127.0.0.1") }
-    print("Preview at http://127.0.0.1:")
-    print_int((addr[2] as i64) * 256 + addr[3] as i64)
-    println("/")
-    fd
+    let selected = (addr[2] as i64) * 256 + addr[3] as i64
+    let url = join(a, "http://127.0.0.1:", join(a, number(a, selected), "/"))
+    print("Preview at ")
+    println(url)
+    Listener { fd: fd, url: url }
 }
 
 fn media_type(name: *u8) -> *u8 {
@@ -239,7 +242,7 @@ fn preview(site: *Site, argc: i64, argv: **u8) {
     let exe = exe_path(site.a)
     argv[1] = "build"
     var events = watches(site)
-    let listener = listen_local(site.a, preview_port(env))
+    let listener = listen_local(site.a, preview_port(env, 4173)).fd
     var rev = 0
     while true {
         var ready = Ready { socket: poll_fd(listener, POLLIN), watch: poll_fd(events, POLLIN) }
@@ -269,12 +272,54 @@ fn preview(site: *Site, argc: i64, argv: **u8) {
     }
 }
 
+// The socket is listening before the client starts. env preserves argument
+// boundaries, searches PATH and replaces any inherited FOLIO_URL.
+fn start_client(a: *Arena, url: *u8, client: **u8, env: **u8) -> i64 {
+    var count = 0
+    while client[count] != null { count += 1 }
+    let command = alloc_array(*u8, a, count + 4)
+    command[0] = "/usr/bin/env"
+    command[1] = "--"
+    command[2] = join(a, "FOLIO_URL=", url)
+    var i = 0
+    while i < count { command[i + 3] = client[i]; i += 1 }
+    command[count + 3] = null
+    let pid = os_fork()
+    if pid < 0 { fatal("cannot start preview client") }
+    if pid == 0 {
+        syscall(LINUX_NR_EXECVE, command[0], command, env)
+        fatal("cannot launch /usr/bin/env")
+    }
+    pid
+}
+
 // Serve generated project sites as-is, without a build or reload injection.
-fn serve_static(a: *Arena, dir: *u8, env: **u8) {
+// Keep the listener in the parent so a failed check cannot leave it running.
+fn serve_static(a: *Arena, dir: *u8, env: **u8, client: **u8) -> i64 {
     let base = canonical_dir(a, dir)
-    let listener = listen_local(a, preview_port(env))
+    let listener = listen_local(a, preview_port(env, if client == null { 4173 } else { 0 }))
+    var pid = -1
+    var watch = -1
+    if client != null {
+        pid = start_client(a, listener.url, client, env)
+        watch = syscall(LINUX_NR_PIDFD_OPEN, pid, 0)
+    }
     while true {
-        let fd = syscall(LINUX_NR_ACCEPT4, listener, 0, 0, 0x80000)
+        if client != null {
+            var status = 0
+            let done = syscall(LINUX_NR_WAIT4, pid, &status, 1, 0)
+            if done == pid {
+                if (status & 127) != 0 { return 128 + (status & 127) }
+                return (status >> 8) & 255
+            }
+            if done == -4 { continue }
+            if done < 0 { fatal("cannot wait for preview client") }
+            var ready = Ready { socket: poll_fd(listener.fd, POLLIN), watch: poll_fd(watch, POLLIN) }
+            // Kernels without pidfds can still check for termination periodically.
+            if os_poll_fds(&ready.socket, 2, if watch < 0 { 50 } else { -1 }) <= 0 ||
+               poll_events(ready.socket) == 0 { continue }
+        }
+        let fd = syscall(LINUX_NR_ACCEPT4, listener.fd, 0, 0, 0x80000)
         if fd >= 0 {
             let scratch = arena()
             serve(scratch, fd, base, -1)
@@ -282,4 +327,5 @@ fn serve_static(a: *Arena, dir: *u8, env: **u8) {
             os_close(fd)
         }
     }
+    return 0
 }

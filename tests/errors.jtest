@@ -1,0 +1,48 @@
+group configuration "Reject invalid or overlapping site settings" {
+    before { use sample-book }
+    each {
+        script `write_text("folio.toml", read_text("folio.toml") + args[0] + "\n")` "${source}"
+        run "build" "folio.toml" expect
+    }
+    case unknown "Reject an unknown property" `nonesuch = "v"` status 1 diagnostic "unknown setting"
+    case duplicate "Reject a duplicate title" `title = "title"` status 1 diagnostic "duplicate setting"
+    case quoted "Require a quoted output directory" "output = 2" status 1 diagnostic "expected a quoted string"
+    case root "Keep the output separate from the project root" `output = "."` status 1 diagnostic "overlaps input"
+    case assets "Do not overwrite source assets" `output = "images/generated"` status 1 diagnostic "overlaps input"
+}
+
+group markdown "Diagnose malformed Markdown and unsafe links" {
+    before { use sample-book }
+    each {
+        script `write_text("docs/tables.md", args[0])` "${source}"
+        run "build" "folio.toml" expect
+    }
+    case heading "Require a title at the beginning" "title\n" status 1 diagnostic "start a page"
+    case duplicate "Reject a second top-level heading" "# Title\n# second" status 1 diagnostic "one # Title"
+    case mode "Check the executable code block mode" "# Title\n```jihoop exec\n```" status 1 diagnostic "run or jihoop check"
+    case fence "Detect an unterminated code fence" "# Title\n~~~js" status 1 diagnostic "unclosed code fence"
+    case math "Detect unterminated display math" "# Title\n$$\nxyz" status 1 diagnostic "unclosed display math"
+    case columns "Match the number of columns in each row" "# Title\n| a | b |\n| --- | --- |\n| c |" status 1 diagnostic "table columns"
+    case missing "Report a broken local page link" "# Title\n[unknown](bad.md)" status 1 diagnostic "unknown page"
+    case javascript "Reject a mixed-case JavaScript URL" "# Title\n[link](JavaScript:alert(1))" status 1 diagnostic "unsupported link"
+    case data "Reject a data URL in an image" "# Title\n![image](data:text/html,html)" status 1 diagnostic "unsupported link"
+}
+
+group diagnostics "CLI, binary input and templates" {
+    before { use sample-book }
+    test option "Show usage on an unknown build option" {
+        run "build" "folio.toml" "--unknown" "option" status 2 diagnostic "Usage"
+    }
+    test nul "Reject a zero byte in Markdown" {
+        script `write_text("docs/tables.md", "# Title\0")`
+        run "build" "folio.toml" status 1 diagnostic "unexpected zero byte"
+    }
+    test slot "Reject an unknown template slot" {
+        script `unlink("docs/tables.md"); write_text("links.html", '{{missing}}')`
+        run "build" "folio.toml" status 1 diagnostic "unknown template slot"
+    }
+    test cycle "Bound recursive partial expansion" {
+        script `unlink("docs/tables.md"); write_text("links.html", '{{> links.html}}')`
+        run "build" "folio.toml" status 1 diagnostic "too many nested partials"
+    }
+}

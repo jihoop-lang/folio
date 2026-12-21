@@ -1,6 +1,6 @@
 import std {
     arena {
-        Arena, Buffer, alloc, alloc_one, append, arena, buffer, join, push, release, reserve, substring,
+        Arena, Buffer, alloc, alloc_array, alloc_one, append, arena, buffer, join, push, release, reserve, substring,
         append_string as add, as_c_string as finish, int_string as number
     }
     bytes {

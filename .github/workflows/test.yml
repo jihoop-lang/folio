@@ -12,25 +12,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: jihoop-lang/jihoop
-          ref: 5bdcf46855c8a22b68ffc9ae6214f1ff603d8ec7
-          path: out/toolchain
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: jihoop-lang/jihoop-script
-          ref: 6feb6fb1d60bd34fc870f3f12d6593e5474b2543
-          path: out/jihoop-script
-          persist-credentials: false
-      - name: Bootstrap jihoop and test static and interactive builds
+      - uses: jihoop-lang/jbuild@3feaf11598292cc42145a9fca69797452fa9f566 # 0.1.0
+      - name: Check the static and interactive starters
         run: |
-          ./out/toolchain/dev
-          export JIHOOP="$PWD/out/toolchain/out/jihoop"
-          (cd out/jihoop-script/compiler && "$JIHOOP" fetch --local jihoop ../../toolchain)
-          ./out/jihoop-script/dev
-          export JIHOOP_SCRIPT="$PWD/out/jihoop-script/out/jihoop-script"
-          ./dev test
-          ./dev playground out/toolchain
-          ./dev test
+          jbuild test
+          jbuild build playground -- out/tools/jihoop
+          jbuild test

@@ -12,19 +12,21 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-Use Linux on x86-64 or AArch64 with procfs and a current jihoop source build. `./dev` builds
+Use Linux on x86-64 or AArch64 with procfs and a current jihoop source build. [jbuild](https://github.com/jihoop-lang/jbuild) builds
 the native binary offline. It looks for the compiler in `JIHOOP`, then at
 `../jihoop/out/jihoop`, then on `PATH`. To build the compiler and the
-interactive starter from source, place the three repositories side by side.
+interactive starter from source, place the four repositories side by side.
 
 ```sh
 git clone https://github.com/jihoop-lang/jihoop.git
 git clone https://github.com/jihoop-lang/jihoop-script.git
 git clone https://github.com/jihoop-lang/folio.git
-./jihoop/dev
-JIHOOP="$PWD/jihoop/out/jihoop" ./jihoop-script/dev
+git clone https://github.com/jihoop-lang/jbuild.git
+./jbuild/bootstrap
+export PATH="$PWD/jbuild/out:$PATH"
+jbuild -C jihoop-script build
 cd folio
-./dev playground ../jihoop
+jbuild build playground -- ../jihoop
 out/folio init out/notes
 out/folio dev out/notes/folio.toml
 ```
@@ -32,6 +34,15 @@ out/folio dev out/notes/folio.toml
 Visit [localhost](http://127.0.0.1:4173/). Change `out/notes/docs/README.md`
 and save. The preview rebuilds and reloads. `FOLIO_PORT` selects another port.
 Stop it with Ctrl+C. The native Linux preview listens only on loopback. Use `folio serve DIR` to serve a generated site without live reload. Playground setup uses [Jihoop Script](https://github.com/jihoop-lang/jihoop-script).
+
+For automated checks, `folio serve DIR -- COMMAND [ARG ...]` chooses an unused
+loopback port and passes the URL to the command in `FOLIO_URL`. The server
+closes when the command exits and returns its status. Set `FOLIO_PORT` to
+request a particular port.
+
+```sh
+FOLIO_PORT=0 folio serve out/notes/dist -- sh -c 'curl -fsS "$FOLIO_URL"'
+```
 
 ```sh
 out/folio build out/notes/folio.toml
@@ -173,9 +184,13 @@ source as written. Use `jihoop check --lib` to check the types.
 
 ## Develop
 
-`./dev test` builds Folio and exercises rendering, links, localization,
+Use `jbuild test --list` to see every case and its location in the [test plan](build.jbuild).
+Read the setup and expectations with `jbuild test --show starter/links`.
+Run `jbuild test starter/links` for just that case or `jbuild test starter` for the group.
+
+`jbuild test` builds Folio and exercises rendering, links, localization,
 error handling, pre-rendered math and live reload. It needs Jihoop Script, curl
-and a recent Node.js. After `./dev playground ../jihoop` it also executes
+and a recent Node.js. After `jbuild build playground -- ../jihoop` it also executes
 the two starter blocks with the real WebAssembly compiler.
 
 Folio is distributed under [Apache-2.0](LICENSE). The browser WASI worker

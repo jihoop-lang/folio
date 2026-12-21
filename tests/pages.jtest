@@ -1,0 +1,207 @@
+group starter "Initialize and render a two-page site" {
+    before {
+        needs build
+        prelude `import "testing/sites.jhps" { cli, node, assets }
+            import "@std/path.jhps" as path
+            let project = env("JBUILD_TMP") + "/field notes"
+            let dist = project + "/dist"`
+    }
+    test version "Match the CLI and manifest versions" {
+        script `
+            assert(cli(["--version"]).trim() == "folio 0.1.0")
+            assert('version "0.1.0"' in read_text("jihoop.jihoop"))
+        `
+    }
+    test init "Refuse to initialize an existing project and build both starter pages" {
+        script `
+            cli(["init", project])
+            cli(["init", project], status=1, error="unused")
+            assert("Built 2 pages" in cli(["build"], cwd=project))
+        `
+    }
+    test links "Link lessons and package local math fonts and searchable headings" {
+        script `
+            cli(["init", project])
+            assert("Built 2 pages" in cli(["build"], cwd=project))
+            let page = read_text(dist + "/index.html")
+            let lesson = read_text(dist + "/boolean/index.html")
+            assert('href="./boolean/"' in page && 'href="../#compute-a-square"' in lesson)
+            assert('data-display="true"' in lesson && 'src="../folio/katex/katex.min.js"' in lesson)
+            assert('data-display="false">6^2+6' in page)
+            assert(is_file(dist + "/folio/katex/fonts/KaTeX_Main-Regular.woff2"))
+            let index = json_parse(read_text(dist + "/search.json"))
+            assert("twice" in [row.text for row in index if row.heading == "Double negation"][0])
+        `
+    }
+    test runtime "Rebuild byte-for-byte with an explicit runtime directory" {
+        script `
+            cli(["init", project])
+            assert("Built 2 pages" in cli(["build"], cwd=project))
+            let files = assets(dist)
+            cli(["build", project + "/folio.toml", "--runtime", path.absolute("runtime")])
+            assert(files == assets(dist))
+        `
+    }
+    test worker "Exercise Run and Check when installed and omit controls on a static starter" {
+        script `
+            cli(["init", project])
+            assert("Built 2 pages" in cli(["build"], cwd=project))
+            let page = read_text(dist + "/index.html")
+            let lesson = read_text(dist + "/boolean/index.html")
+            if is_dir("out/playground") {
+                assert('data-mode="run"' in page && 'data-mode="check"' in lesson)
+                node(["tests/worker.mjs", dist])
+            } else {
+                assert(!("data-mode" in page) && !exists(dist + "/jihoop.wasm"))
+            }
+        `
+    }
+    test math "Typeset KaTeX and MathML once and preserve the result on a second pass" {
+        script `
+            cli(["init", project])
+            assert("Built 2 pages" in cli(["build"], cwd=project))
+            node(["runtime/typeset.cjs", dist])
+            let html = read_text(dist + "/boolean/index.html")
+            assert(!("katex.min.js" in html) && count(html, 'class="katex"') == 2 && "<math " in html)
+            let rendered = assets(dist)
+            node(["runtime/typeset.cjs", dist])
+            assert(rendered == assets(dist))
+        `
+    }
+}
+
+group book "Bilingual navigation, templates, Markdown and API pages" {
+    before {
+        needs build
+        prelude `import "testing/sites.jhps" { book, cli }
+            let project = env("JBUILD_TMP") + "/field notes"
+            let config = project + "/folio.toml"
+            let output = project + "/web"
+            let root = output + "/book"
+            book(project)
+            cli(["build", config, "--release", "7.3", "--out", output])`
+    }
+    test home "Escape the site title and copy visible public assets byte for byte" {
+        script `
+            assert(read_text(output + "/index.html") == "<a href=\"book/\">A &amp; B</a>")
+            assert(read_bytes(output + "/plot.png") == b"test\0bytes")
+            assert(!exists(output + "/.ignored") && !exists(output + "/lib.json"))
+        `
+    }
+    test language "Link only translated chapters and preserve Korean anchors and release links" {
+        script `
+            let en = read_text(root + "/index.html")
+            assert(("hreflang=\"ko\" href=\"../book/ko/\"" in en) && (!("data-mode" in en)))
+            let ko = read_text(root + "/ko/첫장/index.html")
+            assert((!("hreflang=\"en\"" in ko)) && ("id=\"이름-둘\"" in ko))
+            assert("원문 https://example.org/blob/main/docs/ko/첫장.md v7.3" in ko)
+        `
+    }
+    test markdown "Render escaped tables, repeated headings, lists, math and literal fences" {
+        script """
+            let table = read_text(root + "/tables/index.html")
+            for value in ["id=\"content-1\"",
+                "id=\"heading-1\"",
+                "href=\"../#lessons\"",
+                "href=\"../api/core/util/item/\"",
+                "src=\"../../plot.png\" alt=\"A &amp; B\"",
+                "class=\"center\"",
+                "class=\"right\"",
+                "<strong>bold</strong>",
+                "<em>italic</em>",
+                "<code>$inline$</code> and $5",
+                "<code>a | b</code>",
+                ">a | b</td>",
+                "<blockquote><p>&lt;unsafe&gt; &amp; stuff",
+                "<ol>",
+                "<li>Example spread over lines.</li>",
+                "data-display=\"true\">x &lt; y",
+                "```\n$plain$",
+                "Source https://example.org/blob/main/docs/tables.md v7.3"] {
+                assert(value in table, value)
+            }
+            assert("<code class=\"language-diagram\">input --&gt; &lt;value&gt; &amp; name\n</code>" in table)
+            assert((table.count("class=\"folio-math\"") == 1) && (!("data-mode" in table)))
+            assert("aria-label=\"Heading · Table 1\"" in table)
+            assert("aria-label=\"Heading · Table 2\"" in table)
+            """
+    }
+    test api "Link declarations, proofs, source lines and public re-exports" {
+        script `
+            let api = read_text(root + "/ko/api/core/util/item/index.html")
+            assert(("href=\"../../../../api/core/bool/\"" in api) && ("@core/util/item.jhp" in api))
+            assert("href=\"https://example.org/blob/main/lib/core/util/item.jhp#L3\"" in api)
+            assert(("A proof." in api) && ("Path(Bool, true, true)</code>" in api))
+            assert((!("{{ refl }}" in api)) && ("id=\"yes\"" in api))
+            assert("keep.{{u}}[T: Type.{{u}}](x: T) -&gt; T</code>" in read_text(root + "/api/core/bool/index.html"))
+            assert("import &quot;@core/util/item.jhp&quot; *" in api)
+            assert(("<details class=\"folio-imports\">" in api) && ("<code>{{ keep }}</code>" in api))
+            let interface = read_text(root + "/api/core/mod/index.html")
+            assert(("<details class=\"folio-imports\" open>" in interface) && ("The public interface." in interface))
+            assert(interface.count("<code>pub</code>") == 2)
+            assert(("<code>as item</code>" in interface) && ("<code>{{ keep as identity, }}</code>" in interface))
+            assert("data-sections=\"coreutilitemjhp yes\"" in api)
+        `
+    }
+    test search "Index code blocks, aliases and declaration comments" {
+        script `
+            let records = json_parse(read_text(root + "/search.json"))
+            assert(true in ([r["url"].starts_with("tables/#") && ("input --> <value> & name" in r["text"]) for r in records]))
+            assert(true in ([(r["page"] == "@core/mod.jhp") && ("keep as identity" in r["text"]) for r in records]))
+            assert(true in ([(r["url"] == "api/core/util/item/#yes") && ("A proof." in r["text"]) for r in records]))
+        `
+    }
+}
+
+group library "Public module documentation" {
+    before {
+        needs build
+        prelude `import "testing/sites.jhps" { library }
+            let project = env("JBUILD_TMP") + "/library"
+            let source = library(project)
+            let dist = project + "/dist"
+            let api = read_text(dist + "/api/app/mod/index.html")`
+    }
+    test imports "Link grouped, dotted, renamed, private and external imports" {
+        script `
+            for file in ["base/mod", "base/id", "base/data/bit"] {
+                assert(api.count("href=\"../../../api/{file}/\"") == 2, file)
+            }
+            assert(("<code>as bits</code>" in api) && ("<code>{{ id as keep }}</code>" in api))
+            assert("<code>@external/<wbr>io.jhp</code>" in api)
+        `
+    }
+    test signatures "Show public modules and signatures with correct source positions" {
+        script `
+            assert("pub module Choice.{{u}}[A: Type.{{u}}](\n    x: A)</code>" in api)
+            assert("pub module On = Choice(true)</code>" in api)
+            assert(("if b {{ A }} else {{ B }}</code>" in api) && (!("if b {{ x }}" in api)))
+            assert(("leaf: Tree" in api) && ("bare: Forest" in api))
+            let line = source.split("\n").find("    pub def value : A {{ secret }}") + 1
+            assert("lib/app/mod.jhp#L{line}\"" in api)
+        `
+    }
+    test symbols "Order nested public names and exclude comments, literals and private declarations" {
+        script `
+            let records = [e for e in json_parse(read_text(dist + "/search.json")) if e["page"] == "@app/mod.jhp"]
+            assert([e["heading"] for e in records] == ["@app/mod.jhp",
+                "Choice",
+                "Choice.value",
+                "On",
+                "Nested",
+                "Nested.More",
+                "Nested.More.Box",
+                "Nested.More.Tag",
+                "Tree",
+                "Forest",
+                "final",
+                "selectValue"])
+            assert(("lateName" in records[0]["text"]) && (!("lateName" in records[-1]["text"])))
+            assert(("as bits" in records[0]["text"]) && (!("privateAlias" in records[0]["text"])))
+            assert("A public member." in records[2]["text"])
+            for private in ["secret", "privateConstant", "commented", "literal", "helper", "Unlisted"] {
+                assert((!(private in api)) && (!(private in str(records))), private)
+            }
+        `
+    }
+}

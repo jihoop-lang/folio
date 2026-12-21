@@ -1,8 +1,14 @@
 // Use the standard library from the same checkout as the Wasm compiler.
 import "@std/path.jhps" as path
+import "@std/testing.jhps" { run_checked }
 
-let root = path.normalize(args[0])
+assert(len(args) <= 1, "usage: jbuild build playground -- /path/to/jihoop")
+let root = path.normalize(if len(args) == 0 { "../jihoop" } else { args[0] })
 let files = path.glob("**/*.jhp", path.join(root, "lib"))
 assert(len(files) > 0, "missing compiler library under {root}")
+run_checked(["mkdir", "-p", "out/playground"])
+run_checked([env("JIHOOP", "jihoop"), "build", "--offline", "-O3", "--target", "wasm32",
+             path.join(root, "compiler/main.jhp"), "-o", "out/playground/jihoop.wasm"])
+write_bytes("out/playground/jihoop-LICENSE.txt", read_bytes(path.join(root, "LICENSE")))
 let library = {path.relative(file, root): read_text(file) for file in sorted(files)}
 write_text("out/playground/lib.json", json_stringify(library))

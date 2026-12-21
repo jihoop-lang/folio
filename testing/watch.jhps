@@ -1,8 +1,9 @@
 import "@std/testing.jhps" { run_checked }
 let project = args[0]
 let log = project + "/log"
-var url = ""
+var url = if args[1] == "serve" { env("FOLIO_URL") } else { "" }
 for i in range(60) {
+    if url != "" { break }
     if exists(log) {
         let _, address = read_text(log).split_once("Preview at ")
         if address != null {

@@ -11,18 +11,20 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 
 ## 첫 사이트 만들기
 
-리눅스 x86-64와 AArch64에서 현재 jihoop 소스 트리로 빌드합니다. `./dev`는
+리눅스 x86-64와 AArch64에서 현재 jihoop 소스 트리로 빌드합니다. [jbuild](https://github.com/jihoop-lang/jbuild)는
 `JIHOOP`에 지정한 경로, `../jihoop/out/jihoop`, `PATH` 순서로 컴파일러를
-찾습니다. 실행기까지 포함해 처음부터 준비하려면 세 저장소를 나란히 내려받으세요.
+찾습니다. 실행기까지 포함해 처음부터 준비하려면 네 저장소를 나란히 내려받으세요.
 
 ```sh
 git clone https://github.com/jihoop-lang/jihoop.git
 git clone https://github.com/jihoop-lang/jihoop-script.git
 git clone https://github.com/jihoop-lang/folio.git
-./jihoop/dev
-JIHOOP="$PWD/jihoop/out/jihoop" ./jihoop-script/dev
+git clone https://github.com/jihoop-lang/jbuild.git
+./jbuild/bootstrap
+export PATH="$PWD/jbuild/out:$PATH"
+jbuild -C jihoop-script build
 cd folio
-./dev playground ../jihoop
+jbuild build playground -- ../jihoop
 out/folio init out/notes
 out/folio dev out/notes/folio.toml
 ```
@@ -30,6 +32,14 @@ out/folio dev out/notes/folio.toml
 [미리보기](http://127.0.0.1:4173/)를 열고 `out/notes/docs/README.md`를 고쳐
 저장하면 페이지가 갱신됩니다. `FOLIO_PORT`로 포트를 바꿀 수 있습니다.
 내장 미리보기 서버는 루프백에서만 연결을 받습니다. 자동 새로고침 없이 정적 사이트를 열려면 `folio serve DIR`을 사용하세요. 실행기 준비에는 [Jihoop Script](https://github.com/jihoop-lang/jihoop-script)가 필요합니다.
+
+자동 검사에서는 `folio serve DIR -- 명령 [인자 ...]`를 사용하세요. Folio가 빈 포트를
+선택하고 `FOLIO_URL`로 주소를 넘깁니다. 명령이 끝나면 서버를 닫고 명령의 종료
+코드를 반환합니다. `FOLIO_PORT`로 포트를 지정할 수도 있습니다.
+
+```sh
+FOLIO_PORT=0 folio serve out/notes/dist -- sh -c 'curl -fsS "$FOLIO_URL"'
+```
 
 `out/notes/folio.toml`에 `languages = "ko"`를 추가하면 기본 인터페이스가
 한국어로 바뀝니다. `languages = "en ko"`라면 영문 파일과 같은 이름으로
@@ -113,7 +123,11 @@ node runtime/typeset.cjs out/notes/dist
 Markdown의 일부 구문과 KaTeX 수식입니다. 본문 안의 HTML은 문자 그대로
 표시하며 레이아웃과 부분 템플릿에는 HTML을 쓸 수 있습니다.
 
-`./dev test`는 Jihoop Script와 curl, Node.js로 빌드 결과와 실시간 미리보기를 검사합니다.
+[테스트 계획](build.jbuild)에 등록된 검사와 파일 위치는 `jbuild test --list`로 확인합니다.
+`jbuild test --show starter/links`로 준비 과정과 기대 결과를 읽은 뒤
+`jbuild test starter/links`로 한 항목을, `jbuild test starter`로 묶음을 실행하세요.
+
+`jbuild test`는 Jihoop Script와 curl, Node.js로 빌드 결과와 실시간 미리보기를 검사합니다.
 
 [설정과 템플릿 전체 목록](README.md#configure-a-book)과
 [jihoop 웹사이트의 실제 구성](https://github.com/jihoop-lang/jihoop/tree/main/site)을

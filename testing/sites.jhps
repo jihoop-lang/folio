@@ -1,0 +1,74 @@
+import "@std/testing.jhps" { run_checked }
+import "@std/path.jhps" as path
+let folio = path.absolute("out/folio")
+pub fn cli(argv, cwd = ".", status = 0, error = null) {
+    let options = {"cwd": cwd, "timeout_ms": 15000}
+    run_checked([folio] + argv, options, status, diagnostic=error).stdout
+}
+fn mkdirs(dir) { run_checked(["mkdir", "-p", dir]) }
+pub fn append_text(file, text) { write_text(file, read_text(file) + text) }
+pub fn assets(dist) { {p: read_bytes(p) for p in path.files(dist)} }
+pub fn node(argv) {
+    print(run_checked(["node"] + argv, {"timeout_ms": 30000}).stdout)
+}
+pub fn book(project) {
+    cli(["init", project])
+    let docs = project + "/docs"
+    let config = project + "/folio.toml"
+    write_text(config, `# Two languages and a landing page
+title = "A & B"
+languages = "en ko"
+prefix = "book"
+layout = "layout.html"
+home = "home.html"
+playground = "off"
+public = "images"
+library = "lib"
+repository = "https://example.org/blob/main/"
+`)
+    append_text(project + "/layout.html", "{{{{> links.html}}}}")
+    write_text(project + "/links.html", "{{{{if ko 원문|Source}}}} {{{{source}}}} v{{{{version}}}}")
+    write_text(project + "/home.html", "<a href=\"{{{{book}}}}\">{{{{site}}}}</a>")
+    mkdir(project + "/images")
+    write_bytes(project + "/images/plot.png", b"test\0bytes")
+    write_text(project + "/images/.ignored", "ignore")
+    let core = project + "/lib/core"
+    mkdirs(core + "/util")
+    write_text(core + "/bool.jhp", "// A Boolean.\npub def keep.{{u}}[T: Type.{{u}}](x: T) -> T {{ x }}\n")
+    write_text(core + "/util/item.jhp", `import "../bool.jhp" { keep }
+// A proof.
+pub theorem yes :
+    Path(Bool, true, true) by { refl }
+`)
+    write_text(core + "/mod.jhp", `// The public interface.
+pub import "util/item.jhp" as item
+pub import "./bool.jhp" {
+    keep as identity,
+}
+`)
+    write_text(docs + "/api.md", "# Modules\n")
+    mkdir(docs + "/ko")
+    write_text(docs + "/ko/README.md", "# 시작\n\n- [첫 장](첫장.md)\n")
+    write_text(docs + "/ko/첫장.md", "# 첫 장\n\n## 이름 둘\n\n한국어\n")
+    write_text(docs + "/ko/api.md", "# 모듈\n")
+    write_text(docs + "/tables.md", "﻿" + "# Content\n\nSee [the book](README.md#lessons) and [source](../lib/core/util/item.jhp).\n![A & B](@/plot.png) **bold** *italic* `$inline$` and \\$5.\n\n## Heading\n## Heading\n\n| Name | Test |\n| :---: | ---: |\n| `a | b` | a \\| b |\n\n| Pair | Sum |\n| --- | --- |\n| 1, 2 | 3 |\n\n> <unsafe> & stuff\n\n1. One\n2. Two\n\n- Example\n  spread over lines.\n\n$$x < y$$\n\n~~~jihoop run\nfn main() {{ }}\n~~~\n\n~~~diagram flow\ninput --> <value> & name\n~~~\n\n````text\n- [not navigation](missing.md)\n```\n$plain$\n````\n".replace("\n", "\r\n"))
+    append_text(docs + "/README.md", "\n```text\n- [fake](no.md)\n```\n")
+}
+pub fn library(project) {
+    let docs = project + "/docs"
+    mkdirs(docs)
+    write_text(docs + "/README.md", "# Library\n")
+    write_text(docs + "/api.md", "# API\n")
+    write_text(project + "/folio.toml", "library = \"lib\"\nrepository = \"https://example.org/main/\"\nplayground = \"off\"\n")
+    let lib = project + "/lib"
+    mkdirs(lib + "/base/data")
+    write_text(lib + "/base/data/bit.jhp", "pub def bit : Bool {{ true }}\n")
+    write_text(lib + "/base/mod.jhp", "pub import \"data/bit.jhp\" *\n")
+    write_text(lib + "/base/id.jhp", "pub def id(x: Bool) -> Bool {{ x }}\n")
+    mkdir(lib + "/app")
+    let source = "import base as root\nimport \"@base\" as other\nimport \"@base/id.jhp\" {{ id as privateAlias }}\npub import base {{\n    data.bit as bits, // the comma separates paths\n    id {{ id as keep }}\n}}\nimport base.data.bit\nimport external.io\n// Shared context.\npub module Choice.{{u}}[A: Type.{{u}}](\n    x: A) {{\n    def secret : A {{ x }}\n    // A public member.\n    pub def value : A {{ secret }}\n}}\npub module On = Choice(true)\npub module Nested {{\n    module Private {{\n        pub const privateConstant = 1\n    }}\n    pub module More {{\n        pub struct Box {{ value: i64 }}\n        pub type Tag = First | Last\n    }}\n}}\n/* outer /* inner */\npub fn commented() {{}}\n*/\nfn helper() -> *u8 {{\n    return `{{\npub fn literal() {{}}\n`\n}}\npub mutual {{\n    hit Tree {{ leaf: Tree }}\n    hit Forest {{ bare: Forest }}\n}}\nmutual {{\n    hit Unlisted {{ skip: Unlisted }}\n}}\npub fn final() -> i64 {{ 42 }}\npub def selectValue(A: Type, B: Type, x: A, y: B, b: Bool) -> if b {{ A }} else {{ B }} {{\n    if b {{ x }} else {{ y }}\n}}\npub import \"extra.jhp\" {{ foo as lateName }}\n"
+    write_text(lib + "/app/extra.jhp", "pub const foo = 3\n")
+    write_text(lib + "/app/mod.jhp", source)
+    cli(["build"], cwd=project)
+    source
+}
