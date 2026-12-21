@@ -1,6 +1,8 @@
 // Local preview. Bind only to loopback and reopen every file relative to
 // the output directory without following links, including intermediate ones.
-import libjihoop.linux { os_poll, os_fork, os_wait }
+import libjihoop.linux {
+    os_poll, os_fork, os_wait, PollFd, poll_fd, poll_events, os_poll_fds, os_wait_fd, POLLIN, POLLOUT
+}
 import libjihoop.numbers {
     LINUX_NR_EXECVE, LINUX_NR_LSEEK, LINUX_O_NOFOLLOW,
     LINUX_NR_SOCKET, LINUX_NR_BIND, LINUX_NR_LISTEN, LINUX_NR_GETSOCKNAME,
@@ -65,8 +67,7 @@ fn transmit(fd: i64, data: *u8, size: i64) {
     while pos < size {
         let n = syscall(LINUX_NR_SENDTO, fd, data + pos, size - pos, 0x4040, 0, 0)
         if n == -11 {
-            var writable = fd | (4 << 32)
-            if os_poll(&writable, 1, 2000) <= 0 { return }
+            if os_wait_fd(fd, POLLOUT, 2000) <= 0 { return }
             continue
         }
         if n == -4 { continue }
@@ -150,8 +151,7 @@ fn serve(a: *Arena, fd: i64, base: *u8, rev: i64) {
     let req = alloc(a, 8193)
     var used = 0
     while used < 8192 {
-        var ready = fd | (1 << 32)
-        if os_poll(&ready, 1, 1000) <= 0 { return }
+        if os_wait_fd(fd, POLLIN, 1000) <= 0 { return }
         let n = os_read(fd, req + used, 8192 - used)
         if n <= 0 { return }
         used += n
@@ -233,7 +233,7 @@ fn watches(site: *Site) -> i64 {
     release(a)
     fd
 }
-struct Ready { socket: i64, watch: i64 }
+struct Ready { socket: PollFd, watch: PollFd }
 fn preview(site: *Site, argc: i64, argv: **u8) {
     let env = argv + argc + 1
     let exe = exe_path(site.a)
@@ -242,11 +242,9 @@ fn preview(site: *Site, argc: i64, argv: **u8) {
     let listener = listen_local(site.a, preview_port(env))
     var rev = 0
     while true {
-        var ready = zeroed(Ready)
-        ready.socket = listener | (1 << 32)
-        ready.watch = events | (1 << 32)
-        if os_poll(&ready.socket, 2, -1) <= 0 { continue }
-        if ready.watch >> 48 != 0 {
+        var ready = Ready { socket: poll_fd(listener, POLLIN), watch: poll_fd(events, POLLIN) }
+        if os_poll_fds(&ready.socket, 2, -1) <= 0 { continue }
+        if poll_events(ready.watch) != 0 {
             os_poll(null, 0, 100)
             os_close(events)
             events = watches(site)
@@ -259,7 +257,7 @@ fn preview(site: *Site, argc: i64, argv: **u8) {
                 if done == pid && status == 0 { rev += 1 }
             }
         }
-        if ready.socket >> 48 != 0 {
+        if poll_events(ready.socket) != 0 {
             let fd = syscall(LINUX_NR_ACCEPT4, listener, 0, 0, 0x80000)
             if fd >= 0 {
                 let scratch = arena()
