@@ -15,13 +15,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jihoop-lang/jihoop
-          ref: f9559ad92ba382c94aa1f758174f1235699bce53
+          ref: c04c5222e372d8408a17951f19819770d7ec7b63
           path: out/toolchain
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: jihoop-lang/jihoop-script
-          ref: fe456d0bb35961c2a10304c52261f44fcb104d63
+          ref: e930189d21e0baba512c68922c2987f5c32240eb
           path: out/jihoop-script
           persist-credentials: false
       - name: Bootstrap jihoop and test static and interactive builds
