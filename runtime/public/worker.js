@@ -127,7 +127,7 @@ async function resource(path) {
   return path.endsWith('.wasm') ? response.arrayBuffer() : response.json()
 }
 
-self.onmessage = async ({data: {name = 'demo.jhp', source, mode = 'run', project}}) => {
+self.onmessage = async ({data: {name = 'demo.jhp', source, mode = 'run', project, goals}}) => {
   const output = new Uint8Array(65536)
   let used = 0
   function write(chunk) {
@@ -149,6 +149,15 @@ self.onmessage = async ({data: {name = 'demo.jhp', source, mode = 'run', project
     const compiler = await WebAssembly.compile(binary)
     const args = mode === 'check' ? ['jihoop', 'check', '--offline', name]
       : ['jihoop', 'build', '--offline', name, '-o', 'program.wasm']
+    if (goals != null && goals !== false) {
+      if (mode !== 'check') throw Error('Proof goals require check mode.')
+      if (goals === true) args.push('--goals')
+      else {
+        const valid = n => Number.isSafeInteger(n) && n > 0 && n <= 2147483647
+        if (!valid(goals.line) || !valid(goals.column)) throw Error('Expected a positive line and column.')
+        args.push('--goal-at', goals.line + ':' + goals.column)
+      }
+    }
     const error = execute(compiler, args, files, write)
     let status = null
     if (!error && mode === 'run') {

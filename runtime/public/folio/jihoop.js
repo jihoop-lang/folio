@@ -3,8 +3,8 @@ window.FolioJihoop = (() => {
   const tokens = new RegExp([
     /(?<comment>\/\/[^\n]*|\/\*[\s\S]*?\*\/)/,
     /(?<str>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')/,
-    /(?<kw>\b(?:import|pub|include|module(?=\s+\w+)|open(?=[ \t]+\w+)|type|fn|def|theorem|opaque|hit|mutual|with|path|let|var|const|struct|if|else|match|while|return|comptime|as|break|continue|by(?=\s*\{)|via(?=\s+\w+\s*=>))\b)/,
-    /[{;\n][ \t]*(?<step>intro|exact|assumption|apply|split|constructor|exists|cases|decide|symm|trans|funext|rw)\b/,
+    /(?<kw>\b(?:import|pub|include|module(?=\s+\w+)|open(?=[ \t]+\w+)|type|fn|def|theorem|opaque|hit|mutual|verified|requires|ensures|invariant|decreases|ghost|with|path|let|var|const|struct|if|else|match|while|return|comptime|as|break|continue|by(?=\s*\{)|via(?=\s+\w+\s*=>))\b)/,
+    /[{;\n][ \t]*(?<step>(?:exact|apply)\b[?]?|(?:intro|assumption|split|constructor|exists|cases|decide|symm|trans|funext|rw|simp|calc|congr|trace_state)\b)/,
     /(?<num>\b(?:[0-9][\w]*|i64|bool|u8|true|false|null|Bool|Type\d*|i0|i1|refl|rfl)\b)/,
     /(?<fn>\b\w+(?=\())/
   ].map(pattern => pattern.source).join('|'), 'g')

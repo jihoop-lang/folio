@@ -100,6 +100,12 @@ and copyable. The compiler is fetched only when a reader requests a run or
 check. It uses an in-memory WASI filesystem, offline compilation, a ten-second
 timeout and a 64 KiB output limit. Only one job runs on a page at a time.
 
+When the bundled compiler supports proof inspection, a custom editor can
+send the worker `{mode: "check", source, goals: true}` to show the context
+at each tactic. Set `goals` to `{line: 6, column: 5}` to focus on a source
+position. Lines and UTF-8 byte columns start at one. The response includes
+the compiler output and the ordinary check status.
+
 For a multi-file example use `jihoop run project=demo` and put
 `projects.json` next to `lib.json`. The example file is `demo.jhp`.
 The JSON maps each project name to a map of relative filenames and their
