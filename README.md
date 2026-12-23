@@ -12,6 +12,10 @@ using the compiler in a browser worker.
 
 ## Make a site
 
+`jpm install folio` installs the command with its templates and static
+assets. [release.jbuild](release.jbuild) includes `runtime/` in both the
+GitHub release and source installation.
+
 Use Linux on x86-64 or AArch64 with procfs and a current jihoop source build. [jbuild](https://github.com/jihoop-lang/jbuild) builds
 the native binary offline. It looks for the compiler in `JIHOOP`, then at
 `../jihoop/out/jihoop`, then on `PATH`. To build the compiler and the

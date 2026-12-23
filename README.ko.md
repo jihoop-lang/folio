@@ -11,6 +11,10 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 
 ## 첫 사이트 만들기
 
+`jpm install folio`로 명령과 템플릿, 정적 파일을 함께 설치할 수 있습니다.
+[release.jbuild](release.jbuild)에 따라 GitHub 릴리스와 소스 설치 모두
+`runtime/`을 포함합니다.
+
 리눅스 x86-64와 AArch64에서 현재 jihoop 소스 트리로 빌드합니다. [jbuild](https://github.com/jihoop-lang/jbuild)는
 `JIHOOP`에 지정한 경로, `../jihoop/out/jihoop`, `PATH` 순서로 컴파일러를
 찾습니다. 실행기까지 포함해 처음부터 준비하려면 네 저장소를 나란히 내려받으세요.

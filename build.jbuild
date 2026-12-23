@@ -1,5 +1,5 @@
 build {
-    exec "${jihoop}" "build" "--offline" "-O3"
+    exec "${jihoop}" "build" "--offline" "-O0"
 }
 
 target playground "Build the interactive starter from a Jihoop source checkout" {
