@@ -233,6 +233,10 @@ fn list_block(page: *Page, line: *Line) -> *Line {
 fn render_page(page: *Page) {
     let a = page.book.site.a
     let b = page.body
+    // A themed overview groups the introduction, chapters and examples
+    // without changing their heading IDs, search entries or translations.
+    let overview = page.book.site.theme != null && page == page.book.pages
+    var subsection = false
     var cur = page.text
     while cur != null {
         let s = cur.text
@@ -240,6 +244,12 @@ fn render_page(page: *Page) {
         if trim(a, s)[0] == 0 { cur = cur.next }
         else if level > 0 {
             if level == 1 && page.first != null { fail_at(page.path, cur.index, "use one # Title per page") }
+            if overview && level <= 3 {
+                if subsection { add(b, "</section>\n") }
+                if level == 2 { add(b, "</section>\n") }
+                add(b, "<section>\n")
+                subsection = level == 3
+            }
             render_heading(page, cur, level)
             cur = cur.next
         }
@@ -269,4 +279,6 @@ fn render_page(page: *Page) {
             add(b, if quote { "</p></blockquote>\n" } else { "</p>\n" })
         }
     }
+    if subsection { add(b, "</section>\n") }
+    if overview { add(b, "</section>\n") }
 }

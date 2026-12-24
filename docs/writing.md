@@ -1,0 +1,30 @@
+# Write a chapter
+
+Start each Markdown file with one title. Save this example as `docs/area.md` next to the starter's `README.md`.
+
+````md
+# Area
+
+## A square
+
+A square with side $x$ has area $x^2$.
+
+```jihoop run
+import std.io
+fn main() { io.print_int(6 * 6) }
+```
+````
+
+## Add a navigation link
+
+Under `## Lessons` in `docs/README.md`, add `- [Area](area.md)`. This also sets the reading order. Unlisted files follow in filename order. Link to a section with `[Square](area.md#a-square)`. Files under `public` can use paths such as `@/plot.svg` from any chapter.
+
+## Read or run
+
+For $x=6$, the result is $6^2=36$. A plain `jihoop` block displays code. Use `jihoop run` for a complete program or `jihoop check` for a proof. With a compiler bundle, press Ctrl+Enter or Cmd+Enter to run a block. The worker loads the compiler on demand and limits a run to ten seconds and 64 KiB of output.
+
+Try the [interactive lesson](https://jihoop-lang.github.io/jihoop/docs/start/). For a static site, set `playground = "off"`. The code remains readable and copyable.
+
+## Markdown
+
+Use headings, flat lists, emphasis, links, images, quotes and pipe tables. Start display math on its own line between pairs of dollar signs. Raw HTML is escaped. Put trusted markup in a [layout](layout.md).

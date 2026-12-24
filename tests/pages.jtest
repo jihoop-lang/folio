@@ -29,6 +29,7 @@ group starter "Initialize and render a two-page site" {
             assert('data-display="true"' in lesson && 'src="../folio/katex/katex.min.js"' in lesson)
             assert('data-display="false">6^2+6' in page)
             assert(is_file(dist + "/folio/katex/fonts/KaTeX_Main-Regular.woff2"))
+            assert(!exists(dist + "/jihoop/site.css"))
             let index = json_parse(read_text(dist + "/search.json"))
             assert("twice" in [row.text for row in index if row.heading == "Double negation"][0])
         `
@@ -203,5 +204,51 @@ group library "Public module documentation" {
                 assert((!(private in api)) && (!(private in str(records))), private)
             }
         `
+    }
+}
+
+group theme "Themed overviews and chapter navigation" {
+    before { needs build }
+    test bilingual "Render both homepages, resolve assets and return to localized sections" {
+        run "build" "--out" "${tmp}/site"
+        script `
+            let root = env("JBUILD_TMP") + "/site/"
+            for name in ["lake.webp", "site.css", "site.js", "rabbit.svg", "letters.woff2"] {
+                assert(is_file(root + "jihoop/" + name))
+            }
+            for lang in ["", "ko/"] {
+                let home = read_text(root + lang + "index.html")
+                let chapter = read_text(root + lang + "writing/index.html")
+                let section = if lang == "" { "examples" } else { "예제" }
+                let path = if lang == "" { "./" } else { "../" }
+                assert('class="folio home"' in home && !('class="folio-menu"' in home))
+                assert('href="' + path + 'jihoop/site.css"' in home)
+                assert(count(home, "<section>") == 7 && count(home, "</section>") == 7)
+                assert('href="../#' + section + '"' in chapter)
+                assert('class="folio-menu"' in chapter && !("<section>" in chapter))
+                assert("docs/" + lang + "writing.md" in chapter)
+                assert(len(json_parse(read_text(root + lang + "search.json"))) > 7)
+            }
+        `
+    }
+    test prefix "Keep a separate root homepage and custom chapter layout with a theme" {
+        use sample-book
+        script `write_text("folio.toml", read_text("folio.toml") + "theme = \"jihoop\"\n")`
+        run "build" "--out" "${tmp}/themed"
+        script `
+            let root = env("JBUILD_TMP") + "/themed/"
+            assert('href="book/"' in read_text(root + "index.html"))
+            assert('href="../../jihoop/site.css"' in read_text(root + "book/ko/index.html"))
+            assert("원문 https://example.org/blob/main/docs/ko/첫장.md" in read_text(root + "book/ko/첫장/index.html"))
+        `
+    }
+}
+
+group browser "The Jihoop theme with Playwright and Chromium" optional {
+    test theme "Check responsive navigation, keyboard tabs, search and translated deep links" {
+        needs build
+        run "build" "--out" "${tmp}/site"
+        env "FOLIO_PORT" "0"
+        run "serve" "${tmp}/site" "--" "node" "tests/theme.cjs" timeout 120
     }
 }

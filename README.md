@@ -138,6 +138,7 @@ the working directory.
 | `title` | `Folio` | Site name |
 | `content` | `docs` | Markdown directory with `README.md` |
 | `output` | `dist` | Dedicated output directory, overridden by `--out DIR` |
+| `theme` | None | Bundled theme for the overview of each language and its chapters |
 | `layout` | Bundled [layout](runtime/starter/layout.html) | HTML template for each page |
 | `public` | None | Static files copied to the site root, excluding hidden files |
 | `prefix` | Site root | One directory name for the book, e.g. `docs` |
@@ -160,6 +161,22 @@ filenames for language links. Matching outlines let section links follow
 the language switch. Search is local to each book and loads on demand
 with `/` or Ctrl+K. Built-in controls have English and Korean labels.
 
+### Jihoop project sites
+
+Use [this configuration](folio.toml) with a current source build of Folio.
+The bundled `jihoop` theme needs a `repository` URL for the page source link.
+Its [overview](docs/README.md) uses a title, introduction and two links
+in a list, then three level-two sections for guide cards, examples and
+resources. Each level-three heading in the examples opens a tab. See
+[the bilingual layout guide](docs/layout.md) for both language trees.
+An explicit `layout` overrides the chapter template. Remove the starter's
+`layout` setting to use the themed reader. Without a theme the default
+reader and output assets stay unchanged.
+
+The bundled theme adapts the [organization website](https://github.com/jihoop-lang/jihoop-lang.github.io)
+under Apache-2.0. The rabbit, lake, pixel icons and lettering are based on
+its assets. Font licenses travel with the theme under `public/jihoop/`.
+
 ### Templates
 
 The [starter](runtime/starter/) and [jihoop layouts](https://github.com/jihoop-lang/jihoop/tree/main/site/layouts)
@@ -169,6 +186,7 @@ show the template slots in context.
   rendered article. Put it in an `article` element inside `body class="folio"`.
 - `{{navigation}}`, `{{toc}}`, `{{previous}}`, `{{next}}`, `{{languages}}`
   and `{{search}}` insert navigation and controls.
+- `{{overview-nav}}` links to the level-two headings in the current language’s overview.
 - `{{root}}` and `{{book}}` point to the site and book roots with trailing
   slashes. `{{source}}` requires a configured repository.
 - `{{site}}`, `{{title}}`, `{{group}}`, `{{filename}}`, `{{lang}}` and
@@ -202,6 +220,9 @@ Run `jbuild test starter/links` for just that case or `jbuild test starter` for 
 error handling, pre-rendered math and live reload. It needs Jihoop Script, curl
 and a recent Node.js. After `jbuild build playground -- ../jihoop` it also executes
 the two starter blocks with the real WebAssembly compiler.
+
+To check the Jihoop theme in Chromium, install `playwright-core` under
+`out/browser` and run `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jbuild test browser/theme`.
 
 Folio is distributed under [Apache-2.0](LICENSE). The browser WASI worker
 and highlighting code adapt the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4/site).

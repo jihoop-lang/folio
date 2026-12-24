@@ -24,11 +24,13 @@ fn navigation(b: *Buffer, page: *Page) {
     }
 }
 
-fn outline(b: *Buffer, page: *Page) {
-    var h = page.first
+fn outline(b: *Buffer, page: *Page, overview: bool) {
+    var h = if overview { page.book.pages.first } else { page.first }
     while h != null {
-        if h.level == 2 || h.level == 3 {
-            add(b, "<a href=\"#")
+        if h.level == 2 || (!overview && h.level == 3) {
+            add(b, "<a href=\"")
+            if overview { add(b, page.up) }
+            push(b, '#')
             html(b, h.id)
             add(b, if h.level == 3 { "\" class=\"sub\">" } else { "\">" })
             html(b, h.title)
@@ -168,7 +170,8 @@ fn expand(b: *Buffer, layout: *u8, file: *u8, page: *Page, depth: i64) {
         else if equal(key, "head") { includes(b, page) }
         else if equal(key, "body") { add(b, finish(page.body)) }
         else if equal(key, "navigation") { navigation(b, page) }
-        else if equal(key, "toc") { outline(b, page) }
+        else if equal(key, "toc") { outline(b, page, false) }
+        else if equal(key, "overview-nav") { outline(b, page, true) }
         else if equal(key, "previous") { neighbor(b, page, true) }
         else if equal(key, "next") { neighbor(b, page, false) }
         else if equal(key, "languages") { alternatives(b, page) }

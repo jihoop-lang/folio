@@ -297,11 +297,16 @@
       try {
         const response = await fetch(book + 'search.json')
         if (!response.ok) throw Error()
-        entries = (await response.json()).map(e => ({
-          ...e,
-          content: [e.page, e.heading, e.text].join(' ').toLowerCase(),
-          clean: e.text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[\x60*]/g, '').replace(/\s+/g, ' ')
-        }))
+        entries = (await response.json()).map(e => {
+          // Decorative icons have no searchable label. Leave their paths
+          // out of both the matching text and the snippet.
+          const text = e.text.replace(/!\[\]\([^)]+\)/g, '')
+          return {
+            ...e,
+            content: [e.page, e.heading, text].join(' ').toLowerCase(),
+            clean: text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[\x60*]/g, '').replace(/\s+/g, ' ')
+          }
+        })
       } catch {
         message.textContent = t('Search unavailable. Reopen to retry.', '색인을 불러오지 못했습니다. 다시 열어 보세요.')
       } finally {

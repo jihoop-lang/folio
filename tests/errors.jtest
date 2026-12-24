@@ -5,6 +5,8 @@ group configuration "Reject invalid or overlapping site settings" {
         run "build" "folio.toml" expect
     }
     case unknown "Reject an unknown property" `nonesuch = "v"` status 1 diagnostic "unknown setting"
+    case theme "Reject an unavailable theme" `theme = "not-installed"` status 1 diagnostic "unknown theme"
+    case theme-path "Reject theme directory traversal" `theme = "../starter"` status 1 diagnostic "expected a bundled theme name"
     case duplicate "Reject a duplicate title" `title = "title"` status 1 diagnostic "duplicate setting"
     case quoted "Require a quoted output directory" "output = 2" status 1 diagnostic "expected a quoted string"
     case root "Keep the output separate from the project root" `output = "."` status 1 diagnostic "overlaps input"

@@ -11,6 +11,7 @@ struct Site {
     prefix: *u8
     title: *u8
     languages: *u8
+    theme: *u8
     layout: *u8
     home: *u8
     repository: *u8
@@ -78,6 +79,10 @@ fn setting(site: *Site, key: *u8, value: *u8, line: i64) {
     else if equal(key, "prefix") {
         if !identifier(value) { fail_at(site.config, line, "prefix must be a single path component") }
         site.prefix = value
+    }
+    else if equal(key, "theme") {
+        if !identifier(value) { fail_at(site.config, line, "expected a bundled theme name") }
+        site.theme = value
     }
     else if equal(key, "layout") { site.layout = at(a, site.dir, value) }
     else if equal(key, "home") { site.home = at(a, site.dir, value) }

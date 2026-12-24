@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} · {{site}}</title>
+  {{> head.html}}
+</head>
+<body class="folio">
+  {{> header.html}}
+  <div class="folio-layout">
+    <details class="folio-menu" open>
+      <summary>{{if ko 목차|Contents}}</summary>
+      <nav aria-label="{{if ko 문서|Documentation}}">{{navigation}}</nav>
+    </details>
+    <main id="content">
+      <article>{{body}}</article>
+      <nav class="folio-turn" aria-label="{{if ko 앞뒤 문서|Reading order}}">{{previous}}{{next}}</nav>
+    </main>
+    <aside class="folio-rail">
+      <strong>{{if ko 이 페이지에서|On this page}}</strong>
+      <nav aria-label="{{if ko 이 페이지에서|On this page}}">{{toc}}</nav>
+    </aside>
+  </div>
+  {{> footer.html}}
+</body>
+</html>

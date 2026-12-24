@@ -44,6 +44,17 @@ fn protect_input(site: *Site, output: *u8, dir: *u8, recursive: bool) {
 
 fn generate(site: *Site) {
     let a = site.a
+    var overview: *u8 = null
+    var cover: *u8 = null
+    var theme_assets: *u8 = null
+    if site.theme != null {
+        let theme = at(a, at(a, site.runtime, "themes"), site.theme)
+        if kind(theme) != DIR { fail_at(site.config, 0, join(a, "unknown theme ", site.theme)) }
+        if site.layout == null { site.layout = at(a, theme, "layout.html") }
+        overview = at(a, theme, "overview.html")
+        cover = read_text(a, overview)
+        theme_assets = at(a, theme, "public")
+    }
     if site.layout == null { site.layout = at(a, site.runtime, "starter/layout.html") }
     let layout = read_text(a, site.layout)
     let assets = at(a, site.runtime, "public")
@@ -54,6 +65,7 @@ fn generate(site: *Site) {
     if site.home != null { protect_input(site, output, parent(a, site.home), false) }
     protect_input(site, output, site.content, false)
     protect_input(site, output, assets, true)
+    protect_input(site, output, theme_assets, true)
     protect_input(site, output, site.public_dir, true)
     protect_input(site, output, site.library, true)
     read_books(site)
@@ -79,6 +91,7 @@ fn generate(site: *Site) {
     }
     playground(site)
     copy_tree(a, assets, site.output, 0)
+    if theme_assets != null { copy_tree(a, theme_assets, site.output, 0) }
     if site.public_dir != null { copy_tree(a, site.public_dir, site.output, 0) }
     book = site.books
     while book != null {
@@ -86,7 +99,8 @@ fn generate(site: *Site) {
         var page = book.pages
         while page != null {
             let html_out = buffer(a)
-            expand(html_out, layout, site.layout, page, 0)
+            if cover != null && page == book.pages { expand(html_out, cover, overview, page, 0) }
+            else { expand(html_out, layout, site.layout, page, 0) }
             let dir = if page.prev == null { base } else { at(a, base, page.url) }
             save(a, at(a, dir, "index.html"), finish(html_out))
             page = page.next

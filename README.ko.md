@@ -114,6 +114,24 @@ Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 
 그 줄에 적으세요. `const`와 `type` 선언은 한 줄에 씁니다. 타입을 확인하려면
 `jihoop check --lib`를 사용하세요.
 
+## Jihoop 프로젝트 사이트
+
+최신 소스에서 빌드한 Folio로 [이 설정](folio.toml)을 사용할 수 있습니다.
+`theme = "jihoop"`은 언어별 첫 화면과 각 장에 프로젝트 디자인을 적용합니다.
+원문 링크에는 `repository`가 필요합니다. 기본 프로젝트에서 생성한 `layout` 설정은
+장의 템플릿을 덮어쓰므로 테마를 쓰려면 해당 줄을 지우세요. 테마를 지정하지
+않으면 기존 레이아웃과 출력 파일이 유지됩니다.
+
+[첫 화면](docs/ko/README.md)은 제목, 소개, 링크 두 개가 든 목록으로 시작합니다.
+이어지는 2단계 제목 세 개 아래에 가이드 카드, 예제와 참고 자료를 넣습니다.
+예제의 3단계 제목마다 탭이 하나 생깁니다. `{{overview-nav}}`는 현재 언어의
+첫 화면에 있는 2단계 제목으로 연결됩니다. [레이아웃 안내](docs/ko/layout.md)를 참고하세요.
+
+테마는 Apache-2.0으로 공개한 [프로젝트 홈페이지](https://github.com/jihoop-lang/jihoop-lang.github.io)의
+토끼, 호수, 픽셀 아이콘과 글자 디자인을 사용합니다. 글꼴 라이선스는 테마의
+`public/jihoop/`에 있습니다. Chromium으로 확인하려면 `out/browser` 아래에
+`playwright-core`를 설치하고 `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jbuild test browser/theme`을 실행하세요.
+
 ## 배포하기
 
 Ctrl+C로 미리보기를 종료하고 다음을 실행합니다.
