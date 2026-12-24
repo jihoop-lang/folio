@@ -1,6 +1,6 @@
 # Folio 0.1.0
 
-[Jihoop 프로젝트](https://jihoop-lang.github.io/ko/) · [기여 안내](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.ko.md)
+[사용 설명서](https://jihoop-lang.github.io/folio/ko/) · [Jihoop 프로젝트](https://jihoop-lang.github.io/ko/) · [기여 안내](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.ko.md)
 
 [English](README.md) · [jihoop 한국어 문서](https://jihoop-lang.github.io/jihoop/docs/ko/) · [실행과 증명 실습](https://jihoop-lang.github.io/jihoop/docs/ko/start/)
 
