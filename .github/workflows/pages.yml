@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: jihoop-lang/folio
-          ref: 17c3f933689ed1b72ce0b02127b69220d5d66b31
+          ref: 858303cedae767610acaaeffbf1fd160001c7ee3
           path: out/tools/folio
           persist-credentials: false
       - name: Render the caller's English and Korean manuals
