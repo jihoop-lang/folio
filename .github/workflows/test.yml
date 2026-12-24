@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jihoop-lang/jbuild@3feaf11598292cc42145a9fca69797452fa9f566 # 0.1.0
+      - uses: jihoop-lang/jbuild@981f6fdf2502754bd3dd02288aada7c504cf0e4f # jbuild 0.2.0
       - name: Check the static and interactive starters
         run: |
           jbuild test

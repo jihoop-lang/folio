@@ -21,13 +21,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jihoop-lang/jbuild@3feaf11598292cc42145a9fca69797452fa9f566 # 0.1.0
+      - uses: jihoop-lang/jbuild@981f6fdf2502754bd3dd02288aada7c504cf0e4f # jbuild 0.2.0
         with:
           script: 'false'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: jihoop-lang/folio
-          ref: 858303cedae767610acaaeffbf1fd160001c7ee3
+          ref: 6fcaca2e672fd145e1792cdb5db7c59d5b10c975
           path: out/tools/folio
           persist-credentials: false
       - name: Render the caller's English and Korean manuals
