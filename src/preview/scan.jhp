@@ -1,0 +1,55 @@
+// On macOS and Windows compare ordered snapshots every 250 ms, including
+// while the browser is polling. Ignore directory timestamps so publishing
+// a new output file does not trigger another build.
+import std.time { millis }
+
+struct Stamp { path: *u8, inode: i64, size: i64, mtime_ns: i64, next: *Stamp }
+struct Watch { a: *Arena, first: *Stamp, next: i64, stdout: FileInfo, stderr: FileInfo }
+
+fn new_watch() -> Watch {
+    Watch { a: arena(), first: null, next: millis() + 250, stdout: os_fd_info(1), stderr: os_fd_info(2) }
+}
+
+fn watch_entry(w: *Watch, path: *u8, info: FileInfo) {
+    // Redirecting the server log into the project must not cause a rebuild loop.
+    if same_file(info, w.stdout) || same_file(info, w.stderr) { return }
+    let stamp = alloc_one(Stamp, w.a)
+    stamp.path = substring(w.a, path, length(path))
+    stamp.inode = info.inode
+    if info.kind != DIR {
+        stamp.size = info.size
+        stamp.mtime_ns = info.mtime_ns
+    }
+    stamp.next = w.first
+    w.first = stamp
+}
+
+fn changed_files(before: *Stamp, after: *Stamp) -> bool {
+    var x = before
+    var y = after
+    while x != null && y != null {
+        if x.inode != y.inode || x.size != y.size || x.mtime_ns != y.mtime_ns || !equal(x.path, y.path) {
+            return true
+        }
+        x = x.next
+        y = y.next
+    }
+    x != y
+}
+
+fn next_event(s: Socket, site: *Site, w: *Watch) -> Event {
+    let delay = w.next - millis()
+    let connected = socket_wait(s, false, if delay > 0 { delay } else { 0 })
+    var changed = false
+    if millis() >= w.next {
+        let current = watches(site)
+        changed = changed_files(w.first, current.first)
+        release(w.a)
+        *w = current
+        w.next = millis() + 250
+    }
+    Event { connected: connected, changed: changed }
+}
+
+fn watch_child(pid: i64) -> i64 { -1 }
+fn wait_client(s: Socket, fd: i64) -> bool { socket_wait(s, false, 50) }

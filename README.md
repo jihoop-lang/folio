@@ -1,4 +1,4 @@
-# Folio 0.1.0
+# Folio 0.2.0
 
 [Manual](https://jihoop-lang.github.io/folio/) · [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -12,14 +12,26 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-`jpm install folio` installs the command with its templates and static
-assets. [release.jbuild](release.jbuild) includes `runtime/` in both the
-GitHub release and source installation.
+`jpm install folio` installs the command with its templates, themes and static
+assets. You can also unpack a [release](https://github.com/jihoop-lang/folio/releases)
+for your platform and add its `bin/` directory to `PATH`. Keep `runtime/`
+beside `bin/` as specified in [release.jbuild](release.jbuild).
 
-Use Linux on x86-64 or AArch64 with procfs and a current jihoop source build. [jbuild](https://github.com/jihoop-lang/jbuild) builds
-the native binary offline. It looks for the compiler in `JIHOOP`, then at
-`../jihoop/out/jihoop`, then on `PATH`. To build the compiler and the
-interactive starter from source, place the four repositories side by side.
+Folio runs on Linux x86-64 and AArch64 with procfs, macOS on Apple Silicon
+and Windows x64. With Jihoop 0.16.1 and
+[jbuild](https://github.com/jihoop-lang/jbuild), run `jbuild build` in this
+checkout. Keep `runtime/` next to `out/` when moving the build.
+On Windows, try these commands in PowerShell.
+
+```powershell
+jbuild build
+.\out\folio.exe init ".\out\field notes"
+.\out\folio.exe build ".\out\field notes\folio.toml"
+.\out\folio.exe dev ".\out\field notes\folio.toml"
+```
+
+To bootstrap the compiler and build the interactive starter from source on
+Linux, place the four repositories side by side.
 
 ```sh
 git clone https://github.com/jihoop-lang/jihoop.git
@@ -35,9 +47,14 @@ out/folio init out/notes
 out/folio dev out/notes/folio.toml
 ```
 
-Visit [localhost](http://127.0.0.1:4173/). Change `out/notes/docs/README.md`
-and save. The preview rebuilds and reloads. `FOLIO_PORT` selects another port.
-Stop it with Ctrl+C. The native Linux preview listens only on loopback. Use `folio serve DIR` to serve a generated site without live reload. Playground setup uses [Jihoop Script](https://github.com/jihoop-lang/jihoop-script).
+Visit [localhost](http://127.0.0.1:4173/). Change `docs/README.md` inside the
+new project and save. The preview rebuilds and reloads. `FOLIO_PORT` selects another port.
+Stop it with Ctrl+C. Preview listens only on loopback. Linux uses inotify.
+macOS and Windows check file metadata every 250 ms. A failed build leaves
+the browser on the last successful revision. Use `folio serve DIR` to serve
+a generated site without live reload. Both preview modes reject links in
+request paths, including directory junctions on Windows. Playground setup
+uses [Jihoop Script](https://github.com/jihoop-lang/jihoop-script).
 
 For automated checks, `folio serve DIR -- COMMAND [ARG ...]` chooses an unused
 loopback port and passes the URL to the command in `FOLIO_URL`. The server
@@ -131,7 +148,8 @@ Run `out/folio build` in the project directory to read `folio.toml`, or
 pass a config path. The file uses a flat TOML subset with nonempty
 double-quoted strings, no escapes and `#` comments. All keys are optional.
 Paths in the file are relative to the config. CLI paths are relative to
-the working directory.
+the working directory. On Windows, use forward slashes in `folio.toml`,
+for example `output = "out/site"`. Command-line paths accept either separator.
 
 | Key | Default | Purpose |
 | --- | --- | --- |
@@ -140,7 +158,7 @@ the working directory.
 | `output` | `dist` | Dedicated output directory, overridden by `--out DIR` |
 | `theme` | None | Bundled theme for the overview of each language and its chapters |
 | `layout` | Bundled [layout](runtime/starter/layout.html) | HTML template for each page |
-| `public` | None | Static files copied to the site root, excluding hidden files |
+| `public` | None | Static files copied to the site root. Hidden entries are skipped and links are rejected. |
 | `prefix` | Site root | One directory name for the book, e.g. `docs` |
 | `home` | None | Separate homepage template at the site root, requires `prefix` |
 | `languages` | `en` | Space-separated codes, e.g. `en ko` |
@@ -163,7 +181,7 @@ with `/` or Ctrl+K. Built-in controls have English and Korean labels.
 
 ### Jihoop project sites
 
-Use [this configuration](folio.toml) with a current source build of Folio.
+Folio 0.2.0 includes the theme used by [this configuration](folio.toml).
 The bundled `jihoop` theme needs a `repository` URL for the page source link.
 Its [overview](docs/README.md) uses a title, introduction and two links
 in a list, then three level-two sections for guide cards, examples and
@@ -215,6 +233,8 @@ source as written. Use `jihoop check --lib` to check the types.
 Use `jbuild test --list` to see every case and its location in the [test plan](build.jbuild).
 Read the setup and expectations with `jbuild test --show starter/links`.
 Run `jbuild test starter/links` for just that case or `jbuild test starter` for the group.
+Run `jbuild test targets/cross` to compile all four targets and inspect their
+executable formats. Use `jbuild test preview` to exercise the local server.
 
 `jbuild test` builds Folio and exercises rendering, links, localization,
 error handling, pre-rendered math and live reload. It needs Jihoop Script, curl

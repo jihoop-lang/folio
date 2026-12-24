@@ -1,38 +1,22 @@
 include "text.jhp"
-import std.directory { open_dir, next_file, close_dir }
-import libjihoop.numbers { LINUX_NR_MKDIRAT, LINUX_NR_OPENAT }
+import std.directory { open_dir, next_file, close_dir, open_child }
+import std.path { join as at, dir as parent, separator, canonical, executable }
 import libjihoop.platform {
-    os_close, os_exec, os_id, os_open, os_read, os_readlink, os_rename, os_file_info, os_fd_info, os_unlink,
-    OS_DIRECTORY as DIR, OS_REGULAR as FILE
-}
-
-fn at(a: *Arena, dir: *u8, path: *u8) -> *u8 {
-    if path[0] == '/' || dir[0] == 0 || equal(dir, ".") { return path }
-    if ends(dir, "/") { return join(a, dir, path) }
-    return join(a, dir, join(a, "/", path))
-}
-
-fn parent(a: *Arena, path: *u8) -> *u8 {
-    var n = length(path)
-    while n > 1 && path[n - 1] == '/' { n -= 1 }
-    while n > 0 && path[n - 1] != '/' { n -= 1 }
-    if n == 0 { return "." }
-    if n == 1 { return "/" }
-    return substring(a, path, n - 1)
+    os_close, os_id, os_open_private, os_read, os_seek, os_rename, os_file_info, os_fd_info, os_unlink,
+    os_mkdir_mode, os_create_mode, FileInfo, OS_DIRECTORY as DIR, OS_REGULAR as FILE
 }
 
 fn basename(a: *Arena, path: *u8) -> *u8 {
     var end = length(path)
-    while end > 0 && path[end - 1] == '/' { end -= 1 }
+    while end > 0 && separator(path[end - 1]) { end -= 1 }
     var i = end
-    while i > 0 && path[i - 1] != '/' { i -= 1 }
+    while i > 0 && !separator(path[i - 1]) { i -= 1 }
     return substring(a, path + i, end - i)
 }
 
 fn exe_path(a: *Arena) -> *u8 {
-    let dest = alloc(a, 4097)
-    let n = os_readlink("/proc/self/exe", dest, 4096)
-    if n <= 0 || n >= 4096 { fatal("cannot locate executable") }
+    let dest = executable(a)
+    if dest == null { fatal("cannot locate executable") }
     return dest
 }
 
@@ -45,8 +29,14 @@ fn kind(path: *u8) -> i64 {
 
 fn load_bytes(a: *Arena, path: *u8) -> *Buffer {
     if kind(path) != FILE { fail_at(path, 0, "expected a regular file") }
-    let fd = os_open(path)
+    let fd = os_open_private(path)
     if fd < 0 { fail_at(path, 0, "cannot open file") }
+    let b = read_bytes(a, fd, path)
+    os_close(fd)
+    b
+}
+
+fn read_bytes(a: *Arena, fd: i64, path: *u8) -> *Buffer {
     let b = buffer(a)
     while true {
         reserve(b, 8192)
@@ -57,7 +47,6 @@ fn load_bytes(a: *Arena, path: *u8) -> *Buffer {
         b.len += n
         if b.len > 67108864 { fail_at(path, 0, "file exceeds 64 MiB") }
     }
-    os_close(fd)
     return b
 }
 
@@ -69,8 +58,7 @@ fn read_text(a: *Arena, path: *u8) -> *u8 {
     return text
 }
 
-// Use the normal umask for web content. The stdlib's create and mkdir
-// intentionally produce private Linux files.
+// Use normal web content permissions, subject to the POSIX umask.
 fn make_dirs(a: *Arena, dir: *u8) {
     if dir[0] == 0 { fatal("empty directory name") }
     let existing = kind(dir)
@@ -79,28 +67,44 @@ fn make_dirs(a: *Arena, dir: *u8) {
     let up = parent(a, dir)
     if equal(up, dir) { fail_at(dir, 0, "bad directory name") }
     make_dirs(a, up)
-    if syscall(LINUX_NR_MKDIRAT, -100, dir, 0o755) != 0 && kind(dir) != DIR {
+    if os_mkdir_mode(dir, 0o755) != 0 && kind(dir) != DIR {
         fail_at(dir, 0, "cannot create directory")
     }
 }
 
-// Include the trailing separator to compare directories by component.
-// Like exe_path, this uses procfs to resolve ".." and aliases.
 fn canonical_dir(a: *Arena, dir: *u8) -> *u8 {
     if kind(dir) != DIR { fail_at(dir, 0, "expected a directory") }
-    let fd = os_open(dir)
-    if fd < 0 { fail_at(dir, 0, "cannot open directory") }
-    let path = alloc(a, 4097)
-    let n = os_readlink(join(a, "/proc/self/fd/", number(a, fd)), path, 4096)
-    os_close(fd)
-    if n <= 0 || n >= 4096 { fail_at(dir, 0, "cannot resolve directory") }
-    return if n == 1 { path } else { join(a, path, "/") }
+    let path = canonical(a, dir)
+    if path == null { fail_at(dir, 0, "cannot resolve directory") }
+    return path
+}
+
+fn same_file(x: FileInfo, y: FileInfo) -> bool {
+    x.status == 0 && y.status == 0 && x.inode != 0 && x.inode == y.inode && x.device == y.device
+}
+
+// Compare actual directories, including aliases on case-insensitive volumes.
+// Both paths are resolved before walking up from the candidate.
+fn contains_dir(a: *Arena, root: *u8, candidate: *u8) -> bool {
+    let target = os_file_info(root, true)
+    if target.status != 0 || target.kind != DIR { fail_at(root, 0, "cannot inspect directory") }
+    var path = candidate
+    while true {
+        if equal(root, path) { return true }
+        let info = os_file_info(path, true)
+        if info.status != 0 || info.kind != DIR { fail_at(path, 0, "cannot inspect directory") }
+        if same_file(info, target) { return true }
+        let up = parent(a, path)
+        if equal(up, path) { break }
+        path = up
+    }
+    false
 }
 
 fn write_bytes(a: *Arena, path: *u8, data: *u8, size: i64) {
     make_dirs(a, parent(a, path))
     let tmp = join(a, path, join(a, ".folio-", number(a, os_id())))
-    let fd = syscall(LINUX_NR_OPENAT, -100, tmp, 0xc1, 0o644)
+    let fd = os_create_mode(tmp, 0o644)
     if fd < 0 { fail_at(path, 0, "cannot stage output") }
     let ok = write_all(fd, data, size)
     if os_close(fd) != 0 || !ok || os_rename(tmp, path) != 0 {
@@ -119,8 +123,16 @@ struct Entry {
 // Skip hidden files and keep output order independent of the filesystem.
 fn entries(a: *Arena, dir: *u8) -> *Entry {
     if kind(dir) != DIR { fail_at(dir, 0, "expected a directory") }
+    read_entries(a, dir, true)
+}
+
+// A watched directory can disappear while an editor replaces it.
+fn read_entries(a: *Arena, dir: *u8, required: bool) -> *Entry {
     let d = open_dir(a, dir)
-    if d.error != 0 { fail_at(dir, 0, "cannot open directory") }
+    if d.error != 0 {
+        if required { fail_at(dir, 0, "cannot open directory") }
+        return null
+    }
     var head: *Entry = null
     while true {
         let name = next_file(d)
@@ -133,7 +145,7 @@ fn entries(a: *Arena, dir: *u8) -> *Entry {
         entry.next = *link
         *link = entry
     }
-    if close_dir(d) != 0 { fail_at(dir, 0, "cannot list directory") }
+    if close_dir(d) != 0 && required { fail_at(dir, 0, "cannot list directory") }
     return head
 }
 
@@ -144,14 +156,33 @@ fn copy_file(a: *Arena, src: *u8, dst: *u8) {
     release(scratch)
 }
 
-fn copy_tree(a: *Arena, src: *u8, dst: *u8, depth: i64) {
+fn copy_tree(a: *Arena, src: *u8, dst: *u8) {
+    let fd = os_open_private(src)
+    if fd < 0 { fail_at(src, 0, "cannot open directory") }
+    copy_entries(a, fd, src, dst, 0)
+    os_close(fd)
+}
+
+// Pin each source directory. A link inside the public tree must never
+// copy an unrelated file into the published site.
+fn copy_entries(a: *Arena, fd: i64, src: *u8, dst: *u8, depth: i64) {
     if depth > 32 { fail_at(src, 0, "asset tree too deep") }
     var item = entries(a, src)
     while item != null {
         let from = at(a, src, item.name)
         let to = at(a, dst, item.name)
-        if kind(from) == DIR { copy_tree(a, from, to, depth + 1) }
-        else { copy_file(a, from, to) }
+        let child = open_child(fd, item.name)
+        if child < 0 { fail_at(from, 0, "cannot open asset without following links") }
+        let info = os_fd_info(child)
+        if info.status != 0 { fail_at(from, 0, "cannot inspect asset") }
+        if info.kind == DIR { copy_entries(a, child, from, to, depth + 1) }
+        else if info.kind == FILE {
+            let scratch = arena()
+            let b = read_bytes(scratch, child, from)
+            write_bytes(a, to, b.data, b.len)
+            release(scratch)
+        } else { fail_at(from, 0, "expected a regular file") }
+        os_close(child)
         item = item.next
     }
 }

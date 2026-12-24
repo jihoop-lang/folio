@@ -2,7 +2,9 @@
 
 ## 수정 결과 확인
 
-[새 책](start.md)을 만든 뒤 상위 디렉터리에서 `folio dev notes/folio.toml`을 실행합니다. 로컬 서버는 루프백에서만 연결을 받고 저장할 때 페이지를 갱신합니다. 다른 포트는 `FOLIO_PORT=4180`으로 지정하세요. Ctrl+C로 종료합니다.
+[새 책](start.md)을 만든 뒤 상위 디렉터리에서 `folio dev notes/folio.toml`을 실행합니다. 로컬 서버는 루프백에서만 연결을 받고 빌드가 성공하면 페이지를 갱신합니다. 리눅스에서는 inotify를 사용합니다. macOS와 Windows에서는 250밀리초마다 파일 정보를 확인합니다. Ctrl+C로 종료합니다.
+
+포트를 바꾸려면 POSIX 셸에서 `FOLIO_PORT=4180 folio dev notes/folio.toml`을 실행하세요. PowerShell에서는 Folio를 시작하기 전에 `$env:FOLIO_PORT = "4180"`을 설정하세요.
 
 ## 새 출력 디렉터리에서 확인
 

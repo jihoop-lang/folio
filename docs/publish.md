@@ -2,7 +2,9 @@
 
 ## Watch your changes
 
-Start with [a new book](start.md). Run `folio dev notes/folio.toml` from its parent. The local server listens on loopback and reloads after a save. Use `FOLIO_PORT=4180` to choose another port. Stop with Ctrl+C.
+Start with [a new book](start.md). Run `folio dev notes/folio.toml` from its parent. The local server listens on loopback and reloads after a successful build. Linux uses inotify. macOS and Windows check file metadata every 250 ms. Stop with Ctrl+C.
+
+To change the port, run `FOLIO_PORT=4180 folio dev notes/folio.toml` in a POSIX shell. In PowerShell, set `$env:FOLIO_PORT = "4180"` before starting Folio.
 
 ## Check a clean output directory
 

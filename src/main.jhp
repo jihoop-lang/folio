@@ -9,10 +9,10 @@ fn initialize(a: *Arena, dir: *u8) {
         fail_at(dir, 0, "init needs an unused folio.toml, layout.html and docs/ path")
     }
     make_dirs(a, dir)
-    if starts(canonical_dir(a, dir), canonical_dir(a, starter)) {
+    if contains_dir(a, canonical_dir(a, starter), canonical_dir(a, dir)) {
         fail_at(dir, 0, "cannot initialize inside the starter template")
     }
-    copy_tree(a, starter, dir, 0)
+    copy_tree(a, starter, dir)
     print("Created ")
     println(config)
 }
@@ -37,7 +37,7 @@ fn playground(site: *Site) {
 fn protect_input(site: *Site, output: *u8, dir: *u8, recursive: bool) {
     if dir == null { return }
     let input = canonical_dir(site.a, dir)
-    if starts(input, output) || (recursive && starts(output, input)) {
+    if contains_dir(site.a, output, input) || (recursive && contains_dir(site.a, input, output)) {
         fail_at(site.output, 0, join(site.a, "output overlaps input directory ", dir))
     }
 }
@@ -90,9 +90,9 @@ fn generate(site: *Site) {
         book = book.next
     }
     playground(site)
-    copy_tree(a, assets, site.output, 0)
-    if theme_assets != null { copy_tree(a, theme_assets, site.output, 0) }
-    if site.public_dir != null { copy_tree(a, site.public_dir, site.output, 0) }
+    copy_tree(a, assets, site.output)
+    if theme_assets != null { copy_tree(a, theme_assets, site.output) }
+    if site.public_dir != null { copy_tree(a, site.public_dir, site.output) }
     book = site.books
     while book != null {
         let base = at(a, site.output, book.route)
@@ -136,7 +136,7 @@ fn usage(fd: i64) {
 fn main(argc: i64, argv: **u8) -> i64 {
     let a = arena()
     if argc < 2 || equal(argv[1], "--help") { usage(1); return 0 }
-    if equal(argv[1], "--version") { println("folio 0.1.0"); return 0 }
+    if equal(argv[1], "--version") { println("folio 0.2.0"); return 0 }
     if equal(argv[1], "serve") {
         if argc != 3 && (argc < 5 || !equal(argv[3], "--") || argv[4][0] == 0) {
             usage(2)

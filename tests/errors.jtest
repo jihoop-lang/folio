@@ -32,6 +32,11 @@ group markdown "Diagnose malformed Markdown and unsafe links" {
 
 group diagnostics "CLI, binary input and templates" {
     before { use sample-book }
+    test asset-link "Reject a public directory link before copying its target into the site" {
+        exec "node" "-e" `require("node:fs").symlinkSync(require("node:path").resolve("docs"), "images/link", "junction")`
+        run "build" "folio.toml" status 1 diagnostic "cannot open asset without following links"
+        script `assert(!exists("dist/link/README.md"))`
+    }
     test option "Show usage on an unknown build option" {
         run "build" "folio.toml" "--unknown" "option" status 2 diagnostic "Usage"
     }

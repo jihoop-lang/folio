@@ -1,4 +1,4 @@
-name: Publish Linux packages
+name: Publish Linux, macOS and Windows packages
 
 on:
   push:

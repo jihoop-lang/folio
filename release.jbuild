@@ -1,2 +1,4 @@
+target "aarch64-macos"
+target "x86_64-windows"
 tree "runtime" "runtime"
 copy "LICENSE" "LICENSE"

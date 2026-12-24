@@ -1,11 +1,10 @@
 import "@std/testing.jhps" { run_checked }
 import "@std/path.jhps" as path
-let folio = path.absolute("out/folio")
+let folio = path.absolute(if host_target() == "x86_64-windows" { "out/folio.exe" } else { "out/folio" })
 pub fn cli(argv, cwd = ".", status = 0, error = null) {
     let options = {"cwd": cwd, "timeout_ms": 15000}
     run_checked([folio] + argv, options, status, diagnostic=error).stdout
 }
-fn mkdirs(dir) { run_checked(["mkdir", "-p", dir]) }
 pub fn append_text(file, text) { write_text(file, read_text(file) + text) }
 pub fn assets(dist) { {p: read_bytes(p) for p in path.files(dist)} }
 pub fn node(argv) {
@@ -33,7 +32,7 @@ repository = "https://example.org/blob/main/"
     write_bytes(project + "/images/plot.png", b"test\0bytes")
     write_text(project + "/images/.ignored", "ignore")
     let core = project + "/lib/core"
-    mkdirs(core + "/util")
+    path.makedirs(core + "/util")
     write_text(core + "/bool.jhp", "// A Boolean.\npub def keep.{{u}}[T: Type.{{u}}](x: T) -> T {{ x }}\n")
     write_text(core + "/util/item.jhp", `import "../bool.jhp" { keep }
 // A proof.
@@ -56,12 +55,12 @@ pub import "./bool.jhp" {
 }
 pub fn library(project) {
     let docs = project + "/docs"
-    mkdirs(docs)
+    path.makedirs(docs)
     write_text(docs + "/README.md", "# Library\n")
     write_text(docs + "/api.md", "# API\n")
     write_text(project + "/folio.toml", "library = \"lib\"\nrepository = \"https://example.org/main/\"\nplayground = \"off\"\n")
     let lib = project + "/lib"
-    mkdirs(lib + "/base/data")
+    path.makedirs(lib + "/base/data")
     write_text(lib + "/base/data/bit.jhp", "pub def bit : Bool {{ true }}\n")
     write_text(lib + "/base/mod.jhp", "pub import \"data/bit.jhp\" *\n")
     write_text(lib + "/base/id.jhp", "pub def id(x: Bool) -> Bool {{ x }}\n")

@@ -16,43 +16,15 @@ fixture sample-book {
 
 include "tests/pages.jtest"
 include "tests/errors.jtest"
+include "tests/preview.jtest"
 
-group preview "Loopback preview with curl" {
-    before {
-        run "init" "${tmp}/preview"
-        env "FOLIO_PORT" "0"
-        env "JIHOOP_SCRIPT" "${script}"
-    }
-    test reload "Rebuild Markdown and search after an edit and publish the new revision" {
-        exec "./testing/preview" "${bin}" "dev" timeout 25
-    }
-    test serve "Redirect directory requests and serve unchanged HTML and binary fonts" {
-        run "build" "${tmp}/preview/folio.toml"
-        run "serve" "${tmp}/preview/dist" "--" "${script}" "testing/watch.jhps" "${tmp}/preview" "serve" timeout 25
-    }
-    test client "Choose a free port, pass argv unchanged, return the client status and close the port" {
-        unset "FOLIO_PORT"
-        env "FOLIO_URL" "stale"
-        run "serve" "${tmp}/preview" "--" "${script}" "run" "-c" `
-            import "@std/testing.jhps" { run_checked }
-            let url = env("FOLIO_URL")
-            assert(url.starts_with("http://127.0.0.1:") && url.ends_with("/"))
-            assert(args == ["한 글", "", "$HOME"])
-            let root = env("JBUILD_TMP")
-            let file = read_text(root + "/preview/folio.toml")
-            run_checked(["curl", "--noproxy", "*", "-fsS", url + "folio.toml"], stdout=file)
-            write_text(root + "/url", url)
-            exit(9)
-        ` "--" "한 글" "" "$HOME" status 9 timeout 10
+group targets "Build an optimized Folio executable for each native platform" {
+    matrix "x86_64-linux" "aarch64-linux" "aarch64-macos" "x86_64-windows"
+    test cross "Compile the preview server and verify the executable format" {
+        exec "${jihoop}" "build" "--offline" "-O3" "--target" "${variant}" "src/main.jhp" "-o" "${tmp}/image"
         script `
-            import "@std/testing.jhps" { run_checked }
-            let url = read_text(env("JBUILD_TMP") + "/url")
-            run_checked(["curl", "--noproxy", "*", "-s", url], {"timeout_ms": 2000}, status=7)
-        `
-    }
-    test arguments "Reject incomplete command lines and propagate a missing executable" {
-        run "serve" "${tmp}" "--" status 2 diagnostic "Usage:"
-        run "serve" "${tmp}" "other" "sh" status 2 diagnostic "Usage:"
-        run "serve" "${tmp}" "--" "missing-folio-preview-client" status 127 timeout 5
+            import "@std/testing.jhps" { check_image }
+            check_image(read_bytes(args[0]), args[1])
+        ` "${tmp}/image" "${variant}"
     }
 }

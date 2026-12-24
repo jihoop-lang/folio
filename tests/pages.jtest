@@ -6,10 +6,14 @@ group starter "Initialize and render a two-page site" {
             let project = env("JBUILD_TMP") + "/field notes"
             let dist = project + "/dist"`
     }
-    test version "Match the CLI and manifest versions" {
+    test version "Match the CLI, manifest and README versions" {
         script `
-            assert(cli(["--version"]).trim() == "folio 0.1.0")
-            assert('version "0.1.0"' in read_text("jihoop.jihoop"))
+            let version = "0.2.0"
+            assert(cli(["--version"]).trim() == "folio " + version)
+            assert("version \"{version}\"" in read_text("jihoop.jihoop"))
+            for file in ["README.md", "README.ko.md"] {
+                assert(read_text(file).split_once("\n")[0].trim() == "# Folio " + version)
+            }
         `
     }
     test init "Refuse to initialize an existing project and build both starter pages" {
@@ -17,6 +21,20 @@ group starter "Initialize and render a two-page site" {
             cli(["init", project])
             cli(["init", project], status=1, error="unused")
             assert("Built 2 pages" in cli(["build"], cwd=project))
+        `
+    }
+    test paths "Resolve native CLI paths and preserve URL separators in a Unicode project" {
+        script `
+            fn native(name) {
+                if host_target() == "x86_64-windows" { name.replace("/", "\\") } else { name }
+            }
+            let root = project + "/한글 노트"
+            let config = native(root + "/folio.toml")
+            let output = root + "/빌드 자료"
+            cli(["init", native(root)])
+            cli(["build", config, "--out", native(output)])
+            assert('href="./boolean/"' in read_text(output + "/index.html"))
+            cli(["build", config, "--out", native(root + "/docs/..")], status=1, error="overlaps input")
         `
     }
     test links "Link lessons and package local math fonts and searchable headings" {

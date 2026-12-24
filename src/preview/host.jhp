@@ -1,0 +1,72 @@
+// Linux keeps inotify and pidfd wakeups on the same poll as the listener.
+import std.time { sleep_ms }
+import libjihoop.linux { PollFd, poll_fd, poll_events, os_poll_fds, os_wait_fd, POLLIN, POLLOUT }
+import libjihoop.numbers {
+    LINUX_NR_PIDFD_OPEN,
+    LINUX_NR_SOCKET, LINUX_NR_BIND, LINUX_NR_LISTEN, LINUX_NR_GETSOCKNAME,
+    LINUX_NR_ACCEPT4, LINUX_NR_SENDTO, LINUX_NR_INOTIFY_ADD_WATCH, LINUX_NR_INOTIFY_INIT1
+}
+
+struct Socket { fd: i64 }
+
+fn open_listener(a: *Arena, addr: *u8) -> Socket {
+    addr[0] = 2
+    let fd = syscall(LINUX_NR_SOCKET, 2, 0x80801, 0) // TCP, nonblocking, close on exec
+    var size = 16
+    if fd < 0 || syscall(LINUX_NR_BIND, fd, addr, size) < 0 || syscall(LINUX_NR_LISTEN, fd, 32) < 0 ||
+       syscall(LINUX_NR_GETSOCKNAME, fd, addr, &size) < 0 { fatal("cannot listen on 127.0.0.1") }
+    Socket { fd: fd }
+}
+
+fn accept_client(s: Socket) -> Socket {
+    Socket { fd: syscall(LINUX_NR_ACCEPT4, s.fd, 0, 0, 0x80800) }
+}
+
+fn socket_wait(s: Socket, write: bool, ms: i64) -> bool {
+    os_wait_fd(s.fd, if write { POLLOUT } else { POLLIN }, ms) > 0
+}
+
+fn socket_read(s: Socket, data: *u8, size: i64) -> i64 { os_read(s.fd, data, size) }
+
+fn socket_write(s: Socket, data: *u8, size: i64) -> i64 {
+    syscall(LINUX_NR_SENDTO, s.fd, data, size, 0x4000, 0, 0) // MSG_NOSIGNAL
+}
+
+fn socket_close(s: Socket) { os_close(s.fd) }
+
+struct Watch { fd: i64 }
+
+fn new_watch() -> Watch {
+    let fd = syscall(LINUX_NR_INOTIFY_INIT1, 0x80800)
+    if fd < 0 { fatal("cannot initialize inotify") }
+    Watch { fd: fd }
+}
+
+fn watch_entry(w: *Watch, path: *u8, info: FileInfo) {
+    // CLOSE_WRITE, MOVED_FROM/TO, CREATE, DELETE and DELETE_SELF.
+    if info.kind == DIR && syscall(LINUX_NR_INOTIFY_ADD_WATCH, w.fd, path, 0x7c8) < 0 {
+        fail_at(path, 0, "cannot watch directory")
+    }
+}
+
+struct PollPair { socket: PollFd, watch: PollFd }
+
+fn wait_pair(s: Socket, fd: i64) -> Event {
+    var ready = PollPair { socket: poll_fd(s.fd, POLLIN), watch: poll_fd(fd, POLLIN) }
+    // Older kernels without pidfds still need to check child termination.
+    if os_poll_fds(&ready.socket, 2, if fd < 0 { 50 } else { -1 }) <= 0 { return zeroed(Event) }
+    Event { connected: poll_events(ready.socket) != 0, changed: poll_events(ready.watch) != 0 }
+}
+
+fn next_event(s: Socket, site: *Site, w: *Watch) -> Event {
+    let event = wait_pair(s, w.fd)
+    if event.changed {
+        sleep_ms(100)
+        os_close(w.fd)
+        *w = watches(site)
+    }
+    event
+}
+
+fn watch_child(pid: i64) -> i64 { syscall(LINUX_NR_PIDFD_OPEN, pid, 0) }
+fn wait_client(s: Socket, fd: i64) -> bool { wait_pair(s, fd).connected }

@@ -1,0 +1,73 @@
+include "scan.jhp"
+import std.ffi
+
+struct WinPoll { fd: i64, events: u16, returned: u16 }
+struct Winsock {
+    startup: cfn(u16, *u8) -> i32
+    socket: cfn(i32, i32, i32, *u8, u32, u32) -> i64
+    control: cfn(i64, u32, *u32) -> i32
+    bind: cfn(i64, *u8, i32) -> i32
+    listen: cfn(i64, i32) -> i32
+    name: cfn(i64, *u8, *i32) -> i32
+    accept: cfn(i64, *u8, *i32) -> i64
+    poll: cfn(*WinPoll, u32, i32) -> i32
+    recv: cfn(i64, *u8, i32, i32) -> i32
+    send: cfn(i64, *u8, i32, i32) -> i32
+    close: cfn(i64) -> i32
+    error: cfn() -> i32
+}
+
+struct Socket { fd: i64, api: *Winsock }
+
+fn winsock(a: *Arena) -> *Winsock {
+    let api = alloc_one(Winsock, a)
+    let dll = ffi.open("ws2_32.dll")
+    if dll == null || !ffi.bind(dll, "WSAStartup", &api.startup) ||
+       !ffi.bind(dll, "WSASocketW", &api.socket) || !ffi.bind(dll, "ioctlsocket", &api.control) ||
+       !ffi.bind(dll, "bind", &api.bind) || !ffi.bind(dll, "listen", &api.listen) ||
+       !ffi.bind(dll, "getsockname", &api.name) || !ffi.bind(dll, "accept", &api.accept) ||
+       !ffi.bind(dll, "WSAPoll", &api.poll) || !ffi.bind(dll, "recv", &api.recv) ||
+       !ffi.bind(dll, "send", &api.send) || !ffi.bind(dll, "closesocket", &api.close) ||
+       !ffi.bind(dll, "WSAGetLastError", &api.error) || api.startup(0x202, alloc(a, 512)) != 0 {
+        fatal("cannot initialize Winsock")
+    }
+    api
+}
+
+fn open_listener(a: *Arena, addr: *u8) -> Socket {
+    addr[0] = 2
+    let api = winsock(a)
+    let fd = api.socket(2, 1, 6, null, 0, 0x80) // WSA_FLAG_NO_HANDLE_INHERIT
+    var size: i32 = 16
+    var on: u32 = 1
+    // FIONBIO also applies to accepted sockets.
+    if fd < 0 || api.control(fd, 0x8004667e, &on) != 0 || api.bind(fd, addr, size) != 0 ||
+       api.listen(fd, 32) != 0 || api.name(fd, addr, &size) != 0 { fatal("cannot listen on 127.0.0.1") }
+    Socket { fd: fd, api: api }
+}
+
+fn accept_client(s: Socket) -> Socket {
+    Socket { fd: s.api.accept(s.fd, null, null), api: s.api }
+}
+
+fn socket_wait(s: Socket, write: bool, ms: i64) -> bool {
+    var p = zeroed(WinPoll)
+    p.fd = s.fd
+    p.events = if write { 0x10 } else { 0x100 } // POLLWRNORM or POLLRDNORM
+    s.api.poll(&p, 1, ms as i32) > 0
+}
+
+fn socket_result(s: Socket, n: i32) -> i64 {
+    if n < 0 && s.api.error() == 10035 { return -11 } // WSAEWOULDBLOCK
+    n as i64
+}
+
+fn socket_read(s: Socket, data: *u8, size: i64) -> i64 {
+    socket_result(s, s.api.recv(s.fd, data, size as i32, 0))
+}
+
+fn socket_write(s: Socket, data: *u8, size: i64) -> i64 {
+    socket_result(s, s.api.send(s.fd, data, size as i32, 0))
+}
+
+fn socket_close(s: Socket) { s.api.close(s.fd) }

@@ -1,0 +1,61 @@
+include "scan.jhp"
+
+import libjihoop.platform { os_write }
+
+struct Socket { fd: i64 }
+
+fn configure_socket(fd: i32) -> bool {
+    // Darwin arm64 passes fcntl's variadic argument on the stack.
+    let ctrl = __jihoop_import(fcntl) as cfn(i32, i32, i64, i64, i64, i64, i64, i64, i64) -> i32
+    ctrl(fd, 2, 0, 0, 0, 0, 0, 0, 1) == 0 && // F_SETFD, FD_CLOEXEC
+        ctrl(fd, 4, 0, 0, 0, 0, 0, 0, 4) == 0 // F_SETFL, O_NONBLOCK
+}
+
+fn open_listener(a: *Arena, addr: *u8) -> Socket {
+    let socket = __jihoop_import(socket) as cfn(i32, i32, i32) -> i32
+    let bind = __jihoop_import(bind) as cfn(i32, *u8, u32) -> i32
+    let listen = __jihoop_import(listen) as cfn(i32, i32) -> i32
+    let name = __jihoop_import(getsockname) as cfn(i32, *u8, *u32) -> i32
+    addr[0] = 16 // Darwin sockaddr_in starts with sin_len and sin_family.
+    addr[1] = 2
+    let fd = socket(2, 1, 0)
+    var size: u32 = 16
+    if fd < 0 || !configure_socket(fd) || bind(fd, addr, size) != 0 ||
+       listen(fd, 32) != 0 || name(fd, addr, &size) != 0 { fatal("cannot listen on 127.0.0.1") }
+    Socket { fd: fd as i64 }
+}
+
+fn accept_client(s: Socket) -> Socket {
+    let accept = __jihoop_import(accept) as cfn(i32, *u8, *u32) -> i32
+    let option = __jihoop_import(setsockopt) as cfn(i32, i32, i32, *i32, u32) -> i32
+    let fd = accept(s.fd as i32, null, null)
+    var yes: i32 = 1
+    // SO_NOSIGPIPE keeps a disconnected browser from terminating the preview.
+    if fd >= 0 && (!configure_socket(fd) || option(fd, 0xffff, 0x1022, &yes, 4) != 0) {
+        os_close(fd as i64)
+        return Socket { fd: -1 }
+    }
+    Socket { fd: fd as i64 }
+}
+
+struct MacPoll { fd: i32, events: u16, returned: u16 }
+
+fn socket_wait(s: Socket, write: bool, ms: i64) -> bool {
+    let poll = __jihoop_import(poll) as cfn(*MacPoll, u32, i32) -> i32
+    var p = zeroed(MacPoll)
+    p.fd = s.fd as i32
+    p.events = if write { 4 } else { 1 }
+    poll(&p, 1, ms as i32) > 0
+}
+
+fn socket_read(s: Socket, data: *u8, size: i64) -> i64 {
+    let n = os_read(s.fd, data, size)
+    if n == -35 { -11 } else { n } // EWOULDBLOCK
+}
+
+fn socket_write(s: Socket, data: *u8, size: i64) -> i64 {
+    let n = os_write(s.fd, data, size)
+    if n == -35 { -11 } else { n }
+}
+
+fn socket_close(s: Socket) { os_close(s.fd) }
