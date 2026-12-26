@@ -135,6 +135,62 @@ fn language(lang, folder, pages, modules, opts, check_index) {
     sorted([path.basename(doc) for doc in docs])
 }
 
+// Derive the expected source links independently of the rendered pages.
+// Only public modules and public mutual blocks expose nested declarations.
+pub fn declaration_lines(source) {
+    let rows = []
+    let scopes = []
+    var pending = null
+    var depth = 0
+    var comment = 0
+    var quote = null
+    for row, raw in enumerate(source.split("\n")) {
+        let line = raw.trim()
+        if comment == 0 && quote == null && pending == null && depth == len(scopes) {
+            if line.starts_with("pub ") {
+                let kind = line.split()[1]
+                if kind == "module" {
+                    rows.push(row + 1)
+                    if re.match(`^pub\s+module\s+\w+\s*=`, line) == null { pending = kind }
+                } else if kind == "mutual" {
+                    pending = kind
+                } else if kind in ["def","fn","const","type","struct","opaque","theorem","hit"] {
+                    rows.push(row + 1)
+                }
+            } else if depth > 0 && scopes[-1] == "mutual" && line.starts_with("hit ") {
+                rows.push(row + 1)
+            }
+        }
+        var i = 0
+        while i < len(line) {
+            let c = line[i]
+            i += 1
+            if quote != null {
+                if c == quote { quote = null }
+                else if c == "\\" && quote != "`" { i += 1 }
+            } else if c == "/" && line[i:i+1] == "*" {
+                comment += 1
+                i += 1
+            } else if comment > 0 {
+                if c == "*" && line[i:i+1] == "/" { comment -= 1; i += 1 }
+            } else if c == "/" && line[i:i+1] == "/" { break }
+            else if c in "'\"`" { quote = c }
+            else if c == "{{" {
+                // A universe such as .{u} can precede a module's opening brace.
+                if pending != null && depth == len(scopes) && (i == 1 || line[i-2] != ".") {
+                    scopes.push(pending)
+                    pending = null
+                }
+                depth += 1
+            } else if c == "}}" {
+                depth -= 1
+                if depth < len(scopes) { scopes.pop() }
+            }
+        }
+    }
+    rows
+}
+
 pub fn manual(site, project, title, sources, check_index, prefix = "", suffix = ".jhp", redirects = []) {
     let base = "https://jihoop-lang.github.io/{project}/"
     let repo = "https://github.com/jihoop-lang/{project}/"
@@ -145,23 +201,12 @@ pub fn manual(site, project, title, sources, check_index, prefix = "", suffix = 
     let pattern = re.compile(`^pub import "[^"]+" (as \w+|\*|\{[^}]+\})`, re.M)
     for file in sources {
         let source = read_text(file)
-        let lines = []
-        var mutual = false
-        var row = 0
         let exports = []
-        for line in source.split("\n") {
-            row += 1
-            if line.starts_with("pub mutual ") { mutual = true }
-            if line.starts_with("}}") { mutual = false }
-            if line.starts_with("pub ") && line.split(" ")[1] in ["def","fn","const","type","struct","opaque","theorem","hit"] || mutual && line.trim().starts_with("hit ") {
-                lines.push(repo + "blob/main/{file}#L{row}")
-            }
-        }
         if "pub import " in source {
             for selection in re.findall(pattern, source) { exports.push(selection.split().join(" ")) }
         }
         opts.exports[prefix + file] = exports
-        modules[file] = lines
+        modules[file] = [repo + "blob/main/{file}#L{row}" for row in declaration_lines(source)]
     }
     let pages = {}
     let moved = set()

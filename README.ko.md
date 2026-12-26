@@ -175,6 +175,8 @@ Markdown의 일부 구문과 KaTeX 수식입니다. 본문 안의 HTML은 문자
 [테스트 계획](build.jbuild)에 등록된 검사와 파일 위치는 `jbuild test --list`로 확인합니다.
 `jbuild test --show starter/links`로 준비 과정과 기대 결과를 읽은 뒤
 `jbuild test starter/links`로 한 항목을, `jbuild test starter`로 묶음을 실행하세요.
+`jbuild test library/lines`는 공개 모듈과 그 멤버, 상호 재귀 타입에 대해
+설명서 검사기가 찾은 줄 번호를 Folio가 만든 소스 링크와 대조합니다.
 `jbuild test targets/cross`는 네 대상의 실행 파일을 빌드하고 형식을 검사합니다.
 `jbuild test preview`는 현재 운영체제에서 미리보기 서버를 검사합니다.
 

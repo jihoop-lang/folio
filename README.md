@@ -233,6 +233,8 @@ source as written. Use `jihoop check --lib` to check the types.
 Use `jbuild test --list` to see every case and its location in the [test plan](build.jbuild).
 Read the setup and expectations with `jbuild test --show starter/links`.
 Run `jbuild test starter/links` for just that case or `jbuild test starter` for the group.
+Run `jbuild test library/lines` to compare the manual checker's source lines
+with the links Folio renders for public modules, their members and mutual types.
 Run `jbuild test targets/cross` to compile all four targets and inspect their
 executable formats. Use `jbuild test preview` to exercise the local server.
 

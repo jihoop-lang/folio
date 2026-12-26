@@ -200,6 +200,19 @@ group library "Public module documentation" {
             assert("lib/app/mod.jhp#L{line}\"" in api)
         `
     }
+    test lines "Match the manual checker's public declarations to the generated source links" {
+        script `
+            import "testing/manual.jhps" { declaration_lines }
+            import "@std/re.jhps" as re
+            let rows = declaration_lines(source)
+            assert(rows == [11, 15, 17, 18, 22, 23, 24, 36, 37, 42, 43], rows)
+            let links = re.findall("lib/app/mod[.]jhp#L([0-9]+)", api)
+            assert([int(n) for n in links] == rows, links)
+            let solver = "pub module Solver {{ // }}\n    pub const label = \"\\\"}}\"\n    pub theorem proof : Unit {{ unit }}\n}}\n"
+            let instance = "pub module S=Solver\nmodule Local {{\n    pub const privateName = 1\n}}\n"
+            assert(declaration_lines(solver + instance) == [1, 2, 3, 5])
+        `
+    }
     test symbols "Order nested public names and exclude comments, literals and private declarations" {
         script `
             let records = [e for e in json_parse(read_text(dist + "/search.json")) if e["page"] == "@app/mod.jhp"]
