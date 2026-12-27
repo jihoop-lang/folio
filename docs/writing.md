@@ -78,6 +78,20 @@ text and `mode: 'check'` ignores it. The 64 KiB output limit is separate.
 
 Use headings, flat lists, emphasis, links, images, quotes and pipe tables. Start display math on its own line between pairs of dollar signs. Raw HTML is escaped. Put trusted markup in a [layout](layout.md).
 
+Open and close inline code with the same number of backticks. Use two
+around a Jihoop raw string. The pipe in this example stays inside its
+cell. A closing bracket in `items[i]` also stays inside the code when
+you use it in a link label.
+
+```md
+| Example | Output |
+| --- | --- |
+| ``println(`a|b`)`` | `a|b` |
+```
+
+For a whole code block, use at least three backticks or tildes. Close
+the block with the same character repeated at least as many times.
+
 Press `/` or Ctrl+K and search for `6 * 6` to find the square example.
 Search results keep operators and pointer types such as `*u8` intact in
 both inline code and code blocks. You can search for link labels and

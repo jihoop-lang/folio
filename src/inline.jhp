@@ -106,11 +106,33 @@ fn math_span(page: *Page, b: *Buffer, formula: *u8, display: bool) {
     if display { add(b, "</div>") } else { add(b, "</span>") }
 }
 
+struct CodeSpan { content: i64, end: i64, after: i64 }
+
+// Inline code closes on a run of exactly the opening width. Backslashes
+// inside the span are literal. An unmatched opening run stays intact.
+fn code_span(s: *u8, start: i64) -> CodeSpan {
+    let content = run_end(s, start)
+    var i = content
+    while s[i] != 0 {
+        if s[i] != 96 { i += 1; continue }
+        let after = run_end(s, i)
+        if after - i == content - start { return CodeSpan { content: content, end: i, after: after } }
+        i = after
+    }
+    return CodeSpan { content: content, end: -1, after: content }
+}
+
 fn delimiter_end(s: *u8, start: i64, token: *u8) -> i64 {
     var i = start
+    var nested = 0
     while s[i] != 0 {
         if s[i] == '\\' && s[i + 1] != 0 { i += 2; continue }
-        if starts(s + i, token) { return i }
+        if s[i] == 96 && token[0] != '$' { i = code_span(s, i).after; continue }
+        if token[0] == ']' && s[i] == '[' { nested += 1 }
+        if starts(s + i, token) {
+            if nested == 0 { return i }
+            nested -= 1
+        }
         i += 1
     }
     return -1
@@ -209,18 +231,17 @@ fn inline_text(ctx: *Inline, s: *u8, offset: i64, depth: i64, links: bool) {
             continue
         }
         if c == 96 {
-            var size = 1
-            while s[i + size] == 96 { size += 1 }
-            let end = find(s, i + size, substring(a, s + i, size))
-            if end > i + size {
-                omit(ctx, offset + i, offset + i + size)
-                omit(ctx, offset + end, offset + end + size)
+            let span = code_span(s, i)
+            if span.end < 0 { append(b, s + i, span.after - i) }
+            else {
+                omit(ctx, offset + i, offset + span.content)
+                omit(ctx, offset + span.end, offset + span.after)
                 add(b, "<code>")
-                html(b, substring(a, s + i + size, end - i - size))
+                html(b, substring(a, s + span.content, span.end - span.content))
                 add(b, "</code>")
-                i = end + size
-                continue
             }
+            i = span.after
+            continue
         }
         if links && (c == '[' || (c == '!' && s[i + 1] == '[')) {
             let n = link_at(ctx, s + i, offset + i, c == '!', depth)

@@ -42,6 +42,8 @@ pub fn test_syntax(ctx: *Context) {
         has(field(row, "text"), ["[**guide**](https://example.org/hidden-path)", "`let p: *u8`"])
         let label = str(item[2])
         expect_equal(snippet(ctx, row), format(ctx.mem, f"{label} 🌱 guide  let p: *u8 and 6 * 7. let raw = `![](literal) *keep*` *star* green leaf x + y"))
+        let code = result(ctx, str(item[0]), "snippet/#index")
+        expect_equal(snippet(ctx, code), "Read items[i], use *u8 or println(`a|b`).")
     }
     let api = result(ctx, "web/book", "api/core/util/item/#yes")
     expect(json.field(api, "markup") == null)

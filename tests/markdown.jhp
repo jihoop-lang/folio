@@ -60,6 +60,44 @@ pub fn test_columns(ctx: *Context) {
 | c |`, "table columns")
 }
 
+// Inline code protects brackets and asterisks even in chapter links and emphasis.
+pub fn test_code_spans(ctx: *Context) {
+    book(ctx)
+    plus(ctx, "docs/README.md", "\n## Index\n\n- [Read `values[i]` and `x](missing.md)`](spans.md)\n- [Tables [1]](tables.md)\n")
+    write(ctx, "docs/spans.md", "# Spans\n\n[See `a[i]`](tables.md) and *use `*u8`*.\n\n`a``b` and ``x`y``.\n\nUnmatched ``left`.\n")
+    cli(ctx, ["build", "--out", "web"]);
+    let root = read(ctx, "web/book/index.html")
+    has(root, [`href="./spans/">Read values[i] and x](missing.md)</a>`,
+            `href="./spans/">Read <code>values[i]</code> and <code>x](missing.md)</code></a>`,
+            `href="./tables/">Tables [1]</a>`])
+    has(read(ctx, "web/book/spans/index.html"), [
+            `<a href="../tables/">See <code>a[i]</code></a> and <em>use <code>*u8</code></em>`,
+            "<code>a``b</code> and <code>x`y</code>", "Unmatched ``left`."])
+}
+
+// A pipe splits table cells only outside a matching code span.
+pub fn test_table_code(ctx: *Context) {
+    book(ctx)
+    write(ctx, "docs/pipes.md", "# Pipes\n\n| Code | Value |\n| --- | --- |\n| ``a | b `raw` + 1`` | yes |\n| `a\\` | path |\n| ``unclosed | separate |\n")
+    cli(ctx, ["build", "--out", "web"]);
+    let page = read(ctx, "web/book/pipes/index.html")
+    has(page, ["<td><code>a | b `raw` + 1</code></td><td>yes</td>",
+            "<td><code>a\\</code></td><td>path</td>",
+            "<td>``unclosed</td><td>separate</td>"])
+}
+
+// A longer closing fence resumes both overview navigation and normal rendering.
+pub fn test_fence_width(ctx: *Context) {
+    book(ctx)
+    plus(ctx, "docs/README.md", "\n````md\n```\n~~~\n````literal\n- [hidden](missing.md)\n`````  \n\n## Real\n\n- [Example](fences.md)\n")
+    write(ctx, "docs/fences.md", "# Fences\n\n~~~text\n```\n~~~not the end\n~~~~\n\n## Next\n")
+    cli(ctx, ["build", "--out", "web"]);
+    has(read(ctx, "web/book/index.html"), [
+            "```\n~~~\n````literal\n- [hidden](missing.md)\n</code>", `href="./fences/">Example</a>`])
+    has(read(ctx, "web/book/fences/index.html"), [
+            "```\n~~~not the end\n</code>", `class="folio-group">Real</div>`, `<h2 id="next">`])
+}
+
 // Report a broken local page link
 pub fn test_missing(ctx: *Context) {
     invalid(ctx, `# Title

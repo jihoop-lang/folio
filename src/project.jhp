@@ -221,6 +221,16 @@ fn read_page(book: *Book, file: *u8, label: *u8, group: *u8) -> *Page {
     return page
 }
 
+fn run_end(s: *u8, start: i64) -> i64 {
+    var i = start + 1
+    while s[i] == s[start] { i += 1 }
+    return i
+}
+
+fn closes_fence(s: *u8, fence: *u8) -> bool {
+    return starts(s, fence) && s[run_end(s, 0)] == 0
+}
+
 // An ordinary Markdown list doubles as navigation. Pages still appear if
 // their author has not placed them in the reading order yet.
 fn read_pages(book: *Book) {
@@ -235,7 +245,7 @@ fn read_pages(book: *Book) {
         let line_no = line.index
         line = line.next
         if fence != null {
-            if equal(trim(a, s), fence) { fence = null }
+            if closes_fence(trim(a, s), fence) { fence = null }
             continue
         }
         if display {
@@ -243,17 +253,15 @@ fn read_pages(book: *Book) {
             continue
         }
         if starts(s, "\x60\x60\x60") || starts(s, "~~~") {
-            var n = 3
-            while s[n] == s[0] { n += 1 }
-            fence = substring(a, s, n)
+            fence = substring(a, s, run_end(s, 0))
             continue
         }
         if starts(s, "$$") { display = !ends(trim(a, s + 2), "$$"); continue }
         if starts(s, "## ") { group = inline_label(index, null, trim(a, s + 3), line_no, true) }
         if !starts(s, "- [") { continue }
-        let end = find(s, 3, "](")
-        if end <= 3 { continue }
-        let close = find(s, end + 2, ")")
+        let end = delimiter_end(s, 3, "]")
+        if end <= 3 || s[end + 1] != '(' { continue }
+        let close = link_end(s, end + 2)
         if close < 0 { continue }
         let file = substring(a, s + end + 2, close - end - 2)
         if !ends(file, ".md") || find(file, 0, "/") >= 0 || equal(file, "README.md") { continue }

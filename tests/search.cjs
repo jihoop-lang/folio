@@ -24,6 +24,8 @@ async function run() {
       assert.equal(await page.locator('.folio-results a').count(), 0)
       await input.fill('green leaf')
       assert.equal(await result.locator('strong').textContent(), heading)
+      await input.fill('items[i]')
+      assert.equal(await result.locator('span').textContent(), 'Read items[i], use *u8 or println(`a|b`).')
       await input.fill('![](literal)')
       assert.equal(await result.locator('strong').textContent(), heading)
       await input.fill('needle')

@@ -40,8 +40,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
     let site = page.book.site
     let a = site.a
     let b = page.body
-    var width = 3
-    while line.text[width] == line.text[0] { width += 1 }
+    let width = run_end(line.text, 0)
     let fence = substring(a, line.text, width)
     let info = trim(a, line.text + width)
     var end = 0
@@ -88,7 +87,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
     html(b, lang)
     add(b, "\">")
     var next = line.next
-    while next != null && !equal(trim(a, next.text), fence) {
+    while next != null && !closes_fence(trim(a, next.text), fence) {
         html(b, next.text)
         push(b, '\n')
         index_text(page, next.text)
@@ -144,10 +143,9 @@ fn cells(page: *Page, line: *Line) -> *Entry {
     var i = 1
     while s[i] != 0 {
         let start = i
-        var code = false
-        while s[i] != 0 && (code || s[i] != '|') {
+        while s[i] != 0 && s[i] != '|' {
             if s[i] == '\\' && s[i + 1] != 0 { i += 2; continue }
-            if s[i] == 96 { code = !code }
+            if s[i] == 96 { i = code_span(s, i).after; continue }
             i += 1
         }
         let e = alloc_one(Entry, a)
