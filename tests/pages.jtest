@@ -75,6 +75,20 @@ group starter "Initialize and render a two-page site" {
             }
         `
     }
+    test stdin-limit "Reject non-string or oversized UTF-8 input before fetching compiler assets" {
+        exec "node" "tests/stdin.mjs" "runtime/public" "limits"
+    }
+    test stdin "Stream UTF-8 and NUL through fd 0 with fresh input for each installed playground run" {
+        script `
+            cli(["init", project])
+            cli(["build"], cwd=project)
+            if is_dir("out/playground") {
+                node(["tests/stdin.mjs", dist])
+            } else {
+                assert(!exists(dist + "/jihoop.wasm"))
+            }
+        `
+    }
     test math "Typeset KaTeX and MathML once and preserve the result on a second pass" {
         script `
             cli(["init", project])

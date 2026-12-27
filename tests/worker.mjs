@@ -2,21 +2,16 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {loadWorker} from '../testing/worker.mjs'
 
 const root = process.argv[2]
-globalThis.self = globalThis
-globalThis.fetch = async path => new Response(readFileSync(join(root, path)))
-await import(pathToFileURL(join(root, 'worker.js')))
+const {request} = await loadWorker(root)
 
 async function run(file, mode, edit = source => source, goals) {
   const html = readFileSync(join(root, file), 'utf8')
   const code = html.match(/<code class="language-jihoop">([^<]*)<\/code>/)[1]
   const source = edit(code.replaceAll('&gt;', '>').replaceAll('&quot;', '"'))
-  let result
-  globalThis.postMessage = value => { result = value }
-  await self.onmessage({data: {mode, source, goals}})
-  return result
+  return request({mode, source, goals})
 }
 
 assert.deepEqual(await run('index.html', 'run'), {status: 0, error: 0, output: '42\n'})

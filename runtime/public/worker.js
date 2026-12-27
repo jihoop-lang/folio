@@ -4,9 +4,21 @@ const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 const exited = Symbol('exit')
 
-function execute(module, args, files, write) {
+function programInput(text = '') {
+  if (typeof text !== 'string') throw Error('Expected standard input to be a string.')
+  if (!text) return
+  // Each UTF-16 code unit uses at most three UTF-8 bytes. Bound the allocation
+  // even if a caller supplies a much larger string.
+  const input = new Uint8Array(Math.min(65536, text.length * 3))
+  const {read, written} = encoder.encodeInto(text, input)
+  if (read !== text.length) throw Error('Standard input exceeded 64 KiB (65536 UTF-8 bytes).')
+  return input.subarray(0, written)
+}
+
+function execute(module, args, files, write, stdin) {
   const argv = args.map(arg => encoder.encode(arg + '\0'))
   const handles = new Map()
+  if (stdin) handles.set(0, {offset: 0})
   const inodes = new Map()
   const dirs = new Set([''])
   for (const filename of files.keys()) {
@@ -83,9 +95,10 @@ function execute(module, args, files, write) {
     fd_read(fd, vec, count, dest) {
       const handle = handles.get(fd)
       if (!handle && fd !== 0) return 8
+      const source = fd === 0 ? stdin : files.get(handle.name)
       let total = 0
       for (let i = 0; handle && i < count; i++, vec += 8) {
-        const source = files.get(handle.name)
+        if (handle.offset >= source.length) break
         const chunk = source.subarray(handle.offset, handle.offset + get(vec + 4))
         bytes(get(vec), chunk.length).set(chunk)
         handle.offset += chunk.length
@@ -101,7 +114,7 @@ function execute(module, args, files, write) {
         if (fd === 1 || fd === 2) write(chunk)
         else {
           const handle = handles.get(fd)
-          if (!handle) return 8
+          if (!handle || fd === 0) return 8
           const prev = files.get(handle.name)
           if (prev.length + chunk.length > 8388608) throw Error("File exceeded 8 MiB.")
           const data = new Uint8Array(prev.length + chunk.length)
@@ -127,7 +140,8 @@ async function resource(path) {
   return path.endsWith('.wasm') ? response.arrayBuffer() : response.json()
 }
 
-self.onmessage = async ({data: {name = 'demo.jhp', source, mode = 'run', project, goals}}) => {
+self.onmessage = async ({data}) => {
+  const {name = 'demo.jhp', source, mode = 'run', project, goals} = data
   const output = new Uint8Array(65536)
   let used = 0
   function write(chunk) {
@@ -137,6 +151,7 @@ self.onmessage = async ({data: {name = 'demo.jhp', source, mode = 'run', project
   }
   try {
     if (!['run', 'check'].includes(mode)) throw Error('Unknown compiler operation.')
+    const stdin = mode === 'run' ? programInput(data.stdin) : undefined
     const [binary, lib, projects] = await Promise.all([
       resource('jihoop.wasm'), resource('lib.json'), project ? resource('projects.json') : null
     ])
@@ -162,7 +177,7 @@ self.onmessage = async ({data: {name = 'demo.jhp', source, mode = 'run', project
     let status = null
     if (!error && mode === 'run') {
       const program = await WebAssembly.compile(files.get('program.wasm'))
-      status = execute(program, ['program.wasm'], new Map(), write)
+      status = execute(program, ['program.wasm'], new Map(), write, stdin)
     }
     postMessage({output: decoder.decode(output.subarray(0, used)), status, error})
   } catch (e) {
