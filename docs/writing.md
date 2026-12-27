@@ -25,6 +25,35 @@ For $x=6$, the result is $6^2=36$. A plain `jihoop` block displays code. Use `ji
 
 Try the [interactive lesson](https://jihoop-lang.github.io/jihoop/docs/start/). For a static site, set `playground = "off"`. The code remains readable and copyable.
 
+## Standard input
+
+Folio 0.3.0 lets a custom editor send text to the program when a reader
+presses Run. On a page at the site root, load `folio/jihoop.js` and use
+the Jihoop 0.19.0 playground bundle. Give the button, text area and output
+element the IDs `run`, `input` and `output`.
+
+```js
+const runner = FolioJihoop.runner('worker.js')
+const source = 'import std.input { read_int }\nprintln(read_int())'
+document.querySelector('#run').onclick = () => {
+  const stdin = document.querySelector('#input').value
+  runner.start({mode: 'run', source, stdin}, result => {
+    const output = document.querySelector('#output')
+    output.textContent = result.output ?? (result.timeout ? 'Timed out' : 'Stopped')
+  })
+}
+```
+
+Enter `42` and press Run to see `Ok(42)`. Clear the text area and run
+again to see `Err(EndOfInput)`. The standard Markdown blocks omit `stdin`,
+which also gives immediate end of file.
+
+Each run accepts a string of up to 65,536 UTF-8 bytes. The worker rejects
+larger inputs before loading the compiler. The program reads the supplied
+bytes from standard input, including NUL and line breaks. The worker adds
+no newline and saves no input between runs. The compiler never receives the
+text and `mode: 'check'` ignores it. The 64 KiB output limit is separate.
+
 ## Markdown
 
 Use headings, flat lists, emphasis, links, images, quotes and pipe tables. Start display math on its own line between pairs of dollar signs. Raw HTML is escaped. Put trusted markup in a [layout](layout.md).

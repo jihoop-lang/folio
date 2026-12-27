@@ -25,6 +25,35 @@ $x=6$이면 결과는 $6^2=36$입니다. `jihoop` 블록은 코드만 보여 줍
 
 [실습 예제](https://jihoop-lang.github.io/jihoop/docs/ko/start/)를 확인하세요. 정적 사이트라면 `playground = "off"`로 설정해도 코드를 읽고 복사할 수 있습니다.
 
+## 표준 입력
+
+Folio 0.3.0에서는 독자가 실행 버튼을 누를 때 직접 만든 편집기에서 프로그램에
+입력할 글을 보낼 수 있습니다. 사이트 루트의 페이지에서 `folio/jihoop.js`를 불러오고
+Jihoop 0.19.0 실행기를 준비하세요. 버튼과 입력란, 출력 영역의 ID를 각각 `run`,
+`input`, `output`으로 지정합니다.
+
+```js
+const runner = FolioJihoop.runner('worker.js')
+const source = 'import std.input { read_int }\nprintln(read_int())'
+document.querySelector('#run').onclick = () => {
+  const stdin = document.querySelector('#input').value
+  runner.start({mode: 'run', source, stdin}, result => {
+    const output = document.querySelector('#output')
+    output.textContent = result.output ?? (result.timeout ? 'Timed out' : 'Stopped')
+  })
+}
+```
+
+`42`를 입력하고 실행하면 `Ok(42)`가 나옵니다. 입력란을 비우고 다시 실행하면
+`Err(EndOfInput)`이 나옵니다. 기본 마크다운 블록은 `stdin`을 생략하므로
+처음부터 파일 끝에 도달합니다.
+
+한 번에 UTF-8로 최대 65,536바이트인 문자열을 보낼 수 있습니다. 워커는 입력이
+더 크면 컴파일러를 불러오기 전에 거부합니다. 프로그램은 널 문자와 줄바꿈까지
+전달받은 바이트 그대로 표준 입력에서 읽습니다. 워커는 줄바꿈을 덧붙이지 않고
+다음 실행을 위해 입력을 저장하지도 않습니다. 컴파일러에는 입력을 전달하지 않으며
+`mode: 'check'`는 입력을 무시합니다. 출력의 64 KiB 제한은 따로 적용됩니다.
+
 ## 마크다운 문법
 
 제목, 한 단계 목록, 강조, 링크, 이미지, 인용문과 파이프 표를 지원합니다. 별도 줄에 달러 기호 두 개로 수식 블록을 열고 닫습니다. 본문의 HTML은 글자로 표시됩니다. 직접 작성한 HTML은 [레이아웃](layout.md)에 넣으세요.

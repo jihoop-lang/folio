@@ -1,4 +1,4 @@
-# Folio 0.2.0
+# Folio 0.3.0
 
 [Manual](https://jihoop-lang.github.io/folio/) · [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -18,7 +18,7 @@ for your platform and add its `bin/` directory to `PATH`. Keep `runtime/`
 beside `bin/` as specified in [release.jbuild](release.jbuild).
 
 Folio runs on Linux x86-64 and AArch64 with procfs, macOS on Apple Silicon
-and Windows x64. With Jihoop 0.16.1 and
+and Windows x64. With Jihoop 0.19.0 and
 [jbuild](https://github.com/jihoop-lang/jbuild), run `jbuild build` in this
 checkout. Keep `runtime/` next to `out/` when moving the build.
 On Windows, try these commands in PowerShell.
@@ -121,6 +121,12 @@ and copyable. The compiler is fetched only when a reader requests a run or
 check. It uses an in-memory WASI filesystem, offline compilation, a ten-second
 timeout and a 64 KiB output limit. Only one job runs on a page at a time.
 
+In Folio 0.3.0 a [custom editor](docs/writing.md#standard-input) can send
+`{mode: "run", source, stdin: "42\n"}` when the reader presses Run.
+Only the program receives this text. The worker accepts up to 64 KiB of
+UTF-8 per run, adds no newline and discards unread input. Missing or empty
+input gives immediate end of file. Check requests ignore `stdin`.
+
 When the bundled compiler supports proof inspection, a custom editor can
 send the worker `{mode: "check", source, goals: true}` to show the context
 at each tactic. Set `goals` to `{line: 6, column: 5}` to focus on a source
@@ -181,7 +187,7 @@ with `/` or Ctrl+K. Built-in controls have English and Korean labels.
 
 ### Jihoop project sites
 
-Folio 0.2.0 includes the theme used by [this configuration](folio.toml).
+Folio 0.3.0 includes the theme used by [this configuration](folio.toml).
 The bundled `jihoop` theme needs a `repository` URL for the page source link.
 Its [overview](docs/README.md) uses a title, introduction and two links
 in a list, then three level-two sections for guide cards, examples and
@@ -242,6 +248,8 @@ executable formats. Use `jbuild test preview` to exercise the local server.
 error handling, pre-rendered math and live reload. It needs Jihoop Script, curl
 and a recent Node.js. After `jbuild build playground -- ../jihoop` it also executes
 the two starter blocks with the real WebAssembly compiler.
+Use `jbuild test starter/stdin starter/stdin-limit` to check standard
+input, end of file and the UTF-8 byte limit.
 
 To check the Jihoop theme in Chromium, install `playwright-core` under
 `out/browser` and run `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jbuild test browser/theme`.

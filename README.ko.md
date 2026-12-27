@@ -1,4 +1,4 @@
-# Folio 0.2.0
+# Folio 0.3.0
 
 [사용 설명서](https://jihoop-lang.github.io/folio/ko/) · [Jihoop 프로젝트](https://jihoop-lang.github.io/ko/) · [기여 안내](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.ko.md)
 
@@ -17,7 +17,7 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 [release.jbuild](release.jbuild)에 따라 `runtime/`은 `bin/`과 나란히 두세요.
 
 Folio는 procfs가 있는 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS,
-Windows x64에서 동작합니다. Jihoop 0.16.1과
+Windows x64에서 동작합니다. Jihoop 0.19.0과
 [jbuild](https://github.com/jihoop-lang/jbuild)를 준비하고 이 저장소에서
 `jbuild build`를 실행하세요. 빌드 결과를 옮길 때는 `out/`과
 같은 위치에 `runtime/`을 두세요. Windows PowerShell에서는 다음과 같이 실행합니다.
@@ -97,7 +97,7 @@ theorem twice : (x: Bool) -> Path(Bool, !(!x), x) by {
 ```jihoop run
 import std.io
 
-fn main() { io.println("안녕, Folio!") }
+fn main() { io.println("Hello, Folio!") }
 ```
 ````
 
@@ -113,6 +113,12 @@ Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 
 임시 파일 시스템에서 오프라인으로 동작하며 10초 또는 출력 64 KiB에서
 중지합니다. 여러 파일이 필요한 예제는 [프로젝트 설정](README.md#write-a-lesson)을
 참고하세요.
+
+Folio 0.3.0에서는 독자가 실행 버튼을 누를 때 [직접 만든 편집기](docs/ko/writing.md#표준-입력)에서
+`{mode: "run", source, stdin: "42\n"}`를 보낼 수 있습니다. 이 문자열은 실행하는
+프로그램만 받습니다. 워커는 한 번에 UTF-8로 최대 64 KiB까지 받고 줄바꿈을
+덧붙이지 않습니다. 읽지 않은 입력은 실행이 끝나면 사라집니다. 입력을 생략하거나
+빈 문자열을 보내면 바로 파일 끝에 도달합니다. 검사 요청은 `stdin`을 무시합니다.
 
 동봉한 컴파일러가 증명 상태 조회를 지원하면 편집기에서 워커에
 `{mode: "check", source, goals: true}`를 보내 각 전술의 가정과 목표를
@@ -137,7 +143,7 @@ Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 
 
 ## Jihoop 프로젝트 사이트
 
-Folio 0.2.0에는 [이 설정](folio.toml)에서 쓰는 테마가 포함됩니다.
+Folio 0.3.0에는 [이 설정](folio.toml)에서 쓰는 테마가 포함됩니다.
 `theme = "jihoop"`은 언어별 첫 화면과 각 장에 프로젝트 디자인을 적용합니다.
 원문 링크에는 `repository`가 필요합니다. 기본 프로젝트에서 생성한 `layout` 설정은
 장의 템플릿을 덮어쓰므로 테마를 쓰려면 해당 줄을 지우세요. 테마를 지정하지
@@ -181,6 +187,9 @@ Markdown의 일부 구문과 KaTeX 수식입니다. 본문 안의 HTML은 문자
 `jbuild test preview`는 현재 운영체제에서 미리보기 서버를 검사합니다.
 
 `jbuild test`는 Jihoop Script와 curl, Node.js로 빌드 결과와 실시간 미리보기를 검사합니다.
+`jbuild build playground -- ../jihoop`로 실행기를 준비한 뒤
+`jbuild test starter/stdin starter/stdin-limit`로 실제 WebAssembly 컴파일러를
+사용해 표준 입력과 파일 끝, UTF-8 바이트 제한을 검사할 수 있습니다.
 
 [설정과 템플릿 전체 목록](README.md#configure-a-book)과
 [jihoop 웹사이트의 실제 구성](https://github.com/jihoop-lang/jihoop/tree/main/site)을

@@ -6,13 +6,16 @@ group starter "Initialize and render a two-page site" {
             let project = env("JBUILD_TMP") + "/field notes"
             let dist = project + "/dist"`
     }
-    test version "Match the CLI, manifest and README versions" {
+    test version "Match the CLI, manifest, README and manual versions" {
         script `
-            let version = "0.2.0"
+            let version = "0.3.0"
             assert(cli(["--version"]).trim() == "folio " + version)
             assert("version \"{version}\"" in read_text("jihoop.jihoop"))
             for file in ["README.md", "README.ko.md"] {
                 assert(read_text(file).split_once("\n")[0].trim() == "# Folio " + version)
+            }
+            for file in ["docs/start.md", "docs/ko/start.md"] {
+                assert("Folio " + version in read_text(file))
             }
         `
     }

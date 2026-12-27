@@ -1,6 +1,6 @@
 # Build and preview a manual
 
-Folio 0.2.0 runs on Linux x86-64 and AArch64, macOS on Apple Silicon and
+Folio 0.3.0 runs on Linux x86-64 and AArch64, macOS on Apple Silicon and
 Windows x64. If you have jpm, run these commands in a directory where
 `notes` does not exist. To install manually, unpack a
 [release](https://github.com/jihoop-lang/folio/releases), keep `runtime/` next
