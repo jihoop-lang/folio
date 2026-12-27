@@ -1,0 +1,42 @@
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright-core')
+
+async function run() {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || 'chromium' })
+  try {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(5000)
+    for (const [folder, heading] of [['book/', 'Pointers'], ['book/ko/', '포인터']]) {
+      const root = new URL(folder, process.env.FOLIO_URL)
+      await page.goto(root.href)
+      await page.keyboard.press('/')
+      const input = page.getByRole('searchbox')
+      const result = page.locator('.folio-results a').first()
+      await input.fill('let p: *u8')
+      assert.equal(await result.locator('strong').textContent(), heading)
+      const text = await result.locator('span').textContent()
+      assert(text.includes('🌱 guide let p: *u8 and 6 * 7.'), text)
+      assert(text.includes('let raw = `![](literal) *keep*` *star*'), text)
+      await input.fill('hidden-path')
+      assert.equal(await page.locator('.folio-results a').count(), 0)
+      await input.fill('![](@/plot.png)')
+      assert.equal(await page.locator('.folio-results a').count(), 0)
+      await input.fill('green leaf')
+      assert.equal(await result.locator('strong').textContent(), heading)
+      await input.fill('![](literal)')
+      assert.equal(await result.locator('strong').textContent(), heading)
+      await input.fill('needle')
+      assert.equal(await result.locator('span').textContent(), '🌱' + 'a'.repeat(44) + 'needle' + 'b'.repeat(98) + '🌙…')
+      await input.fill('emoji bodyword')
+      assert.match(await result.locator('span').textContent(), /bodyword$/)
+      await input.fill(heading.normalize('NFD'))
+      assert.equal(await result.locator('strong').textContent(), heading)
+      await input.press('Enter')
+      await page.waitForURL(url => url.pathname === root.pathname + 'snippet/' &&
+        decodeURIComponent(url.hash) === '#' + heading.toLowerCase())
+    }
+  } finally {
+    await browser.close()
+  }
+}
+run().catch(e => { console.error(e); process.exitCode = 1 })

@@ -68,7 +68,13 @@ async function manual(browser, root) {
     await tabs.first().click()
     await page.keyboard.press('/')
     await page.locator('dialog input').fill('![](@/jihoop/')
-    await page.waitForFunction(() => /No matches|검색 결과가 없습니다/.test(document.querySelector('dialog [role=status]').textContent))
+    // Guides use decorative icons. A code sample teaching that syntax
+    // (for example Folio's layout chapter) remains a valid search result.
+    await page.waitForFunction(() => document.querySelector('.folio-results a') ||
+      /No matches|검색 결과가 없습니다/.test(document.querySelector('dialog [role=status]').textContent))
+    const guide = await page.locator('article > section:nth-child(2) h2').getAttribute('id')
+    const urls = await page.locator('.folio-results a').evaluateAll(list => list.map(a => a.href))
+    assert(!urls.includes(new URL('#' + guide, home).href), urls)
     await page.locator('dialog input').fill(last)
     await page.locator('.folio-results a').first().click()
     await page.waitForFunction(() => document.querySelector('[role=tablist]').lastChild.getAttribute('aria-selected') === 'true')

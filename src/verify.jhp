@@ -3,7 +3,7 @@
 import std.hashmap as map
 import std.json as document
 import std.string { hash as hash_bytes, to_c }
-import std.option { Some, None }
+import std.option { Some, None, value_or }
 import std.text as text
 import "declarations.jhp" { declaration_lines }
 
@@ -420,6 +420,27 @@ fn translations(m: *Manual, file: *Rendered) {
     }
 }
 
+fn valid_markup(item: *document.Value) -> bool {
+    let markup = document.field(item, "markup")
+    if markup == null { return true }
+    if markup.kind != document.ARRAY { return false }
+    let source = document.get(item, "text")
+    let size = length(source)
+    var offset = 0
+    var skip = false
+    var part = markup.first
+    while part != null {
+        let n = value_or(document.as_int(part), -1)
+        if n < 0 || (skip && n == 0) || n > size - offset { return false }
+        offset += n
+        // The parser never splits a UTF-8 character between visible and omitted text.
+        if source[offset] >= 128 && source[offset] < 192 { return false }
+        skip = !skip
+        part = part.next
+    }
+    return !skip
+}
+
 fn search_targets(m: *Manual, book: *Book) {
     let a = arena()
     let path = at(a, at(a, m.site.output, book.route), "search.json")
@@ -432,6 +453,7 @@ fn search_targets(m: *Manual, book: *Book) {
         let url = document.get(item, "url")
         if url == null || document.get(item, "page") == null || document.get(item, "heading") == null ||
             document.get(item, "text") == null { fail_at(path, 0, "invalid search record") }
+        if !valid_markup(item) { fail_at(path, 0, join(a, "invalid search markup for ", url)) }
         let hash = find(url, 0, "#")
         if hash < 0 { fail_at(path, 0, join(a, "search record without heading ", url)) }
         let route = local_route(a, path, book.route, substring(a, url, hash))

@@ -277,7 +277,7 @@
   }
   function search() {
     if (!entries) return
-    const query = input.value.trim().toLowerCase()
+    const query = input.value.normalize().trim().toLowerCase()
     const terms = query.split(/\s+/)
     results.replaceChildren()
     active = -1
@@ -303,10 +303,19 @@
       a.onclick = () => dialog.close()
       if (e.heading !== e.page) a.append(element('small', '', e.page))
       a.append(element('strong', '', e.heading))
-      const at = e.clean.toLowerCase().indexOf(terms[0])
-      const start = Math.max(0, at - 45)
-      const snippet = e.clean.slice(start, start + 150)
-      a.append(element('span', '', (start ? '…' : '') + snippet + (start + 150 < e.clean.length ? '…' : '')))
+      const body = e.clean.toLowerCase()
+      let at = body.indexOf(query)
+      for (const term of terms) {
+        if (at >= 0) break
+        at = body.indexOf(term)
+      }
+      let start = Math.max(0, at - 45)
+      let end = Math.min(e.clean.length, start + 150)
+      // Keep both halves of a supplementary character at either cut.
+      if (/[\uDC00-\uDFFF]/.test(e.clean[start])) start--
+      if (/[\uDC00-\uDFFF]/.test(e.clean[end])) end++
+      const snippet = e.clean.slice(start, end)
+      a.append(element('span', '', (start ? '…' : '') + snippet + (end < e.clean.length ? '…' : '')))
       results.append(a)
     }
     results.scrollTop = 0
@@ -322,14 +331,26 @@
       try {
         const response = await fetch(book + 'search.json')
         if (!response.ok) throw Error()
-        entries = (await response.json()).map(e => {
-          // Decorative icons have no searchable label. Leave their paths
-          // out of both the matching text and the snippet.
-          const text = e.text.replace(/!\[\]\([^)]+\)/g, '')
+        const encoder = new TextEncoder()
+        const decoder = new TextDecoder('utf-8', {ignoreBOM: true})
+        entries = (await response.json()).map(({page, heading, url, text, markup}) => {
+          // Only the Markdown parser knows whether a star is emphasis,
+          // multiplication or part of a pointer type. Keep, then skip UTF-8 bytes.
+          if (markup?.length) {
+            const bytes = encoder.encode(text)
+            let from = 0, to = 0
+            for (let i = 0; i < markup.length; i += 2) {
+              bytes.copyWithin(to, from, from + markup[i])
+              to += markup[i]
+              from += markup[i] + markup[i + 1]
+            }
+            bytes.copyWithin(to, from)
+            text = decoder.decode(bytes.subarray(0, to + bytes.length - from))
+          }
+          const clean = text.normalize().replace(/\s+/g, ' ').trim()
           return {
-            ...e,
-            content: [e.page, e.heading, text].join(' ').toLowerCase(),
-            clean: text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[\x60*]/g, '').replace(/\s+/g, ' ')
+            page: page.normalize(), heading: heading.normalize(), url, clean,
+            content: [page, heading, clean].join(' ').normalize().toLowerCase()
           }
         })
       } catch {

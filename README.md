@@ -90,6 +90,10 @@ gets a directory URL. A link such as `[Proof](logic.md#double-negation)`
 is resolved in the current language. Use `@/logo.svg` for a file at the
 site root.
 
+Press `/` or Ctrl+K to search this language's chapters. Try a pointer
+type such as `*u8` or a theorem name. [Search snippets](docs/writing.md#markdown)
+keep literal code and omit link destinations.
+
 ````md
 # Logic
 

@@ -201,6 +201,22 @@ fn search_index(book: *Book) -> *u8 {
             json(b, join(b.arena, p.url, join(b.arena, "#", h.id)))
             add(b, ",\"text\":")
             json(b, finish(h.text))
+            var part = h.markup.first
+            if part != null {
+                // Keep the index compact with alternating counts of bytes
+                // to show and to skip. The remaining suffix stays visible.
+                add(b, ",\"markup\":[")
+                var offset = 0
+                while part != null {
+                    if part != h.markup.first { push(b, ',') }
+                    append_int(b, part.start - offset)
+                    push(b, ',')
+                    append_int(b, part.end - part.start)
+                    offset = part.end
+                    part = part.next
+                }
+                push(b, ']')
+            }
             push(b, '}')
             h = h.next
         }

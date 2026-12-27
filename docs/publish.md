@@ -19,6 +19,14 @@ Use an unused output directory. The CLI resolves `--out` from the working direct
 
 Upload the contents of `preview/` including fonts and search indexes. Relative links work at a project subdirectory. To pre-render math from the Folio checkout, run `node runtime/typeset.cjs preview` before uploading. Otherwise pages with math load their bundled KaTeX locally.
 
+Each language has a `search.json`. If you build a custom search tool,
+the `text` field keeps the original Markdown inside paragraphs and the
+literal contents of code blocks. The optional `markup` array gives pairs
+of UTF-8 byte counts to keep and then skip. For example, `[0, 1, 3, 1]`
+removes the backticks around `*u8` and keeps all three characters.
+Keep any text after the last pair. `folio verify` checks these counts
+and reports any pair that splits a character.
+
 ## Run the same job as CI
 
 From a Folio checkout, run `jihoop ci pages --offline` to build this

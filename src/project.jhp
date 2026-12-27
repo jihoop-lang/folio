@@ -59,8 +59,14 @@ struct Heading {
     title: *u8
     level: i64
     text: *Buffer
+    markup: Markup
     next: *Heading
 }
+
+// Search consumers also use the original text. Record the byte ranges of
+// presentation syntax so the reader can omit it without parsing code as prose.
+struct Markup { first: *Range, last: *Range }
+struct Range { start: i64, end: i64, next: *Range }
 
 fn index_heading(h: *Heading, text: *u8) {
     if h.text.len != 0 { push(h.text, ' ') }

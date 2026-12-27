@@ -1,8 +1,9 @@
 include "inline.jhp"
 
 fn prose(page: *Page, text: *u8, line: i64) {
-    inline_text(page, page.body, text, 0, true, line)
     index_text(page, text)
+    var ctx = Inline { page: page, out: page.body, line: line, markup: &page.last.markup }
+    inline_text(&ctx, text, page.last.text.len - length(text), 0, true)
 }
 
 fn render_heading(page: *Page, line: *Line, level: i64) {
@@ -16,7 +17,8 @@ fn render_heading(page: *Page, line: *Line, level: i64) {
     add(b, " id=\"")
     html(b, h.id)
     add(b, "\">")
-    inline_text(page, b, text, 0, true, line.index)
+    var ctx = Inline { page: page, out: b, line: line.index, markup: null }
+    inline_text(&ctx, text, 0, 0, true)
     if level > 1 {
         add(b, "<a class=\"folio-anchor\" href=\"#")
         html(b, h.id)

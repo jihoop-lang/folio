@@ -68,3 +68,9 @@ text and `mode: 'check'` ignores it. The 64 KiB output limit is separate.
 ## Markdown
 
 Use headings, flat lists, emphasis, links, images, quotes and pipe tables. Start display math on its own line between pairs of dollar signs. Raw HTML is escaped. Put trusted markup in a [layout](layout.md).
+
+Press `/` or Ctrl+K and search for `6 * 6` to find the square example.
+Search results keep operators and pointer types such as `*u8` intact in
+both inline code and code blocks. You can search for link labels and
+image descriptions. Link destinations and decorative images are omitted.
+Korean text matches whether you type a syllable or its component jamo.

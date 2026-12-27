@@ -8,3 +8,11 @@ pub fn test_theme(ctx: *Context) {
     ctx.timeout_ms = 120000
     run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/theme.cjs"])
 }
+
+// Search Korean and English pages by visible text, literal code and composed characters.
+pub fn test_search(ctx: *Context) {
+    search_sample(ctx)
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/search.cjs")])
+}

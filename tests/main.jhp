@@ -4,6 +4,7 @@ pub import "library.jhp" as library
 pub import "theme.jhp" as theme
 pub import "configuration.jhp" as configuration
 pub import "markdown.jhp" as markdown
+pub import "search.jhp" as search
 pub import "diagnostics.jhp" as diagnostics
 pub import "preview.jhp" as preview
 pub import "targets.jhp" as targets

@@ -130,15 +130,30 @@ fn link_end(s: *u8, start: i64) -> i64 {
     return -1
 }
 
-fn link_at(page: *Page, b: *Buffer, s: *u8, image: bool, depth: i64, line: i64) -> i64 {
-    let a = page.book.site.a
+struct Inline { page: *Page, out: *Buffer, line: i64, markup: *Markup }
+
+fn omit(ctx: *Inline, start: i64, end: i64) {
+    let list = ctx.markup
+    if list == null { return }
+    if list.last != null && list.last.end == start { list.last.end = end; return }
+    let part = alloc_one(Range, ctx.page.book.site.a)
+    part.start = start
+    part.end = end
+    if list.last == null { list.first = part } else { list.last.next = part }
+    list.last = part
+}
+
+fn link_at(ctx: *Inline, s: *u8, offset: i64, image: bool, depth: i64) -> i64 {
+    let a = ctx.page.book.site.a
+    let b = ctx.out
     let start = if image { 2 } else { 1 }
     let mid = delimiter_end(s, start, "]")
     if mid < 0 || s[mid + 1] != '(' { return 0 }
     let end = link_end(s, mid + 2)
     if end < 0 { return 0 }
     let label = substring(a, s + start, mid - start)
-    let url = resolve_url(page, substring(a, s + mid + 2, end - mid - 2), line)
+    let url = resolve_url(ctx.page, substring(a, s + mid + 2, end - mid - 2), ctx.line)
+    omit(ctx, offset, offset + start)
     if image {
         add(b, "<img loading=\"lazy\" src=\"")
         html(b, url)
@@ -149,19 +164,22 @@ fn link_at(page: *Page, b: *Buffer, s: *u8, image: bool, depth: i64, line: i64) 
         add(b, "<a href=\"")
         html(b, url)
         add(b, "\">")
-        inline_text(page, b, label, depth + 1, false, line)
+        inline_text(ctx, label, offset + start, depth + 1, false)
         add(b, "</a>")
     }
+    omit(ctx, offset + mid, offset + end + 1)
     return end + 1
 }
 
-fn inline_text(page: *Page, b: *Buffer, s: *u8, depth: i64, links: bool, line: i64) {
-    let a = page.book.site.a
-    if depth > 12 { fail_at(page.path, line, "too many nested inline elements") }
+fn inline_text(ctx: *Inline, s: *u8, offset: i64, depth: i64, links: bool) {
+    let a = ctx.page.book.site.a
+    let b = ctx.out
+    if depth > 12 { fail_at(ctx.page.path, ctx.line, "too many nested inline elements") }
     var i = 0
     while s[i] != 0 {
         let c = s[i]
         if c == '\\' && s[i + 1] != 0 && !alpha(s[i + 1]) && !space(s[i + 1]) {
+            omit(ctx, offset + i, offset + i + 1)
             html_char(b, s[i + 1])
             i += 2
             continue
@@ -171,6 +189,8 @@ fn inline_text(page: *Page, b: *Buffer, s: *u8, depth: i64, links: bool, line: i
             while s[i + size] == 96 { size += 1 }
             let end = find(s, i + size, substring(a, s + i, size))
             if end > i + size {
+                omit(ctx, offset + i, offset + i + size)
+                omit(ctx, offset + end, offset + end + size)
                 add(b, "<code>")
                 html(b, substring(a, s + i + size, end - i - size))
                 add(b, "</code>")
@@ -179,13 +199,15 @@ fn inline_text(page: *Page, b: *Buffer, s: *u8, depth: i64, links: bool, line: i
             }
         }
         if links && (c == '[' || (c == '!' && s[i + 1] == '[')) {
-            let n = link_at(page, b, s + i, c == '!', depth, line)
+            let n = link_at(ctx, s + i, offset + i, c == '!', depth)
             if n != 0 { i += n; continue }
         }
         if c == '$' && s[i + 1] != '$' && !space(s[i + 1]) {
             let end = delimiter_end(s, i + 1, "$")
             if end > i + 1 && !space(s[end - 1]) && !digit(s[end + 1]) {
-                math_span(page, b, substring(a, s + i + 1, end - i - 1), false)
+                omit(ctx, offset + i, offset + i + 1)
+                omit(ctx, offset + end, offset + end + 1)
+                math_span(ctx.page, b, substring(a, s + i + 1, end - i - 1), false)
                 i = end + 1
                 continue
             }
@@ -196,9 +218,11 @@ fn inline_text(page: *Page, b: *Buffer, s: *u8, depth: i64, links: bool, line: i
             let size = if strong { 2 } else { 1 }
             let end = delimiter_end(s, i + size, marker)
             if end > i + size && !space(s[end - 1]) {
+                omit(ctx, offset + i, offset + i + size)
                 add(b, if strong { "<strong>" } else { "<em>" })
-                inline_text(page, b, substring(a, s + i + size, end - i - size), depth + 1, links, line)
+                inline_text(ctx, substring(a, s + i + size, end - i - size), offset + i + size, depth + 1, links)
                 add(b, if strong { "</strong>" } else { "</em>" })
+                omit(ctx, offset + end, offset + end + size)
                 i = end + size
                 continue
             }
