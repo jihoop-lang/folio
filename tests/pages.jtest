@@ -315,3 +315,15 @@ group browser "The Jihoop theme with Playwright and Chromium" optional {
         run "serve" "${tmp}/site" "--" "node" "tests/theme.cjs" timeout 120
     }
 }
+
+group runtime-errors "Show source errors with a Jihoop 0.19 playground" optional {
+    before { needs build }
+    test worker "Keep the failing program's stderr separate from its earlier output" {
+        script `import "testing/sites.jhps" { cli, node }
+let project = env("JBUILD_TMP") + "/demo"
+assert(is_dir("out/playground"), "build the playground with Jihoop 0.19 first")
+cli(["init", project])
+cli(["build"], cwd=project)
+node(["tests/runtime-errors.mjs", project + "/dist"])`
+    }
+}

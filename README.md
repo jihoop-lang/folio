@@ -131,6 +131,13 @@ Only the program receives this text. The worker accepts up to 64 KiB of
 UTF-8 per run, adds no newline and discards unread input. Missing or empty
 input gives immediate end of file. Check requests ignore `stdin`.
 
+With Jihoop 0.19.0, put `data-runtime-errors` on your layout's `<html>`
+tag to show the source line for an invalid index or integer division.
+A custom editor can send `{mode: "run", source, runtimeErrors: true}`.
+When a program fails and writes to standard error, `stderr` contains
+just that stream. The combined `output` still has both streams. Check
+mode and older layouts use the original worker interface.
+
 When the bundled compiler supports proof inspection, a custom editor can
 send the worker `{mode: "check", source, goals: true}` to show the context
 at each tactic. Set `goals` to `{line: 6, column: 5}` to focus on a source

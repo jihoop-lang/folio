@@ -111,7 +111,7 @@ function execute(module, args, files, write, stdin) {
       let total = 0
       for (let i = 0; i < count; i++, vec += 8) {
         const chunk = bytes(get(vec), get(vec + 4))
-        if (fd === 1 || fd === 2) write(chunk)
+        if (fd === 1 || fd === 2) write(chunk, fd)
         else {
           const handle = handles.get(fd)
           if (!handle || fd === 0) return 8
@@ -143,11 +143,17 @@ async function resource(path) {
 self.onmessage = async ({data}) => {
   const {name = 'demo.jhp', source, mode = 'run', project, goals} = data
   const output = new Uint8Array(65536)
+  const report = mode === 'run' && data.runtimeErrors === true
   let used = 0
-  function write(chunk) {
+  let errors, size = 0
+  function write(chunk, fd) {
     if (used + chunk.length > output.length) throw Error('Output exceeded 64 KiB.')
     output.set(chunk, used)
     used += chunk.length
+    if (fd === 2 && errors) {
+      errors.set(chunk, size)
+      size += chunk.length
+    }
   }
   try {
     if (!['run', 'check'].includes(mode)) throw Error('Unknown compiler operation.')
@@ -164,6 +170,7 @@ self.onmessage = async ({data}) => {
     const compiler = await WebAssembly.compile(binary)
     const args = mode === 'check' ? ['jihoop', 'check', '--offline', name]
       : ['jihoop', 'build', '--offline', name, '-o', 'program.wasm']
+    if (report) args.push('--runtime-errors')
     if (goals != null && goals !== false) {
       if (mode !== 'check') throw Error('Proof goals require check mode.')
       if (goals === true) args.push('--goals')
@@ -177,9 +184,14 @@ self.onmessage = async ({data}) => {
     let status = null
     if (!error && mode === 'run') {
       const program = await WebAssembly.compile(files.get('program.wasm'))
+      // Keep the program's stderr separate from earlier stdout for editors.
+      // Both channels still share the same 64 KiB limit and combined output.
+      if (report) errors = new Uint8Array(output.length)
       status = execute(program, ['program.wasm'], new Map(), write, stdin)
     }
-    postMessage({output: decoder.decode(output.subarray(0, used)), status, error})
+    const result = {output: decoder.decode(output.subarray(0, used)), status, error}
+    if (status && size) result.stderr = decoder.decode(errors.subarray(0, size))
+    postMessage(result)
   } catch (e) {
     postMessage({output: e.message, error: true})
   }

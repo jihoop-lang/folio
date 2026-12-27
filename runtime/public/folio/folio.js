@@ -126,6 +126,7 @@
       busy(true)
       show(check ? t('Checking…', '검사 중…') : t('Compiling…', '컴파일 중…'))
       const request = {source: editor.value, mode, project}
+      if (!check && document.documentElement.hasAttribute('data-runtime-errors')) request.runtimeErrors = true
       if (input) request.stdin = input.value
       runner.start(request, result => {
         busy(false)
