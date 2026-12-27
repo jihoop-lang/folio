@@ -76,7 +76,8 @@
     const action = check ? t('Check', '검사') : t('Run', '실행')
     const reset = element('button', 'folio-reset')
     const go = element('button', 'folio-go')
-    label(reset, 'reset', t('Reset code', '코드 초기화'))
+    const withInput = !check && block.hasAttribute('data-stdin')
+    label(reset, 'reset', withInput ? t('Reset code and input', '코드와 입력 초기화') : t('Reset code', '코드 초기화'))
     bar.insertBefore(reset, copy)
     bar.append(go)
     const area = element('div', 'folio-editor')
@@ -93,7 +94,20 @@
     const output = element('pre', 'folio-output')
     output.setAttribute('aria-live', 'polite')
     area.append(numbers, pre, editor)
-    block.append(area, output)
+    block.append(area)
+    let input
+    if (withInput) {
+      const field = element('label', 'folio-stdin', t('Program input', '프로그램 입력'))
+      input = element('textarea')
+      input.rows = 2
+      input.spellcheck = false
+      input.autocomplete = 'off'
+      input.setAttribute('autocapitalize', 'off')
+      input.setAttribute('autocorrect', 'off')
+      field.append(input)
+      block.append(field)
+    }
+    block.append(output)
     let running = false
     function busy(value) {
       running = value
@@ -111,7 +125,9 @@
       if (running) return runner.stop()
       busy(true)
       show(check ? t('Checking…', '검사 중…') : t('Compiling…', '컴파일 중…'))
-      runner.start({source: editor.value, mode, project}, result => {
+      const request = {source: editor.value, mode, project}
+      if (input) request.stdin = input.value
+      runner.start(request, result => {
         busy(false)
         if (result.stopped) return show(t('Stopped.', '중지했습니다.'))
         if (result.timeout) return show(t('Stopped after 10 seconds.', '10초가 지나 중지했습니다.'), 'error')
@@ -126,19 +142,23 @@
       pre.scrollTop = numbers.scrollTop = editor.scrollTop
       pre.scrollLeft = editor.scrollLeft
     }
-    function paint() {
+    function edited() {
       if (running) runner.stop()
+      reset.disabled = editor.value === original && !input?.value
+      show('')
+    }
+    function paint() {
+      edited()
       const value = editor.value
       const count = value.split('\n').length
       area.style.setProperty('--rows', Math.min(21, Math.max(3, count)))
       numbers.textContent = Array.from({length: count}, (_, i) => i + 1).join('\n')
       FolioJihoop.highlight(value + '\n', code)
-      reset.disabled = value === original
-      show('')
       scroll()
     }
     reset.onclick = () => {
       editor.value = original
+      if (input) input.value = ''
       editor.scrollTop = editor.scrollLeft = 0
       paint()
       editor.focus({preventScroll: true})
@@ -149,6 +169,10 @@
         e.preventDefault()
         execute()
       }
+    }
+    if (input) {
+      input.onkeydown = editor.onkeydown
+      input.oninput = edited
     }
     editor.onscroll = scroll
     editor.oninput = paint

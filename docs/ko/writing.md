@@ -27,6 +27,18 @@ $x=6$이면 결과는 $6^2=36$입니다. `jihoop` 블록은 코드만 보여 줍
 
 ## 표준 입력
 
+`jihoop run stdin`을 쓰면 독자가 직접 입력할 수 있습니다. 다음 예제에는
+Jihoop 0.19.0 라이브러리가 필요합니다. 초기화 버튼은 코드와 입력을 함께
+초기화합니다.
+
+~~~~markdown
+```jihoop run stdin
+import std.input { read_int }
+
+println(read_int())
+```
+~~~~
+
 Folio 0.3.0에서는 독자가 실행 버튼을 누를 때 직접 만든 편집기에서 프로그램에
 입력할 글을 보낼 수 있습니다. 사이트 루트의 페이지에서 `folio/jihoop.js`를 불러오고
 Jihoop 0.19.0 실행기를 준비하세요. 버튼과 입력란, 출력 영역의 ID를 각각 `run`,
@@ -45,7 +57,7 @@ document.querySelector('#run').onclick = () => {
 ```
 
 `42`를 입력하고 실행하면 `Ok(42)`가 나옵니다. 입력란을 비우고 다시 실행하면
-`Err(EndOfInput)`이 나옵니다. 기본 마크다운 블록은 `stdin`을 생략하므로
+`Err(EndOfInput)`이 나옵니다. 기본 `jihoop run` 블록은 `stdin`을 생략하므로
 처음부터 파일 끝에 도달합니다.
 
 한 번에 UTF-8로 최대 65,536바이트인 문자열을 보낼 수 있습니다. 워커는 입력이

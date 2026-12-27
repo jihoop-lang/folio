@@ -121,6 +121,10 @@ and copyable. The compiler is fetched only when a reader requests a run or
 check. It uses an in-memory WASI filesystem, offline compilation, a ten-second
 timeout and a 64 KiB output limit. Only one job runs on a page at a time.
 
+Write `jihoop run stdin` on the opening fence to add a **Program input**
+box. Run reads the current text from the beginning. Reset clears the box.
+This also works with `project=demo`.
+
 In Folio 0.3.0 a [custom editor](docs/writing.md#standard-input) can send
 `{mode: "run", source, stdin: "42\n"}` when the reader presses Run.
 Only the program receives this text. The worker accepts up to 64 KiB of

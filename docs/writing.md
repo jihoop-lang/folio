@@ -27,6 +27,17 @@ Try the [interactive lesson](https://jihoop-lang.github.io/jihoop/docs/start/). 
 
 ## Standard input
 
+Use `jihoop run stdin` to give readers an input box. This example needs
+the Jihoop 0.19.0 library. The code and input share a Reset button.
+
+~~~~markdown
+```jihoop run stdin
+import std.input { read_int }
+
+println(read_int())
+```
+~~~~
+
 Folio 0.3.0 lets a custom editor send text to the program when a reader
 presses Run. On a page at the site root, load `folio/jihoop.js` and use
 the Jihoop 0.19.0 playground bundle. Give the button, text area and output
@@ -45,7 +56,7 @@ document.querySelector('#run').onclick = () => {
 ```
 
 Enter `42` and press Run to see `Ok(42)`. Clear the text area and run
-again to see `Err(EndOfInput)`. The standard Markdown blocks omit `stdin`,
+again to see `Err(EndOfInput)`. Ordinary `jihoop run` blocks omit `stdin`,
 which also gives immediate end of file.
 
 Each run accepts a string of up to 65,536 UTF-8 bytes. The worker rejects

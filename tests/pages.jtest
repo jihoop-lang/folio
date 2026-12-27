@@ -78,6 +78,21 @@ group starter "Initialize and render a two-page site" {
             }
         `
     }
+    test stdin-block "Offer input only to opted-in runnable examples, including named projects" {
+        script `
+            cli(["init", project])
+            let file = project + "/docs/README.md"
+            let source = read_text(file)
+            write_text(file, source + '\n~~~jihoop run stdin\nprintln(42)\n~~~\n~~~jihoop run project=demo stdin\nprintln(43)\n~~~\n')
+            cli(["build"], cwd=project)
+            let page = read_text(dist + "/index.html")
+            if is_dir("out/playground") {
+                assert(page.count('data-stdin data-mode="run"') == 2)
+                assert('data-project="demo" data-stdin data-mode="run"' in page)
+                assert('data-lang="jihoop" data-mode="run"' in page)
+            } else { assert(!("data-stdin" in page)) }
+        `
+    }
     test stdin-limit "Reject non-string or oversized UTF-8 input before fetching compiler assets" {
         exec "node" "tests/stdin.mjs" "runtime/public" "limits"
     }

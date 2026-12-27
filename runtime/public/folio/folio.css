@@ -132,6 +132,17 @@ div.folio-math { overflow: auto hidden; scrollbar-width: thin; padding: .25rem 0
 }
 .folio-editor textarea::selection { background: #91c5ff50 }
 .folio-editor textarea:focus-visible { outline: 1px solid #9bd4cc; outline-offset: -1px }
+.folio-stdin {
+  display: block; padding: .7rem 1.15rem; border-top: 1px solid #ffffff20;
+  color: #cdd8e1; font: .9rem/1.5 var(--folio-ui);
+}
+.folio-stdin textarea {
+  display: block; box-sizing: border-box; width: 100%; max-height: 14rem; min-height: 3.5rem;
+  margin-top: .4rem; padding: .4rem .6rem; resize: vertical; border: 1px solid #61768b;
+  font: 1rem/1.5 var(--folio-mono); background: #0003; color: #ffddae; border-radius: .36rem;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.folio-stdin textarea:focus-visible { outline: 2px solid #9bd4cc }
 .folio-block pre.folio-output { background: #0003; border-top: 1px solid #ffffff20; max-height: 14rem; padding-block: .86rem; color: #cdd8e1; white-space: pre-wrap; overflow-wrap: anywhere }
 .folio-output[data-state=error] { color: #ffad9f !important }
 .folio-output[data-state=success] { color: #a2e9b4 !important }

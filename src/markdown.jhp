@@ -46,22 +46,33 @@ fn fenced(page: *Page, line: *Line) -> *Line {
     html(b, lang)
     push(b, '"')
     if equal(lang, "jihoop") && flags[0] != 0 {
-        var mode = flags
-        let sep = find(flags, 0, " ")
-        if sep > 0 {
-            mode = substring(a, flags, sep)
-            let opts = trim(a, flags + sep)
-            if !starts(opts, "project=") || !identifier(opts + 8) {
-                fail_at(page.path, line.index, "expected project=NAME")
-            }
-            add(b, " data-project=\"")
-            html(b, opts + 8)
-            push(b, '"')
-        }
+        var pos = 0
+        while flags[pos] != 0 && !space(flags[pos]) { pos += 1 }
+        let mode = substring(a, flags, pos)
         if !equal(mode, "run") && !equal(mode, "check") {
             fail_at(page.path, line.index, "expected jihoop run or jihoop check")
         }
+        var input = false
+        var project = false
+        while flags[pos] != 0 {
+            while space(flags[pos]) { pos += 1 }
+            let start = pos
+            while flags[pos] != 0 && !space(flags[pos]) { pos += 1 }
+            let option = substring(a, flags + start, pos - start)
+            if equal(option, "stdin") {
+                if input || !equal(mode, "run") {
+                    fail_at(page.path, line.index, "use stdin once with jihoop run")
+                }
+                input = true
+            } else if !project && starts(option, "project=") && identifier(option + 8) {
+                project = true
+                add(b, " data-project=\"")
+                html(b, option + 8)
+                push(b, '"')
+            } else { fail_at(page.path, line.index, "expected project=NAME or stdin") }
+        }
         if !equal(site.playground, "off") {
+            if input { add(b, " data-stdin") }
             add(b, " data-mode=\"")
             add(b, mode)
             push(b, '"')
