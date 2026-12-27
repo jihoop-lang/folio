@@ -12,10 +12,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jihoop-lang/jbuild@09bb36b7af6bb716d8ee1bd941eba18f9318d329 # jbuild 0.3.0
-      - name: Check the static and interactive starters
-        run: |
-          jbuild test
-          jbuild build playground -- out/tools/jihoop
-          jbuild test runtime-errors/worker
-          jbuild test
+      - uses: jihoop-lang/jihoop@b9a68984e96556fa2d6088d0cdaad391cea2563b # Jihoop
+      - run: jihoop ci --offline
