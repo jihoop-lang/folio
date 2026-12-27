@@ -11,7 +11,7 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 
 ## 첫 사이트 만들기
 
-Git과 [Jihoop 0.20.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
+Git과 [Jihoop 0.20.1 이상](https://jihoop-lang.github.io/jihoop/#install)을
 준비하고 `jihoop install folio`를 실행하세요.
 `jihoop install https://github.com/jihoop-lang/folio.git`처럼 URL을 지정해도
 명령과 템플릿, 테마, 정적 파일을 함께 설치합니다.

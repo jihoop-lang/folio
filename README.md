@@ -12,7 +12,7 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-With Git and [Jihoop 0.20.0 or later](https://jihoop-lang.github.io/jihoop/#install),
+With Git and [Jihoop 0.20.1 or later](https://jihoop-lang.github.io/jihoop/#install),
 run `jihoop install folio`.
 The explicit form `jihoop install https://github.com/jihoop-lang/folio.git`
 also installs the command with its templates, themes and static assets. You can also unpack a [release](https://github.com/jihoop-lang/folio/releases)
