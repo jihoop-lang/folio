@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jihoop-lang/jbuild@1180276b45ef7f8e5dce6b20ef293a9b8fa8dc01 # jbuild 0.3.0
+      - uses: jihoop-lang/jbuild@09bb36b7af6bb716d8ee1bd941eba18f9318d329 # jbuild 0.3.0
         with:
           script: 'false'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
