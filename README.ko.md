@@ -1,4 +1,4 @@
-# Folio 0.3.0
+# Folio 0.4.0
 
 [사용 설명서](https://jihoop-lang.github.io/folio/ko/) · [Jihoop 프로젝트](https://jihoop-lang.github.io/ko/) · [기여 안내](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.ko.md)
 
@@ -11,8 +11,8 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 
 ## 첫 사이트 만들기
 
-Jihoop의 최신 `main` 빌드에서 `jihoop install folio`를 실행하세요.
-목록과 네이티브 프로젝트 명령은 `v0.19.0` 태그 이후 추가됐습니다.
+Git과 [Jihoop 0.20.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
+준비하고 `jihoop install folio`를 실행하세요.
 `jihoop install https://github.com/jihoop-lang/folio.git`처럼 URL을 지정해도
 명령과 템플릿, 테마, 정적 파일을 함께 설치합니다.
 운영체제에 맞는 [릴리스](https://github.com/jihoop-lang/folio/releases)의
@@ -20,7 +20,7 @@ Jihoop의 최신 `main` 빌드에서 `jihoop install folio`를 실행하세요.
 [project.jhp](project.jhp)에 따라 `runtime/`은 `bin/`과 나란히 두세요.
 
 Folio는 procfs가 있는 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS,
-Windows x64에서 동작합니다. 프로젝트 작업을 지원하는 Jihoop을 준비하고
+Windows x64에서 동작합니다. 소스에서 빌드하려면
 이 저장소에서 `jihoop build --offline`을 실행하세요. 빌드 결과를 옮길 때는 `out/`과
 같은 위치에 `runtime/`을 두세요. Windows PowerShell에서는 다음과 같이 실행합니다.
 
@@ -123,13 +123,13 @@ Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 
 실행할 때마다 처음부터 읽고 초기화하면 비워집니다. `project=demo`와
 함께 쓸 수도 있습니다.
 
-Folio 0.3.0에서는 독자가 실행 버튼을 누를 때 [직접 만든 편집기](docs/ko/writing.md#표준-입력)에서
+Folio 0.4.0에서는 독자가 실행 버튼을 누를 때 [직접 만든 편집기](docs/ko/writing.md#표준-입력)에서
 `{mode: "run", source, stdin: "42\n"}`를 보낼 수 있습니다. 이 문자열은 실행하는
 프로그램만 받습니다. 워커는 한 번에 UTF-8로 최대 64 KiB까지 받고 줄바꿈을
 덧붙이지 않습니다. 읽지 않은 입력은 실행이 끝나면 사라집니다. 입력을 생략하거나
 빈 문자열을 보내면 바로 파일 끝에 도달합니다. 검사 요청은 `stdin`을 무시합니다.
 
-Jihoop 0.19.0을 쓸 때 레이아웃의 `<html>` 태그에 `data-runtime-errors`를
+Jihoop 0.19.0 이상을 쓸 때 레이아웃의 `<html>` 태그에 `data-runtime-errors`를
 붙이면 잘못된 인덱스나 정수 나눗셈이 있는 줄을 보여 줍니다. 직접 만든
 편집기에서는 `{mode: "run", source, runtimeErrors: true}`를 보내세요.
 프로그램이 실패하면서 표준 오류를 썼다면 `stderr`에 그 내용만 담깁니다.
@@ -159,7 +159,7 @@ Jihoop 0.19.0을 쓸 때 레이아웃의 `<html>` 태그에 `data-runtime-errors
 
 ## Jihoop 프로젝트 사이트
 
-Folio 0.3.0에는 [이 설정](folio.toml)에서 쓰는 테마가 포함됩니다.
+Folio 0.4.0에는 [이 설정](folio.toml)에서 쓰는 테마가 포함됩니다.
 `theme = "jihoop"`은 언어별 첫 화면과 각 장에 프로젝트 디자인을 적용합니다.
 원문 링크에는 `repository`가 필요합니다. 기본 프로젝트에서 생성한 `layout` 설정은
 장의 템플릿을 덮어쓰므로 테마를 쓰려면 해당 줄을 지우세요. 테마를 지정하지

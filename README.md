@@ -1,4 +1,4 @@
-# Folio 0.3.0
+# Folio 0.4.0
 
 [Manual](https://jihoop-lang.github.io/folio/) · [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -12,15 +12,15 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-Use `jihoop install folio` with a current Jihoop build from `main`.
-The catalog and native project commands arrived after the `v0.19.0` tag.
+With Git and [Jihoop 0.20.0 or later](https://jihoop-lang.github.io/jihoop/#install),
+run `jihoop install folio`.
 The explicit form `jihoop install https://github.com/jihoop-lang/folio.git`
 also installs the command with its templates, themes and static assets. You can also unpack a [release](https://github.com/jihoop-lang/folio/releases)
 for your platform and add its `bin/` directory to `PATH`. Keep `runtime/`
 beside `bin/` as specified in [project.jhp](project.jhp).
 
 Folio runs on Linux x86-64 and AArch64 with procfs, macOS on Apple Silicon
-and Windows x64. Use a Jihoop checkout with native project tasks. Run
+and Windows x64. To build from source, run
 `jihoop build --offline` in this checkout. Keep `runtime/` next to `out/` when moving the build.
 On Windows, try these commands in PowerShell.
 
@@ -128,13 +128,13 @@ Write `jihoop run stdin` on the opening fence to add a **Program input**
 box. Run reads the current text from the beginning. Reset clears the box.
 This also works with `project=demo`.
 
-In Folio 0.3.0 a [custom editor](docs/writing.md#standard-input) can send
+In Folio 0.4.0 a [custom editor](docs/writing.md#standard-input) can send
 `{mode: "run", source, stdin: "42\n"}` when the reader presses Run.
 Only the program receives this text. The worker accepts up to 64 KiB of
 UTF-8 per run, adds no newline and discards unread input. Missing or empty
 input gives immediate end of file. Check requests ignore `stdin`.
 
-With Jihoop 0.19.0, put `data-runtime-errors` on your layout's `<html>`
+With Jihoop 0.19.0 or later, put `data-runtime-errors` on your layout's `<html>`
 tag to show the source line for an invalid index or integer division.
 A custom editor can send `{mode: "run", source, runtimeErrors: true}`.
 When a program fails and writes to standard error, `stderr` contains
@@ -201,7 +201,7 @@ with `/` or Ctrl+K. Built-in controls have English and Korean labels.
 
 ### Jihoop project sites
 
-Folio 0.3.0 includes the theme used by [this configuration](folio.toml).
+Folio 0.4.0 includes the theme used by [this configuration](folio.toml).
 The bundled `jihoop` theme needs a `repository` URL for the page source link.
 Its [overview](docs/README.md) uses a title, introduction and two links
 in a list, then three level-two sections for guide cards, examples and
