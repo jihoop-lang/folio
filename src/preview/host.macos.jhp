@@ -58,4 +58,4 @@ fn socket_write(s: Socket, data: *u8, size: i64) -> i64 {
     if n == -35 { -11 } else { n }
 }
 
-fn socket_close(s: Socket) { os_close(s.fd) }
+fn socket_close(s: Socket) { os_close(s.fd); }

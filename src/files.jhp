@@ -160,7 +160,7 @@ fn copy_tree(a: *Arena, src: *u8, dst: *u8) {
     let fd = os_open_private(src)
     if fd < 0 { fail_at(src, 0, "cannot open directory") }
     copy_entries(a, fd, src, dst, 0)
-    os_close(fd)
+    os_close(fd);
 }
 
 // Pin each source directory. A link inside the public tree must never

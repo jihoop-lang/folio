@@ -70,4 +70,4 @@ fn socket_write(s: Socket, data: *u8, size: i64) -> i64 {
     socket_result(s, s.api.send(s.fd, data, size as i32, 0))
 }
 
-fn socket_close(s: Socket) { s.api.close(s.fd) }
+fn socket_close(s: Socket) { s.api.close(s.fd); }

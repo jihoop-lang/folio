@@ -32,7 +32,7 @@ fn socket_write(s: Socket, data: *u8, size: i64) -> i64 {
     syscall(LINUX_NR_SENDTO, s.fd, data, size, 0x4000, 0, 0) // MSG_NOSIGNAL
 }
 
-fn socket_close(s: Socket) { os_close(s.fd) }
+fn socket_close(s: Socket) { os_close(s.fd); }
 
 struct Watch { fd: i64 }
 
