@@ -19,6 +19,15 @@ fn main() { io.print_int(6 * 6) }
 
 Under `## Lessons` in `docs/README.md`, add `- [Area](area.md)`. This also sets the reading order. Unlisted files follow in filename order. Link to a section with `[Square](area.md#a-square)`. Files under `public` can use paths such as `@/plot.svg` from any chapter.
 
+You can use inline code and emphasis in headings and chapter labels.
+For example, the heading below shows `for` as code in the chapter.
+Its entry in the outline and search results reads “Using for”.
+Existing links to `#using-for` continue to work.
+
+```md
+## Using `for`
+```
+
 ## Read or run
 
 For $x=6$, the result is $6^2=36$. A plain `jihoop` block displays code. Use `jihoop run` for a complete program or `jihoop check` for a proof. With a compiler bundle, press Ctrl+Enter or Cmd+Enter to run a block. The worker loads the compiler on demand and limits a run to ten seconds and 64 KiB of output.

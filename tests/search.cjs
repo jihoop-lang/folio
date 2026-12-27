@@ -6,7 +6,7 @@ async function run() {
   try {
     const page = await browser.newPage()
     page.setDefaultTimeout(5000)
-    for (const [folder, heading] of [['book/', 'Pointers'], ['book/ko/', '포인터']]) {
+    for (const [folder, heading, title] of [['book/', 'Pointers', 'Examples'], ['book/ko/', '포인터', '예제']]) {
       const root = new URL(folder, process.env.FOLIO_URL)
       await page.goto(root.href)
       await page.keyboard.press('/')
@@ -14,6 +14,7 @@ async function run() {
       const result = page.locator('.folio-results a').first()
       await input.fill('let p: *u8')
       assert.equal(await result.locator('strong').textContent(), heading)
+      assert.equal(await result.locator('small').textContent(), title)
       const text = await result.locator('span').textContent()
       assert(text.includes('🌱 guide let p: *u8 and 6 * 7.'), text)
       assert(text.includes('let raw = `![](literal) *keep*` *star*'), text)
@@ -34,6 +35,9 @@ async function run() {
       await input.press('Enter')
       await page.waitForURL(url => url.pathname === root.pathname + 'snippet/' &&
         decodeURIComponent(url.hash) === '#' + heading.toLowerCase())
+      assert.equal(await page.title(), title + ' · A & B')
+      assert.equal(await page.locator('h1 code').textContent(), title)
+      assert.equal(await page.locator('.folio-rail a').first().textContent(), heading)
     }
   } finally {
     await browser.close()

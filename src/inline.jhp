@@ -130,17 +130,37 @@ fn link_end(s: *u8, start: i64) -> i64 {
     return -1
 }
 
-struct Inline { page: *Page, out: *Buffer, line: i64, markup: *Markup }
+struct Inline { page: *Page, out: *Buffer, line: i64, markup: *Markup, label_only: bool }
 
 fn omit(ctx: *Inline, start: i64, end: i64) {
     let list = ctx.markup
-    if list == null { return }
     if list.last != null && list.last.end == start { list.last.end = end; return }
     let part = alloc_one(Range, ctx.page.book.site.a)
     part.start = start
     part.end = end
     if list.last == null { list.first = part } else { list.last.next = part }
     list.last = part
+}
+
+// The heading itself can contain links and code. Its other uses (for
+// example an HTML title or a table label) need the same text without tags.
+fn inline_label(page: *Page, out: *Buffer, source: *u8, line: i64, links: bool) -> *u8 {
+    let a = page.book.site.a
+    var marks = zeroed(Markup)
+    var ctx = Inline { page: page, out: if out == null { buffer(a) } else { out },
+        line: line, markup: &marks, label_only: out == null }
+    inline_text(&ctx, source, 0, 0, links)
+    if marks.first == null { return source }
+    let plain = buffer(a)
+    var offset = 0
+    var part = marks.first
+    while part != null {
+        append(plain, source + offset, part.start - offset)
+        offset = part.end
+        part = part.next
+    }
+    add(plain, source + offset)
+    return trim(a, finish(plain))
 }
 
 fn link_at(ctx: *Inline, s: *u8, offset: i64, image: bool, depth: i64) -> i64 {
@@ -152,7 +172,11 @@ fn link_at(ctx: *Inline, s: *u8, offset: i64, image: bool, depth: i64) -> i64 {
     let end = link_end(s, mid + 2)
     if end < 0 { return 0 }
     let label = substring(a, s + start, mid - start)
-    let url = resolve_url(ctx.page, substring(a, s + mid + 2, end - mid - 2), ctx.line)
+    // Navigation is collected before all chapters are known. Resolve
+    // and validate the destination when rendering the actual heading.
+    let url = if ctx.label_only { "" } else {
+        resolve_url(ctx.page, substring(a, s + mid + 2, end - mid - 2), ctx.line)
+    }
     omit(ctx, offset, offset + start)
     if image {
         add(b, "<img loading=\"lazy\" src=\"")

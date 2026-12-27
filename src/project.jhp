@@ -202,7 +202,7 @@ fn read_page(book: *Book, file: *u8, label: *u8, group: *u8) -> *Page {
     if page.text == null || !starts(page.text.text, "# ") { fail_at(page.path, 1, "start a page with # Title") }
     page.title = trim(a, page.text.text + 2)
     if page.title[0] == 0 { fail_at(page.path, 1, "expected a title") }
-    page.label = if label == null { page.title } else { label }
+    page.label = label
     page.group = group
     page.prev = book.last
     if book.last == null {
@@ -232,6 +232,7 @@ fn read_pages(book: *Book) {
     var display = false
     while line != null {
         let s = line.text
+        let line_no = line.index
         line = line.next
         if fence != null {
             if equal(trim(a, s), fence) { fence = null }
@@ -248,7 +249,7 @@ fn read_pages(book: *Book) {
             continue
         }
         if starts(s, "$$") { display = !ends(trim(a, s + 2), "$$"); continue }
-        if starts(s, "## ") { group = trim(a, s + 3) }
+        if starts(s, "## ") { group = inline_label(index, null, trim(a, s + 3), line_no, true) }
         if !starts(s, "- [") { continue }
         let end = find(s, 3, "](")
         if end <= 3 { continue }
@@ -256,7 +257,8 @@ fn read_pages(book: *Book) {
         if close < 0 { continue }
         let file = substring(a, s + end + 2, close - end - 2)
         if !ends(file, ".md") || find(file, 0, "/") >= 0 || equal(file, "README.md") { continue }
-        read_page(book, file, substring(a, s + 3, end - 3), group)
+        let label = inline_label(index, null, substring(a, s + 3, end - 3), line_no, false)
+        read_page(book, file, label, group)
     }
     var entry = entries(a, book.dir)
     while entry != null {

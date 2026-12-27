@@ -2,7 +2,7 @@ include "inline.jhp"
 
 fn prose(page: *Page, text: *u8, line: i64) {
     index_text(page, text)
-    var ctx = Inline { page: page, out: page.body, line: line, markup: &page.last.markup }
+    var ctx = Inline { page: page, out: page.body, line: line, markup: &page.last.markup, label_only: false }
     inline_text(&ctx, text, page.last.text.len - length(text), 0, true)
 }
 
@@ -10,6 +10,7 @@ fn render_heading(page: *Page, line: *Line, level: i64) {
     let a = page.book.site.a
     let b = page.body
     let text = trim(a, line.text + level + 1)
+    // Generate the ID from the original source for existing bookmarks.
     let h = heading(page, text, level)
     let tag = join(a, "h", number(a, level))
     push(b, '<')
@@ -17,14 +18,17 @@ fn render_heading(page: *Page, line: *Line, level: i64) {
     add(b, " id=\"")
     html(b, h.id)
     add(b, "\">")
-    var ctx = Inline { page: page, out: b, line: line.index, markup: null }
-    inline_text(&ctx, text, 0, 0, true)
+    h.title = inline_label(page, b, text, line.index, true)
+    if level == 1 {
+        if page.label == null { page.label = h.title }
+        page.title = h.title
+    }
     if level > 1 {
         add(b, "<a class=\"folio-anchor\" href=\"#")
         html(b, h.id)
         add(b, "\" aria-label=\"")
         html(b, localize(page.book, "Link to ", "바로가기 "))
-        html(b, text)
+        html(b, h.title)
         add(b, "\">#</a>")
     }
     add(b, "</")

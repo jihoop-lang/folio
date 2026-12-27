@@ -62,3 +62,26 @@ pub fn test_validation(ctx: *Context) {
         expect_command(ctx, [binary(ctx), "verify"], 1, AnyOutput, includes("invalid search markup"))
     }
 }
+
+// Display heading text in search, navigation and accessible names without moving existing links.
+pub fn test_labels(ctx: *Context) {
+    book(ctx)
+    plus(ctx, "docs/README.md", "\n## [**Quick**](labels.md) `start`\n\n- [Read **about** `*u8`](labels.md)\n")
+    write(ctx, "docs/labels.md", "# **Read** `*u8` & `<T>`\n\n## [Use `for`](tables.md) **here**\n\n| Head |\n| --- |\n| Value |\n")
+    write(ctx, "docs/ko/labels.md", "# `*u8` **안내**\n\n## `for`로 **순회**\n")
+    cli(ctx, ["build", "--out", "web"]);
+    let en = read(ctx, "web/book/labels/index.html")
+    has(en, ["<title>Read *u8 &amp; &lt;T&gt; · A &amp; B</title>",
+            "<strong>Read</strong> <code>*u8</code> &amp; <code>&lt;T&gt;</code>",
+            `<a href="../tables/">Use <code>for</code></a> <strong>here</strong>`,
+            `<a href="#use-fortablesmd-here">Use for here</a>`, `aria-label="Link to Use for here"`,
+            `aria-label="Use for here · Table 1"`, `class="folio-group">Quick start</div>`,
+            `aria-current="page">Read about *u8</a>`])
+    let row = result(ctx, "web/book", "labels/#use-fortablesmd-here")
+    expect_equal(field(row, "page"), "Read *u8 & <T>")
+    expect_equal(field(row, "heading"), "Use for here")
+    let ko = read(ctx, "web/book/ko/labels/index.html")
+    has(ko, [`aria-current="page">*u8 안내</a>`, `aria-label="바로가기 for로 순회"`,
+            `<a href="#for로-순회">for로 순회</a>`])
+    expect_equal(field(result(ctx, "web/book/ko", "labels/#for로-순회"), "page"), "*u8 안내")
+}
