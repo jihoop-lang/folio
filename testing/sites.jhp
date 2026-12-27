@@ -155,7 +155,9 @@ pub fn search_sample(ctx: *Context) {
     let text = "🌱 [**guide**](https://example.org/hidden-path) ![](@/plot.png) `let p: *u8` and `6 * 7`.\n\n~~~jihoop\nlet raw = `![](literal) *keep*`\n~~~\n\n\\*star\\* ![green leaf](@/plot.png) $x + y$\n"
     let start = repeat(ctx.mem, "a", 44)
     let end = repeat(ctx.mem, "b", 98)
-    let sample = format(ctx.mem, f"{text}\n## Emoji\n\n🌱{start}needle{end}🌙\n\n{end} bodyword\n\n## Index\n\n[Read `items[i]`](@/plot.png), *use `*u8`* or ``println(`a|b`)``.\n")
+    let dotted = repeat(ctx.mem, "İ", 160)
+    let clusters = format(ctx.mem, f"👩🏽‍🔬{start}joint{end}🏳️‍🌈{end} {dotted}dotcase")
+    let sample = format(ctx.mem, f"{text}\n## Emoji\n\n🌱{start}needle{end}🌙\n\n{end} bodyword\n\n## Clusters\n\n{clusters}\n\n## Index\n\n[Read `items[i]`](@/plot.png), *use `*u8`* or ``println(`a|b`)``.\n")
     write(ctx, "docs/snippet.md", format(ctx.mem, f"# `Examples`\n\n## **Pointers**\n\nRead {sample}"))
     write(ctx, "docs/ko/snippet.md", format(ctx.mem, f"# `예제`\n\n## **포인터**\n\n읽기 {sample}"))
     cli(ctx, ["build", "--out", "web"]);

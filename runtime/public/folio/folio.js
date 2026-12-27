@@ -275,6 +275,42 @@
       list[active].scrollIntoView({block: 'nearest'})
     }
   }
+  let graphemes
+  function excerpt(text, query, terms) {
+    if (text.length <= 150) return text
+    const body = text.toLowerCase()
+    let at = body.indexOf(query)
+    for (const term of terms) {
+      if (at >= 0) break
+      at = body.indexOf(term)
+    }
+    // Lowercasing can expand a letter (İ -> i plus a combining dot).
+    // Translate the match back to an offset in the displayed text.
+    if (at > 0 && body.length !== text.length) {
+      let original = 0
+      for (const ch of text) {
+        at -= ch.toLowerCase().length
+        if (at < 0) break
+        original += ch.length
+      }
+      at = original
+    }
+    let start = Math.max(0, at - 45)
+    let end = Math.min(text.length, start + 150)
+    if (globalThis.Intl?.Segmenter) {
+      graphemes ??= new Intl.Segmenter()
+      const parts = graphemes.segment(text)
+      if (start) start = parts.containing(start).index
+      if (end < text.length) {
+        const last = parts.containing(end - 1)
+        end = last.index + last.segment.length
+      }
+    } else {
+      if (/[\uDC00-\uDFFF]/.test(text[start])) start--
+      if (/[\uDC00-\uDFFF]/.test(text[end])) end++
+    }
+    return (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '')
+  }
   function search() {
     if (!entries) return
     const query = input.value.normalize().trim().toLowerCase()
@@ -303,19 +339,7 @@
       a.onclick = () => dialog.close()
       if (e.heading !== e.page) a.append(element('small', '', e.page))
       a.append(element('strong', '', e.heading))
-      const body = e.clean.toLowerCase()
-      let at = body.indexOf(query)
-      for (const term of terms) {
-        if (at >= 0) break
-        at = body.indexOf(term)
-      }
-      let start = Math.max(0, at - 45)
-      let end = Math.min(e.clean.length, start + 150)
-      // Keep both halves of a supplementary character at either cut.
-      if (/[\uDC00-\uDFFF]/.test(e.clean[start])) start--
-      if (/[\uDC00-\uDFFF]/.test(e.clean[end])) end++
-      const snippet = e.clean.slice(start, end)
-      a.append(element('span', '', (start ? '…' : '') + snippet + (end < e.clean.length ? '…' : '')))
+      a.append(element('span', '', excerpt(e.clean, query, terms)))
       results.append(a)
     }
     results.scrollTop = 0

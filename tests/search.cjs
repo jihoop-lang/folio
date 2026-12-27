@@ -32,6 +32,11 @@ async function run() {
       assert.equal(await result.locator('span').textContent(), '🌱' + 'a'.repeat(44) + 'needle' + 'b'.repeat(98) + '🌙…')
       await input.fill('emoji bodyword')
       assert.match(await result.locator('span').textContent(), /bodyword$/)
+      await input.fill('joint')
+      assert.equal(await result.locator('span').textContent(),
+        '👩🏽‍🔬' + 'a'.repeat(44) + 'joint' + 'b'.repeat(98) + '🏳️‍🌈…')
+      await input.fill('dotcase')
+      assert.equal(await result.locator('span').textContent(), '…' + 'İ'.repeat(45) + 'dotcase')
       await input.fill(heading.normalize('NFD'))
       assert.equal(await result.locator('strong').textContent(), heading)
       await input.press('Enter')

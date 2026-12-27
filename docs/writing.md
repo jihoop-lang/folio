@@ -97,3 +97,5 @@ Search results keep operators and pointer types such as `*u8` intact in
 both inline code and code blocks. You can search for link labels and
 image descriptions. Link destinations and decorative images are omitted.
 Korean text matches whether you type a syllable or its component jamo.
+Browsers with `Intl.Segmenter` keep joined emoji and letters with combining
+marks together at both ends of a snippet.
