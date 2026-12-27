@@ -1,0 +1,75 @@
+import "../testing/sites.jhp" *
+
+// Rebuild Markdown and search after an edit and publish the new revision
+pub fn test_reload(ctx: *Context) {
+    let exe = binary(ctx)
+    let dir = format(ctx.mem, f"{ctx.tmp}/preview")
+    cli(ctx, ["init", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 25000
+    run(ctx, ["node", "testing/reload.mjs", dir, exe])
+}
+
+// Redirect directory requests and serve unchanged HTML and binary fonts
+pub fn test_serve(ctx: *Context) {
+    let exe = binary(ctx)
+    let dir = format(ctx.mem, f"{ctx.tmp}/preview")
+    cli(ctx, ["init", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    cli(ctx, ["build", format(ctx.mem, f"{dir}/folio.toml")]);
+    ctx.timeout_ms = 25000
+    run(ctx, [exe, "serve", format(ctx.mem, f"{dir}/dist"), "--", ctx.compiler, "testing/watch.jhp"])
+}
+
+// Reject traversal, streams and links while serving a percent-encoded Unicode filename
+pub fn test_paths(ctx: *Context) {
+    let exe = binary(ctx)
+    let dir = format(ctx.mem, f"{ctx.tmp}/preview")
+    cli(ctx, ["init", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    cli(ctx, ["build", format(ctx.mem, f"{dir}/folio.toml")]);
+    ctx.timeout_ms = 12000
+    run(ctx, [exe, "serve", format(ctx.mem, f"{dir}/dist"), "--", "node", "testing/paths.mjs", dir])
+}
+
+// Reject an empty, malformed or out-of-range port before listening
+pub fn test_port(ctx: *Context) {
+    let exe = binary(ctx)
+    let dir = format(ctx.mem, f"{ctx.tmp}/preview")
+    cli(ctx, ["init", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 2000
+    for value in ["", "40a", "65536"] {
+        set_env(ctx, "FOLIO_PORT", str(value))
+        let reason = if str(value) == "" { "empty FOLIO_PORT" } else { "invalid FOLIO_PORT" }
+        expect_command(ctx, [exe, "serve", dir], 1, AnyOutput, includes(str(reason)))
+    }
+}
+
+// Choose a free port, pass argv unchanged, return the client status and close the port
+pub fn test_client(ctx: *Context) {
+    let exe = binary(ctx)
+    let dir = format(ctx.mem, f"{ctx.tmp}/preview")
+    cli(ctx, ["init", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    unset_env(ctx, "FOLIO_PORT")
+    set_env(ctx, "FOLIO_URL", "stale")
+    ctx.timeout_ms = 10000
+    expect_command(ctx, [exe, "serve", dir, "--", ctx.compiler, "testing/watch.jhp", "한 글", "", "$HOME"],
+        9, AnyOutput, exact(""))
+    let url = read(ctx, format(ctx.mem, f"{ctx.tmp}/url"))
+    ctx.timeout_ms = 2000
+    expect_command(ctx, ["curl", "--noproxy", "*", "-s", url], 7, AnyOutput, AnyOutput)
+}
+
+// Reject incomplete command lines and propagate a missing executable
+pub fn test_arguments(ctx: *Context) {
+    let exe = binary(ctx)
+    let dir = format(ctx.mem, f"{ctx.tmp}/preview")
+    cli(ctx, ["init", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    expect_command(ctx, [exe, "serve", dir, "--"], 2, AnyOutput, includes("Usage:"))
+    expect_command(ctx, [exe, "serve", dir, "other", "sh"], 2, AnyOutput, includes("Usage:"))
+    ctx.timeout_ms = 5000
+    expect_command(ctx, [exe, "serve", dir, "--", "missing-folio-preview-client"], 127, AnyOutput, AnyOutput)
+}

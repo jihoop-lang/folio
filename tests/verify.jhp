@@ -1,0 +1,66 @@
+import "../testing/sites.jhp" *
+
+fn rejects(ctx: *Context, message: str) {
+    expect_command(ctx, [binary(ctx), "verify"], 1, AnyOutput, includes(message))
+}
+
+// Check the emitted pages, both local link types and the exact search targets.
+pub fn test_destinations(ctx: *Context) {
+    starter(ctx);
+    cli(ctx, ["verify"]);
+    let html = read(ctx, "dist/index.html")
+    plus(ctx, "dist/index.html", `<a href="boolean/#missing">missing</a>`)
+    rejects(ctx, "missing anchor")
+    replace_file(ctx, "dist/index.html", html)
+    plus(ctx, "dist/index.html", `<img src="missing.png">`)
+    rejects(ctx, "missing local destination")
+    replace_file(ctx, "dist/index.html", html)
+    plus(ctx, "dist/index.html", `<a href="%2e%2e/outside">outside</a>`)
+    rejects(ctx, "link escapes site")
+    replace_file(ctx, "dist/index.html", html)
+    replace_file(ctx, "dist/search.json", "[]")
+    rejects(ctx, "search index is missing headings")
+}
+
+// Check duplicate IDs and invalid links inside stylesheets.
+pub fn test_assets(ctx: *Context) {
+    starter(ctx);
+    plus(ctx, "dist/index.html", `<div id="content"></div>`)
+    rejects(ctx, "duplicate id content")
+    cli(ctx, ["build"]);
+    write(ctx, "dist/styles.css", `p { background: url("not-there.png") }`)
+    rejects(ctx, "missing local destination")
+}
+
+// Use source paths from the repository and import paths from the staged tree.
+pub fn test_library(ctx: *Context) {
+    library(ctx);
+    plus(ctx, "folio.toml", "library_strip = \"lib/app/\"\n")
+    plus(ctx, "docs/README.md", "\n[Interface](../mod.jhp)\n")
+    cli(ctx, ["build"]);
+    expect(contains(read(ctx, "dist/index.html"), `href="./api/app/mod/"`))
+    let path: str = "dist/api/app/mod/index.html"
+    let page = read(ctx, path)
+    expect(contains(page, `href="https://example.org/main/mod.jhp#L11"`))
+    cli(ctx, ["verify"]);
+    replace_file(ctx, path, replace(ctx.mem, page, "mod.jhp#L11", "mod.jhp#L10"))
+    rejects(ctx, "expected declaration link")
+}
+
+// Refuse unsafe or ambiguous directory prefixes.
+pub fn test_prefix(ctx: *Context) {
+    book(ctx)
+    plus(ctx, "folio.toml", "library_strip = \"../escape/\"\n")
+    rejects(ctx, "library_strip needs directory components")
+}
+
+// Strict checks require pre-rendered math, including the original TeX annotation.
+pub fn test_math(ctx: *Context) {
+    starter(ctx);
+    expect_command(ctx, [binary(ctx), "verify", "--strict"], 1, AnyOutput, includes("unfinished math"))
+    node(ctx, [format(ctx.mem, f"{ctx.root}/runtime/typeset.cjs"), "dist"])
+    cli(ctx, ["verify", "--strict"]);
+    let path: str = "dist/index.html"
+    replace_file(ctx, path, replace(ctx.mem, read(ctx, path), "application/x-tex", "text/plain"))
+    rejects(ctx, "formula missing")
+}

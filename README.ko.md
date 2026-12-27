@@ -11,19 +11,21 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 
 ## 첫 사이트 만들기
 
-`jpm install folio`로 명령과 템플릿, 테마, 정적 파일을 함께 설치할 수 있습니다.
+Jihoop의 최신 `main` 빌드에서 `jihoop install folio`를 실행하세요.
+목록과 네이티브 프로젝트 명령은 `v0.19.0` 태그 이후 추가됐습니다.
+`jihoop install https://github.com/jihoop-lang/folio.git`처럼 URL을 지정해도
+명령과 템플릿, 테마, 정적 파일을 함께 설치합니다.
 운영체제에 맞는 [릴리스](https://github.com/jihoop-lang/folio/releases)의
 압축을 풀고 `bin/` 디렉터리를 `PATH`에 추가해도 됩니다.
-[release.jbuild](release.jbuild)에 따라 `runtime/`은 `bin/`과 나란히 두세요.
+[project.jhp](project.jhp)에 따라 `runtime/`은 `bin/`과 나란히 두세요.
 
 Folio는 procfs가 있는 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS,
-Windows x64에서 동작합니다. Jihoop 0.19.0과
-[jbuild](https://github.com/jihoop-lang/jbuild)를 준비하고 이 저장소에서
-`jbuild build`를 실행하세요. 빌드 결과를 옮길 때는 `out/`과
+Windows x64에서 동작합니다. 프로젝트 작업을 지원하는 Jihoop을 준비하고
+이 저장소에서 `jihoop build --offline`을 실행하세요. 빌드 결과를 옮길 때는 `out/`과
 같은 위치에 `runtime/`을 두세요. Windows PowerShell에서는 다음과 같이 실행합니다.
 
 ```powershell
-jbuild build
+jihoop build
 .\out\folio.exe init ".\out\한글 노트"
 .\out\folio.exe build ".\out\한글 노트\folio.toml"
 .\out\folio.exe dev ".\out\한글 노트\folio.toml"
@@ -32,18 +34,16 @@ jbuild build
 Windows 명령행에서는 두 가지 경로 구분자를 모두 쓸 수 있습니다.
 `folio.toml` 안에서는 `output = "out/site"`처럼 슬래시를 사용하세요.
 
-리눅스에서 컴파일러와 실행기를 소스부터 준비하려면 네 저장소를 나란히 내려받으세요.
+리눅스에서 컴파일러와 실행기를 소스부터 준비하려면 두 저장소를 나란히 내려받으세요.
 
 ```sh
 git clone https://github.com/jihoop-lang/jihoop.git
-git clone https://github.com/jihoop-lang/jihoop-script.git
 git clone https://github.com/jihoop-lang/folio.git
-git clone https://github.com/jihoop-lang/jbuild.git
-./jbuild/bootstrap
-export PATH="$PWD/jbuild/out:$PATH"
-jbuild -C jihoop-script build
+(cd jihoop && ./bootstrap/stage1)
+export PATH="$PWD/jihoop/out:$PATH"
 cd folio
-jbuild build playground -- ../jihoop
+jihoop build --offline
+jihoop build playground -- ../jihoop
 out/folio init out/notes
 out/folio dev out/notes/folio.toml
 ```
@@ -55,8 +55,8 @@ macOS와 Windows는 250밀리초마다 파일 정보를 확인합니다. 빌드�
 브라우저는 마지막으로 성공한 페이지를 유지합니다. 자동 새로고침 없이 정적 사이트를
 열려면 `folio serve DIR`을 사용하세요. 두 모드 모두 Windows의 디렉터리 접합점 등
 요청 경로 안의 링크를 거부합니다. `public` 디렉터리의 파일을 복사할 때도
-링크를 거부하고 숨김 파일을 건너뜁니다. 실행기 준비에는
-[Jihoop Script](https://github.com/jihoop-lang/jihoop-script)가 필요합니다.
+링크를 거부하고 숨김 파일을 건너뜁니다. [실행기 빌드 작업](build.jhp)이
+WebAssembly 컴파일러와 그 버전에 맞는 표준 라이브러리를 함께 준비합니다.
 
 자동 검사에서는 `folio serve DIR -- 명령 [인자 ...]`를 사용하세요. Folio가 빈 포트를
 선택하고 `FOLIO_URL`로 주소를 넘깁니다. 명령이 끝나면 서버를 닫고 명령의 종료
@@ -70,6 +70,11 @@ FOLIO_PORT=0 folio serve out/notes/dist -- sh -c 'curl -fsS "$FOLIO_URL"'
 한국어로 바뀝니다. `languages = "en ko"`라면 영문 파일과 같은 이름으로
 한국어 파일을 `docs/ko/`에 두세요. 장별로 언어를 전환할 수 있습니다.
 각 언어의 목차는 해당 디렉터리의 `README.md`에서 가져옵니다.
+
+완성한 설명서는 `out/folio verify notes/folio.toml`로 검사하세요.
+빌드할 때 `--out DIR`을 썼다면 같은 값을 지정합니다. 번역본의 문단 구성이 같으면
+수식을 미리 조판한 뒤 `--strict`를 추가하세요. [배포 안내](docs/ko/publish.md)에서
+자세히 설명합니다.
 
 ## 수식과 실습 넣기
 
@@ -168,7 +173,7 @@ Folio 0.3.0에는 [이 설정](folio.toml)에서 쓰는 테마가 포함됩니�
 테마는 Apache-2.0으로 공개한 [프로젝트 홈페이지](https://github.com/jihoop-lang/jihoop-lang.github.io)의
 토끼, 호수, 픽셀 아이콘과 글자 디자인을 사용합니다. 글꼴 라이선스는 테마의
 `public/jihoop/`에 있습니다. Chromium으로 확인하려면 `out/browser` 아래에
-`playwright-core`를 설치하고 `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jbuild test browser/theme`을 실행하세요.
+`playwright-core`를 설치하고 `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme`을 실행하세요.
 
 ## 배포하기
 
@@ -189,17 +194,17 @@ node runtime/typeset.cjs out/notes/dist
 Markdown의 일부 구문과 KaTeX 수식입니다. 본문 안의 HTML은 문자 그대로
 표시하며 레이아웃과 부분 템플릿에는 HTML을 쓸 수 있습니다.
 
-[테스트 계획](build.jbuild)에 등록된 검사와 파일 위치는 `jbuild test --list`로 확인합니다.
-`jbuild test --show starter/links`로 준비 과정과 기대 결과를 읽은 뒤
-`jbuild test starter/links`로 한 항목을, `jbuild test starter`로 묶음을 실행하세요.
-`jbuild test library/lines`는 공개 모듈과 그 멤버, 상호 재귀 타입에 대해
+[테스트 계획](tests/main.jhp)에 등록된 검사와 파일 위치는 `jihoop test --list`로 확인합니다.
+`jihoop test --show starter/links`로 준비 과정과 기대 결과를 읽은 뒤
+`jihoop test starter/links`로 한 항목을, `jihoop test starter`로 묶음을 실행하세요.
+`jihoop test library/lines`는 공개 모듈과 그 멤버, 상호 재귀 타입에 대해
 설명서 검사기가 찾은 줄 번호를 Folio가 만든 소스 링크와 대조합니다.
-`jbuild test targets/cross`는 네 대상의 실행 파일을 빌드하고 형식을 검사합니다.
-`jbuild test preview`는 현재 운영체제에서 미리보기 서버를 검사합니다.
+`jihoop test targets/cross`는 네 대상의 실행 파일을 빌드하고 형식을 검사합니다.
+`jihoop test preview`는 현재 운영체제에서 미리보기 서버를 검사합니다.
 
-`jbuild test`는 Jihoop Script와 curl, Node.js로 빌드 결과와 실시간 미리보기를 검사합니다.
-`jbuild build playground -- ../jihoop`로 실행기를 준비한 뒤
-`jbuild test starter/stdin starter/stdin-limit`로 실제 WebAssembly 컴파일러를
+`jihoop test`는 curl, Node.js로 빌드 결과와 실시간 미리보기를 검사합니다.
+`jihoop build playground -- ../jihoop`로 실행기를 준비한 뒤
+`jihoop test starter/stdin starter/stdin_limit`로 실제 WebAssembly 컴파일러를
 사용해 표준 입력과 파일 끝, UTF-8 바이트 제한을 검사할 수 있습니다.
 
 [설정과 템플릿 전체 목록](README.md#configure-a-book)과

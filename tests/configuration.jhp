@@ -1,0 +1,42 @@
+import "../testing/sites.jhp" *
+
+fn invalid(ctx: *Context, source: str, diagnostic: str) {
+    book(ctx)
+    plus(ctx, "folio.toml", format(ctx.mem, f"{source}\n"))
+    expect_command(ctx, [binary(ctx), "build", "folio.toml"], 1, exact(""), includes(diagnostic))
+}
+
+// Reject an unknown property
+pub fn test_unknown(ctx: *Context) {
+    invalid(ctx, "nonesuch = \"v\"", "unknown setting")
+}
+
+// Reject an unavailable theme
+pub fn test_theme(ctx: *Context) {
+    invalid(ctx, "theme = \"not-installed\"", "unknown theme")
+}
+
+// Reject theme directory traversal
+pub fn test_theme_path(ctx: *Context) {
+    invalid(ctx, "theme = \"../starter\"", "expected a bundled theme name")
+}
+
+// Reject a duplicate title
+pub fn test_duplicate(ctx: *Context) {
+    invalid(ctx, "title = \"title\"", "duplicate setting")
+}
+
+// Require a quoted output directory
+pub fn test_quoted(ctx: *Context) {
+    invalid(ctx, "output = 2", "expected a quoted string")
+}
+
+// Keep the output separate from the project root
+pub fn test_root(ctx: *Context) {
+    invalid(ctx, "output = \".\"", "overlaps input")
+}
+
+// Do not overwrite source assets
+pub fn test_assets(ctx: *Context) {
+    invalid(ctx, "output = \"images/generated\"", "overlaps input")
+}

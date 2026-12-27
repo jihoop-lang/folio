@@ -1,0 +1,33 @@
+import std.build { Context, project, getenv, mkdir, jihoop, files, read, replace_file }
+import std.json { encode_string }
+import std.text { ends_with }
+import std.arena { buffer }
+import std.string { append, view }
+import std.testing { expect, fail }
+
+// Build the site generator and preview server.
+pub fn build(ctx: *Context) { project(ctx) }
+
+// Build the interactive starter with the matching standard library.
+pub fn playground(ctx: *Context) {
+    if ctx.args.len > 1 { fail("usage: jihoop build playground -- /path/to/jihoop") }
+    let checkout = getenv(ctx, "JIHOOP_SOURCE")
+    let dir = if ctx.args.len > 0 { ctx.args[0] } else if checkout != "" { checkout } else { "../jihoop" }
+    let root = if ends_with(dir, "/") { str(dir[..dir.len - 1]) } else { dir }
+    let library = buffer(ctx.mem)
+    append(library, "{")
+    for name in files(ctx, format(ctx.mem, f"{root}/lib")) {
+        if !ends_with(name, ".jhp") { continue }
+        if library.len > 1 { append(library, ",") }
+        append(library, encode_string(ctx.mem, str(name[root.len + 1..])))
+        append(library, ":")
+        append(library, encode_string(ctx.mem, read(ctx, name)))
+    }
+    expect(library.len > 1)
+    append(library, "}")
+    mkdir(ctx, "out/playground")
+    jihoop(ctx, ["build", "--offline", "-O3", "--target", "wasm32", format(ctx.mem, f"{root}/compiler/main.jhp"),
+        "-o", "out/playground/jihoop.wasm"])
+    replace_file(ctx, "out/playground/jihoop-LICENSE.txt", read(ctx, format(ctx.mem, f"{root}/LICENSE")))
+    replace_file(ctx, "out/playground/lib.json", str(view(library)))
+}

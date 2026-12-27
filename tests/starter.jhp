@@ -1,0 +1,112 @@
+import "../testing/sites.jhp" *
+
+import "../project.jhp" as manifest
+
+fn native_path(ctx: *Context, name: str) -> str {
+    if ctx.target == "x86_64-windows" { return replace(ctx.mem, name, "/", "\\") }
+    name
+}
+
+// Match the CLI, manifest, README and manual versions
+pub fn test_version(ctx: *Context) {
+    let version = manifest.project().version
+    let title = format(ctx.mem, f"Folio {version}")
+    expect_equal(trim(cli(ctx, ["--version"])), format(ctx.mem, f"folio {version}"))
+    for file in ["README.md", "README.ko.md"] {
+        expect(starts_with(read(ctx, str(file)), format(ctx.mem, f"# {title}\n")))
+    }
+    for file in ["docs/start.md", "docs/ko/start.md"] {
+        expect(contains(read(ctx, str(file)), title))
+    }
+}
+
+// Refuse to initialize an existing project and build both starter pages
+pub fn test_init(ctx: *Context) {
+    let dir = init(ctx)
+    expect_command(ctx, [binary(ctx), "init", dir], 1, AnyOutput, includes("unused"))
+    expect(contains(cli(ctx, ["build"]), "Built 2 pages"))
+}
+
+// Resolve native CLI paths and preserve URL separators in a Unicode project
+pub fn test_paths(ctx: *Context) {
+    let dir = format(ctx.mem, f"{ctx.tmp}/field notes/한글 노트")
+    let config = native_path(ctx, format(ctx.mem, f"{dir}/folio.toml"))
+    let dest = format(ctx.mem, f"{dir}/빌드 자료")
+    cli(ctx, ["init", native_path(ctx, dir)]);
+    cli(ctx, ["build", config, "--out", native_path(ctx, dest)]);
+    expect(contains(read(ctx, format(ctx.mem, f"{dest}/index.html")), `href="./boolean/"`))
+    let overlap = native_path(ctx, format(ctx.mem, f"{dir}/docs/.."))
+    expect_command(ctx, [binary(ctx), "build", config, "--out", overlap], 1, AnyOutput, includes("overlaps input"))
+}
+
+// Link lessons and package local math fonts and searchable headings
+pub fn test_links(ctx: *Context) {
+    starter(ctx);
+    let page = read(ctx, "dist/index.html")
+    let lesson = read(ctx, "dist/boolean/index.html")
+    has(page, [`href="./boolean/"`, `data-display="false">6^2+6`])
+    has(lesson, [`href="../#compute-a-square"`, `data-display="true"`, `src="../folio/katex/katex.min.js"`])
+    expect(exists(ctx, "dist/folio/katex/fonts/KaTeX_Main-Regular.woff2"))
+    expect(!exists(ctx, "dist/jihoop/site.css"))
+    indexed(ctx, "dist", "heading", "Double negation", "twice")
+}
+
+// Rebuild byte-for-byte with an explicit runtime directory
+pub fn test_runtime(ctx: *Context) {
+    starter(ctx);
+    let before = inventory(ctx, "dist")
+    cli(ctx, ["build", "folio.toml", "--runtime", format(ctx.mem, f"{ctx.root}/runtime")]);
+    expect_equal(inventory(ctx, "dist"), before)
+}
+
+// Exercise Run and Check when installed and omit controls on a static starter
+pub fn test_worker(ctx: *Context) {
+    let dist = starter(ctx)
+    let page = read(ctx, "dist/index.html")
+    let lesson = read(ctx, "dist/boolean/index.html")
+    if interactive(ctx) {
+        expect(contains(page, `data-mode="run"`) && contains(lesson, `data-mode="check"`))
+        cd(ctx, ctx.root)
+        node(ctx, ["tests/worker.mjs", dist])
+    } else {
+        expect(!contains(page, "data-mode") && !exists(ctx, "dist/jihoop.wasm"))
+    }
+}
+
+// Offer input only to opted-in runnable examples, including named projects
+pub fn test_stdin_block(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "docs/README.md", "\n~~~jihoop run stdin\nprintln(42)\n~~~\n~~~jihoop run project=demo stdin\nprintln(43)\n~~~\n")
+    cli(ctx, ["build"]);
+    let page = read(ctx, "dist/index.html")
+    if interactive(ctx) {
+        expect_equal(count(page, `data-stdin data-mode="run"`), 2)
+        has(page, [`data-project="demo" data-stdin data-mode="run"`, `data-lang="jihoop" data-mode="run"`])
+    } else { expect(!contains(page, "data-stdin")) }
+}
+
+// Reject non-string or oversized UTF-8 input before fetching compiler assets
+pub fn test_stdin_limit(ctx: *Context) {
+    node(ctx, ["tests/stdin.mjs", "runtime/public", "limits"])
+}
+
+// Stream UTF-8 and NUL through fd 0 with fresh input for each installed playground run
+pub fn test_stdin(ctx: *Context) {
+    let dist = starter(ctx)
+    if interactive(ctx) {
+        cd(ctx, ctx.root)
+        node(ctx, ["tests/stdin.mjs", dist])
+    } else { expect(!exists(ctx, "dist/jihoop.wasm")) }
+}
+
+// Typeset KaTeX and MathML once and preserve the result on a second pass
+pub fn test_math(ctx: *Context) {
+    let dist = starter(ctx)
+    cd(ctx, ctx.root)
+    node(ctx, ["runtime/typeset.cjs", dist])
+    let html = read(ctx, format(ctx.mem, f"{dist}/boolean/index.html"))
+    expect(!contains(html, "katex.min.js") && count(html, `class="katex"`) == 2 && contains(html, "<math "))
+    let before = inventory(ctx, dist)
+    node(ctx, ["runtime/typeset.cjs", dist])
+    expect_equal(inventory(ctx, dist), before)
+}

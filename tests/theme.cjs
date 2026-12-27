@@ -1,4 +1,4 @@
-// Run with "jbuild test browser/theme" or supply subdirectories of a joint
+// Run with "jihoop test browser/theme" or supply subdirectories of a joint
 // preview to "folio serve DIR -- node tests/theme.cjs folio jem ...".
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright-core')

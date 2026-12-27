@@ -160,12 +160,7 @@ fn expand(b: *Buffer, layout: *u8, file: *u8, page: *Page, depth: i64) {
         else if equal(key, "source") {
             if site.repository == null { fail_at(file, 0, "source slot needs a repository URL") }
             html(b, site.repository)
-            if !page.module {
-                html(b, basename(a, site.content))
-                push(b, '/')
-                if book != site.books { html(b, book.lang); push(b, '/') }
-            }
-            html(b, page.filename)
+            html(b, repository_file(page))
         }
         else if equal(key, "head") { includes(b, page) }
         else if equal(key, "body") { add(b, finish(page.body)) }

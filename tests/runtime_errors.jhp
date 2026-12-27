@@ -1,0 +1,9 @@
+import "../testing/sites.jhp" *
+
+// Keep the failing program's stderr separate from its earlier output
+pub fn test_worker(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    let dist = starter(ctx)
+    cd(ctx, ctx.root)
+    node(ctx, ["tests/runtime-errors.mjs", dist])
+}

@@ -52,5 +52,5 @@ playground = "off"
 
 - [API 문서 생성](reference.md) Jihoop의 공개 선언으로 검색 가능한 레퍼런스를 만듭니다.
 - [문제 해결](troubleshooting.md) 목차 순서와 빠진 번역을 확인합니다.
-- [jbuild](https://jihoop-lang.github.io/jbuild/ko/) Folio를 빌드하고 테스트 계획을 확인합니다.
+- [Jihoop](https://jihoop-lang.github.io/jihoop/docs/ko/) Folio를 빌드하고 테스트 목록을 확인합니다.
 - [GitHub ↗](https://github.com/jihoop-lang/folio) Folio 소스 코드와 예제, 테스트 계획을 살펴보세요.

@@ -6,6 +6,16 @@
 
 공개 선언 바로 위에 `//` 주석을 넣으세요. 선언마다 새 줄에서 시작하고 이름을 첫 줄에 씁니다. `const`와 `type`은 한 줄로 작성합니다. 공개 모듈의 멤버는 `Choice.value`처럼 모듈 이름과 함께 표시됩니다.
 
+함수는 문서와 검색 색인에 시그니처만 표시합니다. 예를 들어 `pub fn double(n) = n * 2`는 `pub fn double(n)`으로 표시됩니다. 직접 적은 반환 타입과 `comptime T: type = i64` 같은 매개변수 기본값은 그대로 남습니다. `=` 뒤의 식은 다음 줄에 이어서 써도 됩니다.
+
 ## 소스 확인
 
 `repository`를 지정하면 각 선언이 시작되는 줄로 연결됩니다. 색인은 `pub mutual` 블록의 타입을 포함해 소스 그대로 읽습니다. 타입은 `jihoop check --lib`로 확인하세요.
+
+## 준비한 모듈을 원본에 연결하기
+
+실행기에 쓸 `algebra/map.jhp`를 `lib/math/algebra/map.jhp`에 둘 수 있습니다.
+`library = "lib"`와 함께 `library_strip = "lib/math/"`을 설정하면 가져오기
+경로 `@math/algebra/map.jhp`를 유지하면서 저장소의 `algebra/map.jhp`에
+연결합니다. 원본 파일을 가리키는 마크다운 링크도 자동으로 API 페이지를 엽니다.
+경로의 디렉터리 이름마다 끝에 슬래시를 붙이세요.

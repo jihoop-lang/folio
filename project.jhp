@@ -1,0 +1,9 @@
+import std.package *
+
+pub fn project() = Package {
+    name: "folio",
+    version: "0.3.0",
+    entry: "src/main.jhp",
+}
+
+pub fn resources() = [tree("runtime", "runtime"), file("LICENSE", "LICENSE")]

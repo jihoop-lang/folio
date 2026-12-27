@@ -12,37 +12,36 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-`jpm install folio` installs the command with its templates, themes and static
-assets. You can also unpack a [release](https://github.com/jihoop-lang/folio/releases)
+Use `jihoop install folio` with a current Jihoop build from `main`.
+The catalog and native project commands arrived after the `v0.19.0` tag.
+The explicit form `jihoop install https://github.com/jihoop-lang/folio.git`
+also installs the command with its templates, themes and static assets. You can also unpack a [release](https://github.com/jihoop-lang/folio/releases)
 for your platform and add its `bin/` directory to `PATH`. Keep `runtime/`
-beside `bin/` as specified in [release.jbuild](release.jbuild).
+beside `bin/` as specified in [project.jhp](project.jhp).
 
 Folio runs on Linux x86-64 and AArch64 with procfs, macOS on Apple Silicon
-and Windows x64. With Jihoop 0.19.0 and
-[jbuild](https://github.com/jihoop-lang/jbuild), run `jbuild build` in this
-checkout. Keep `runtime/` next to `out/` when moving the build.
+and Windows x64. Use a Jihoop checkout with native project tasks. Run
+`jihoop build --offline` in this checkout. Keep `runtime/` next to `out/` when moving the build.
 On Windows, try these commands in PowerShell.
 
 ```powershell
-jbuild build
+jihoop build
 .\out\folio.exe init ".\out\field notes"
 .\out\folio.exe build ".\out\field notes\folio.toml"
 .\out\folio.exe dev ".\out\field notes\folio.toml"
 ```
 
 To bootstrap the compiler and build the interactive starter from source on
-Linux, place the four repositories side by side.
+Linux, place the two repositories side by side.
 
 ```sh
 git clone https://github.com/jihoop-lang/jihoop.git
-git clone https://github.com/jihoop-lang/jihoop-script.git
 git clone https://github.com/jihoop-lang/folio.git
-git clone https://github.com/jihoop-lang/jbuild.git
-./jbuild/bootstrap
-export PATH="$PWD/jbuild/out:$PATH"
-jbuild -C jihoop-script build
+(cd jihoop && ./bootstrap/stage1)
+export PATH="$PWD/jihoop/out:$PATH"
 cd folio
-jbuild build playground -- ../jihoop
+jihoop build --offline
+jihoop build playground -- ../jihoop
 out/folio init out/notes
 out/folio dev out/notes/folio.toml
 ```
@@ -53,8 +52,8 @@ Stop it with Ctrl+C. Preview listens only on loopback. Linux uses inotify.
 macOS and Windows check file metadata every 250 ms. A failed build leaves
 the browser on the last successful revision. Use `folio serve DIR` to serve
 a generated site without live reload. Both preview modes reject links in
-request paths, including directory junctions on Windows. Playground setup
-uses [Jihoop Script](https://github.com/jihoop-lang/jihoop-script).
+request paths, including directory junctions on Windows. The [playground target](build.jhp) compiles the WebAssembly worker’s compiler
+and bundles the matching standard library.
 
 For automated checks, `folio serve DIR -- COMMAND [ARG ...]` chooses an unused
 loopback port and passes the URL to the command in `FOLIO_URL`. The server
@@ -77,6 +76,10 @@ from older builds, alone. The Node.js step is optional. It renders formulas
 into HTML and MathML at build time, reports invalid math and removes the
 browser math script. Without that step, pages containing math load the
 bundled KaTeX locally. No npm install or CDN is needed.
+
+Check a finished manual with `out/folio verify notes/folio.toml`. Use the same
+`--out DIR` you passed to `build`. Add `--strict` after typesetting a manual
+whose translations share an outline. See [publication](docs/publish.md).
 
 ## Write a lesson
 
@@ -247,23 +250,23 @@ source as written. Use `jihoop check --lib` to check the types.
 
 ## Develop
 
-Use `jbuild test --list` to see every case and its location in the [test plan](build.jbuild).
-Read the setup and expectations with `jbuild test --show starter/links`.
-Run `jbuild test starter/links` for just that case or `jbuild test starter` for the group.
-Run `jbuild test library/lines` to compare the manual checker's source lines
+Use `jihoop test --list` to see every case and its location in the [test plan](tests/main.jhp).
+Read the setup and expectations with `jihoop test --show starter/links`.
+Run `jihoop test starter/links` for just that case or `jihoop test starter` for the group.
+Run `jihoop test library/lines` to compare the manual checker's source lines
 with the links Folio renders for public modules, their members and mutual types.
-Run `jbuild test targets/cross` to compile all four targets and inspect their
-executable formats. Use `jbuild test preview` to exercise the local server.
+Run `jihoop test targets/cross` to compile all four targets and inspect their
+executable formats. Use `jihoop test preview` to exercise the local server.
 
-`jbuild test` builds Folio and exercises rendering, links, localization,
-error handling, pre-rendered math and live reload. It needs Jihoop Script, curl
-and a recent Node.js. After `jbuild build playground -- ../jihoop` it also executes
+`jihoop test` builds Folio and exercises rendering, links, localization,
+error handling, pre-rendered math and live reload. It needs curl
+and a recent Node.js. After `jihoop build playground -- ../jihoop` it also executes
 the two starter blocks with the real WebAssembly compiler.
-Use `jbuild test starter/stdin starter/stdin-limit` to check standard
+Use `jihoop test starter/stdin starter/stdin_limit` to check standard
 input, end of file and the UTF-8 byte limit.
 
 To check the Jihoop theme in Chromium, install `playwright-core` under
-`out/browser` and run `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jbuild test browser/theme`.
+`out/browser` and run `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme`.
 
 Folio is distributed under [Apache-2.0](LICENSE). The browser WASI worker
 and highlighting code adapt the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4/site).

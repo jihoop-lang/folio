@@ -1,0 +1,31 @@
+// A client launched by folio serve. The port exists only for this test.
+import std.task { context, getenv, read, write, capture }
+import std.testing { expect, expect_equal }
+import std.text { starts_with, ends_with, contains }
+
+fn main(argc: i64, argv: **u8) -> i64 {
+    let ctx = context(argc, argv)
+    ctx.timeout_ms = 3000
+    let url = getenv(ctx, "FOLIO_URL")
+    expect(starts_with(url, "http://127.0.0.1:") && ends_with(url, "/"))
+    let dir = format(ctx.mem, f"{ctx.tmp}/preview")
+    if ctx.args.len > 0 {
+        let words: [3]str = ["한 글", "", "$HOME"]
+        expect_equal(ctx.args, words[..])
+        let file = read(ctx, format(ctx.mem, f"{dir}/folio.toml"))
+        expect_equal(capture(ctx, ["curl", "--noproxy", "*", "-fsS", format(ctx.mem, f"{url}folio.toml")]), file)
+        write(ctx, format(ctx.mem, f"{ctx.tmp}/url"), url)
+        return 9
+    }
+    let moved = capture(ctx, ["curl", "--noproxy", "*", "-fsSI", format(ctx.mem, f"{url}boolean?lang=en")])
+    expect(contains(moved, "301 Moved Permanently") && contains(moved, "Location: /boolean/?lang=en\r\n"))
+    let html = read(ctx, format(ctx.mem, f"{dir}/dist/index.html"))
+    expect(!contains(html, "/__folio_revision"))
+    expect_equal(capture(ctx, ["curl", "--noproxy", "*", "-fsS", url]), html)
+    let lesson = capture(ctx, ["curl", "--noproxy", "*", "-fsS", format(ctx.mem, f"{url}boolean/?lang=en")])
+    expect_equal(lesson, read(ctx, format(ctx.mem, f"{dir}/dist/boolean/index.html")))
+    let font: str = "folio/katex/fonts/KaTeX_Main-Regular.woff2"
+    let bytes = capture(ctx, ["curl", "--noproxy", "*", "-fsS", format(ctx.mem, f"{url}{font}")])
+    expect_equal(bytes, read(ctx, format(ctx.mem, f"{dir}/dist/{font}")))
+    0
+}

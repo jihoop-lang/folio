@@ -69,7 +69,10 @@ fn resolve_url(page: *Page, url: *u8, line: i64) -> *u8 {
         var name = url + 3
         if page.book != site.books && starts(name, "../") { name = name + 3 }
         if site.library != null && ends(name, ".jhp") {
-            let module = lookup(page.book, name)
+            var module = lookup(page.book, name)
+            if module == null && site.library_strip[0] != 0 {
+                module = lookup(page.book, join(a, site.library_strip, name))
+            }
             if module != null && module.module { return join(a, page.up, module.url) }
         }
         if site.repository == null { return join(a, page.up, url) }

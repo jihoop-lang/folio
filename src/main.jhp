@@ -124,10 +124,12 @@ fn generate(site: *Site) {
 }
 
 include "preview.jhp"
+include "verify.jhp"
 
 fn usage(fd: i64) {
     put(fd, "Usage: folio init [DIR]\n")
     put(fd, "       folio build [folio.toml] [--out DIR] [--runtime DIR] [--release VERSION]\n")
+    put(fd, "       folio verify [folio.toml] [--out DIR] [--strict]\n")
     put(fd, "       folio dev [folio.toml] [same options]\n")
     put(fd, "       folio serve DIR [-- COMMAND [ARG ...]]\n")
     put(fd, "       folio --version\n")
@@ -151,20 +153,24 @@ fn main(argc: i64, argv: **u8) -> i64 {
         return 0
     }
     let dev = equal(argv[1], "dev")
-    if !dev && !equal(argv[1], "build") { usage(2); return 2 }
+    let verify = equal(argv[1], "verify")
+    if !dev && !verify && !equal(argv[1], "build") { usage(2); return 2 }
     var i = 2
     var path: *u8 = "folio.toml"
     if i < argc && argv[i][0] != '-' { path = argv[i]; i += 1 }
     let site = read_config(a, path)
+    var strict = false
     while i < argc {
+        if verify && equal(argv[i], "--strict") && !strict { strict = true; i += 1; continue }
         if i + 1 >= argc { usage(2); return 2 }
         let value = argv[i + 1]
         if equal(argv[i], "--out") { site.output = value }
-        else if equal(argv[i], "--runtime") { site.runtime = value }
-        else if equal(argv[i], "--release") { site.release = value }
+        else if !verify && equal(argv[i], "--runtime") { site.runtime = value }
+        else if !verify && equal(argv[i], "--release") { site.release = value }
         else { usage(2); return 2 }
         i += 2
     }
+    if verify { verify_site(site, strict); release(a); return 0 }
     generate(site)
     if dev { preview(site, argc, argv) }
     release(a)

@@ -52,5 +52,5 @@ Add `docs/ko/README.md` before enabling Korean. [Design a site →](layout.md)
 
 - [API reference](reference.md) Turn public Jihoop declarations into a searchable reference.
 - [Troubleshooting](troubleshooting.md) Repair chapter order and missing translations.
-- [jbuild](https://jihoop-lang.github.io/jbuild/) Build Folio and inspect the test plan.
+- [Jihoop](https://jihoop-lang.github.io/jihoop/docs/) Build Folio and inspect its tests.
 - [GitHub ↗](https://github.com/jihoop-lang/folio) Browse the Folio source, examples and test plan.

@@ -1,0 +1,79 @@
+import "../testing/sites.jhp" *
+
+fn invalid(ctx: *Context, source: str, diagnostic: str) {
+    book(ctx)
+    replace_file(ctx, "docs/tables.md", source)
+    expect_command(ctx, [binary(ctx), "build", "folio.toml"], 1, exact(""), includes(diagnostic))
+}
+
+// Require a title at the beginning
+pub fn test_heading(ctx: *Context) {
+    invalid(ctx, "title\n", "start a page")
+}
+
+// Reject a second top-level heading
+pub fn test_duplicate(ctx: *Context) {
+    invalid(ctx, "# Title\n# second", "one # Title")
+}
+
+// Check the executable code block mode
+pub fn test_mode(ctx: *Context) {
+    invalid(ctx, "# Title\n```jihoop exec\n```", "run or jihoop check")
+}
+
+// Checks never consume standard input
+pub fn test_stdin_check(ctx: *Context) {
+    invalid(ctx, `# Title
+~~~jihoop check stdin
+~~~`, "use stdin once")
+}
+
+// Reject repeated input flags
+pub fn test_stdin_repeat(ctx: *Context) {
+    invalid(ctx, `# Title
+~~~jihoop run stdin stdin
+~~~`, "use stdin once")
+}
+
+// Retain exactly one project per exercise
+pub fn test_project_repeat(ctx: *Context) {
+    invalid(ctx, `# Title
+~~~jihoop run project=one project=two
+~~~`, "expected project=NAME")
+}
+
+// Detect an unterminated code fence
+pub fn test_fence(ctx: *Context) {
+    invalid(ctx, "# Title\n~~~js", "unclosed code fence")
+}
+
+// Detect unterminated display math
+pub fn test_math(ctx: *Context) {
+    invalid(ctx, "# Title\n$$\nxyz", "unclosed display math")
+}
+
+// Match the number of columns in each row
+pub fn test_columns(ctx: *Context) {
+    invalid(ctx, `# Title
+| a | b |
+| --- | --- |
+| c |`, "table columns")
+}
+
+// Report a broken local page link
+pub fn test_missing(ctx: *Context) {
+    invalid(ctx, `# Title
+[unknown](bad.md)`, "unknown page")
+}
+
+// Reject a mixed-case JavaScript URL
+pub fn test_javascript(ctx: *Context) {
+    invalid(ctx, `# Title
+[link](JavaScript:alert(1))`, "unsupported link")
+}
+
+// Reject a data URL in an image
+pub fn test_data(ctx: *Context) {
+    invalid(ctx, `# Title
+![image](data:text/html,html)`, "unsupported link")
+}

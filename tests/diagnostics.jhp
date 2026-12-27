@@ -1,0 +1,42 @@
+import "../testing/sites.jhp" *
+
+fn invalid(ctx: *Context, message: str) {
+    expect_command(ctx, [binary(ctx), "build", "folio.toml"], 1, AnyOutput, includes(message))
+}
+
+// Reject a public directory link before copying its target into the site
+pub fn test_asset_link(ctx: *Context) {
+    book(ctx)
+    node(ctx, ["-e", `require("node:fs").symlinkSync(require("node:path").resolve("docs"), "images/link", "junction")`])
+    invalid(ctx, "cannot open asset without following links")
+    expect(!exists(ctx, "dist/link/README.md"))
+}
+
+// Show usage on an unknown build option
+pub fn test_option(ctx: *Context) {
+    book(ctx)
+    expect_command(ctx, [binary(ctx), "build", "folio.toml", "--unknown", "option"], 2, AnyOutput, includes("Usage"))
+}
+
+// Reject a zero byte in Markdown
+pub fn test_nul(ctx: *Context) {
+    book(ctx)
+    replace_file(ctx, "docs/tables.md", "# Title\0")
+    invalid(ctx, "unexpected zero byte")
+}
+
+// Reject an unknown template slot
+pub fn test_slot(ctx: *Context) {
+    book(ctx)
+    remove(ctx, "docs/tables.md")
+    replace_file(ctx, "links.html", "{{missing}}")
+    invalid(ctx, "unknown template slot")
+}
+
+// Bound recursive partial expansion
+pub fn test_cycle(ctx: *Context) {
+    book(ctx)
+    remove(ctx, "docs/tables.md")
+    replace_file(ctx, "links.html", "{{> links.html}}")
+    invalid(ctx, "too many nested partials")
+}

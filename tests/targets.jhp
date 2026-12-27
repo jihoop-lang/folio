@@ -1,0 +1,10 @@
+import "../testing/sites.jhp" *
+
+// Compile the preview server and verify the executable format
+pub fn test_cross(ctx: *Context) {
+    for target in ["x86_64-linux", "aarch64-linux", "aarch64-macos", "x86_64-windows"] {
+        let path = format(ctx.mem, f"{ctx.tmp}/image")
+        jihoop(ctx, ["build", "--offline", "-O3", "--target", target, "src/main.jhp", "-o", path])
+        expect_image(path, str(target))
+    }
+}

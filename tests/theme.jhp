@@ -1,0 +1,38 @@
+import "../testing/sites.jhp" *
+
+// Render both homepages, resolve assets and return to localized sections
+pub fn test_bilingual(ctx: *Context) {
+    let dir = format(ctx.mem, f"{ctx.tmp}/site")
+    cli(ctx, ["build", "--out", dir]);
+    cd(ctx, dir)
+    for name in ["lake.webp", "site.css", "site.js", "rabbit.svg", "letters.woff2"] {
+        expect(exists(ctx, format(ctx.mem, f"jihoop/{name}")))
+    }
+    for lang in ["", "ko/"] {
+        let home = read(ctx, format(ctx.mem, f"{lang}index.html"))
+        let chapter = read(ctx, format(ctx.mem, f"{lang}writing/index.html"))
+        let section = if str(lang) == "" { "examples" } else { "예제" }
+        let path = if str(lang) == "" { "./" } else { "../" }
+        expect(contains(home, `class="folio home"`) && !contains(home, `class="folio-menu"`))
+        expect(contains(home, format(ctx.mem, f"href=\"{path}jihoop/site.css\"")))
+        expect(count(home, "<section>") == 7 && count(home, "</section>") == 7)
+        expect(contains(chapter, format(ctx.mem, f"href=\"../#{section}\"")))
+        expect(contains(chapter, `class="folio-menu"`) && !contains(chapter, "<section>"))
+        expect(contains(chapter, format(ctx.mem, f"docs/{lang}writing.md")))
+        let base = if str(lang) == "" { "." } else { "ko" }
+        var row = records(ctx, str(base))
+        var n = 0
+        while row != null { n += 1; row = row.next }
+        expect(n > 7)
+    }
+}
+
+// Keep a separate root homepage and custom chapter layout with a theme
+pub fn test_prefix(ctx: *Context) {
+    book(ctx)
+    plus(ctx, "folio.toml", "theme = \"jihoop\"\n")
+    cli(ctx, ["build", "--out", "themed"]);
+    expect(contains(read(ctx, "themed/index.html"), `href="book/"`))
+    expect(contains(read(ctx, "themed/book/ko/index.html"), `href="../../jihoop/site.css"`))
+    expect(contains(read(ctx, "themed/book/ko/첫장/index.html"), "원문 https://example.org/blob/main/docs/ko/첫장.md"))
+}

@@ -1,0 +1,29 @@
+import std.ci { Context, cd, jihoop, test, build, run }
+import std.testing { fail }
+import "project.jhp" { project }
+import std.release { packages }
+
+// Exercise the static starter first, then check the interactive worker and templates.
+pub fn ci(ctx: *Context) {
+    test(ctx, "-O0")
+    jihoop(ctx, ["build", "playground", "--offline"])
+    jihoop(ctx, ["test", "--offline", "runtime_errors/worker"])
+    test(ctx, "-O3")
+}
+
+// Build, typeset and verify this manual or a caller's absolute project directory.
+pub fn pages(ctx: *Context) {
+    if ctx.args.len > 1 { fail("usage: jihoop ci pages [-- PROJECT]") }
+    build(ctx)
+    let folio = format(ctx.mem, f"{ctx.root}/out/folio")
+    let typeset = format(ctx.mem, f"{ctx.root}/runtime/typeset.cjs")
+    if ctx.args.len == 1 { cd(ctx, ctx.args[0]) }
+    run(ctx, [folio, "build", "--out", "out/site"])
+    run(ctx, ["node", typeset, "out/site"])
+    run(ctx, [folio, "verify", "--out", "out/site"])
+}
+
+// Assemble and verify the native downloads for a version tag.
+pub fn release(ctx: *Context) {
+    packages(ctx, project(), ["x86_64-linux", "aarch64-linux", "aarch64-macos", "x86_64-windows"])
+}

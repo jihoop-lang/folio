@@ -1,0 +1,10 @@
+import "../testing/sites.jhp" *
+
+// Check responsive navigation, keyboard tabs, search and translated deep links
+pub fn test_theme(ctx: *Context) {
+    let dir = format(ctx.mem, f"{ctx.tmp}/site")
+    cli(ctx, ["build", "--out", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 120000
+    run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/theme.cjs"])
+}

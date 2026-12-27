@@ -1,0 +1,58 @@
+import "../testing/sites.jhp" *
+
+// Escape the site title and copy visible public assets byte for byte
+pub fn test_home(ctx: *Context) {
+    sample(ctx)
+    expect_equal(read(ctx, "web/index.html"), `<a href="book/">A &amp; B</a>`)
+    expect_equal(read(ctx, "web/plot.png"), "test\0bytes")
+    expect(!exists(ctx, "web/.ignored") && !exists(ctx, "web/lib.json"))
+}
+
+// Link only translated chapters and preserve Korean anchors and release links
+pub fn test_language(ctx: *Context) {
+    sample(ctx)
+    let en = read(ctx, "web/book/index.html")
+    expect(contains(en, `hreflang="ko" href="../book/ko/"`) && !contains(en, "data-mode"))
+    let ko = read(ctx, "web/book/ko/첫장/index.html")
+    expect(!contains(ko, `hreflang="en"`))
+    has(ko, [`id="이름-둘"`, "원문 https://example.org/blob/main/docs/ko/첫장.md v7.3"])
+}
+
+// Render escaped tables, repeated headings, lists, math and literal fences
+pub fn test_markdown(ctx: *Context) {
+    sample(ctx)
+    let table = read(ctx, "web/book/tables/index.html")
+    has(table, [`id="content-1"`, `id="heading-1"`, `href="../#lessons"`,
+        `href="../api/core/util/item/"`, `src="../../plot.png" alt="A &amp; B"`, `class="center"`,
+        `class="right"`, "<strong>bold</strong>", "<em>italic</em>", "<code>$inline$</code> and $5",
+        "<code>a | b</code>", ">a | b</td>", "<blockquote><p>&lt;unsafe&gt; &amp; stuff",
+        "<ol>", "<li>Example spread over lines.</li>", `data-display="true">x &lt; y`, "```\n$plain$",
+        "Source https://example.org/blob/main/docs/tables.md v7.3",
+        "<code class=\"language-diagram\">input --&gt; &lt;value&gt; &amp; name\n</code>",
+        `aria-label="Heading · Table 1"`, `aria-label="Heading · Table 2"`])
+    expect(count(table, `class="folio-math"`) == 1 && !contains(table, "data-mode"))
+}
+
+// Link declarations, proofs, source lines and public re-exports
+pub fn test_api(ctx: *Context) {
+    sample(ctx)
+    let api = read(ctx, "web/book/ko/api/core/util/item/index.html")
+    has(api, [`href="../../../../api/core/bool/"`, "@core/util/item.jhp", `id="yes"`,
+        `href="https://example.org/blob/main/lib/core/util/item.jhp#L3"`, "A proof.",
+        "Path(Bool, true, true)</code>", "import &quot;@core/util/item.jhp&quot; *",
+        `<details class="folio-imports">`, "<code>{ keep }</code>", `data-sections="coreutilitemjhp yes"`])
+    expect(!contains(api, "{ refl }"))
+    expect(contains(read(ctx, "web/book/api/core/bool/index.html"), "keep.{u}[T: Type.{u}](x: T) -&gt; T</code>"))
+    let interface = read(ctx, "web/book/api/core/mod/index.html")
+    has(interface, [`<details class="folio-imports" open>`, "The public interface.",
+        "<code>as item</code>", "<code>{ keep as identity, }</code>"])
+    expect_equal(count(interface, "<code>pub</code>"), 2)
+}
+
+// Index code blocks, aliases and declaration comments
+pub fn test_search(ctx: *Context) {
+    sample(ctx)
+    indexed(ctx, "web/book", "url", "tables/#", "input --> <value> & name")
+    indexed(ctx, "web/book", "page", "@core/mod.jhp", "keep as identity")
+    indexed(ctx, "web/book", "url", "api/core/util/item/#yes", "A proof.")
+}

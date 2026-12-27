@@ -18,6 +18,7 @@ struct Site {
     release: *u8
     playground: *u8
     library: *u8
+    library_strip: *u8
     books: *Book
 }
 
@@ -75,6 +76,17 @@ fn setting(site: *Site, key: *u8, value: *u8, line: i64) {
     else if equal(key, "content") { site.content = at(a, site.dir, value) }
     else if equal(key, "output") { site.output = at(a, site.dir, value) }
     else if equal(key, "library") { site.library = at(a, site.dir, value) }
+    else if equal(key, "library_strip") {
+        var start = 0
+        while value[start] != 0 {
+            let end = find(value, start, "/")
+            if end < 0 || !identifier(substring(a, value + start, end - start)) {
+                fail_at(site.config, line, "library_strip needs directory components ending in /")
+            }
+            start = end + 1
+        }
+        site.library_strip = value
+    }
     else if equal(key, "public") { site.public_dir = at(a, site.dir, value) }
     else if equal(key, "prefix") {
         if !identifier(value) { fail_at(site.config, line, "prefix must be a single path component") }
@@ -110,6 +122,7 @@ fn read_config(a: *Arena, path: *u8) -> *Site {
     site.content = at(a, site.dir, "docs")
     site.output = at(a, site.dir, "dist")
     site.prefix = ""
+    site.library_strip = ""
     site.title = "Folio"
     site.languages = "en"
     site.release = ""
@@ -142,7 +155,23 @@ fn read_config(a: *Arena, path: *u8) -> *Site {
         setting(site, key, substring(a, rest + 1, j - 1), n)
     }
     if site.home != null && site.prefix[0] == 0 { fail_at(path, 0, "a home template needs a docs prefix") }
+    if site.library_strip[0] != 0 && site.library == null {
+        fail_at(path, 0, "library_strip needs a library")
+    }
     return site
+}
+
+// A staged library may have an import prefix absent from the real source tree.
+fn repository_file(page: *Page) -> *u8 {
+    let site = page.book.site
+    if page.module {
+        if starts(page.filename, site.library_strip) { return page.filename + length(site.library_strip) }
+        return page.filename
+    }
+    let a = site.a
+    var base = basename(a, site.content)
+    if page.book != site.books { base = at(a, base, page.book.lang) }
+    at(a, base, page.filename)
 }
 
 fn lookup(book: *Book, filename: *u8) -> *Page {

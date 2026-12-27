@@ -1,0 +1,122 @@
+import "../testing/sites.jhp" *
+
+import "../src/declarations.jhp" { declaration_lines }
+
+fn check_names(ctx: *Context, title: str, expected: []str) {
+    var row = records(ctx, "dist")
+    var count = 0
+    while row != null {
+        if field(row, "page") == title {
+            expect_equal(field(row, "heading"), expected[count])
+            count += 1
+        }
+        row = row.next
+    }
+    expect_equal(count, expected.len)
+}
+
+// Link grouped, dotted, renamed, private and external imports
+pub fn test_imports(ctx: *Context) {
+    let api = library(ctx)
+    for file in ["base/mod", "base/id", "base/data/bit"] {
+        expect_equal(count(api, format(ctx.mem, f"href=\"../../../api/{file}/\"")), 2)
+    }
+    has(api, ["<code>as bits</code>", "<code>{ id as keep }</code>", "<code>@external/<wbr>io.jhp</code>"])
+}
+
+// Show public modules and signatures with correct source positions
+pub fn test_signatures(ctx: *Context) {
+    let api = library(ctx)
+    has(api, ["pub module Choice.{u}[A: Type.{u}](\n    x: A)</code>",
+        "pub module On = Choice(true)</code>", "if b { A } else { B }</code>", "leaf: Tree", "bare: Forest"])
+    expect(!contains(api, "if b { x }"))
+    var n = 0
+    for line in lines(read(ctx, "lib/app/mod.jhp")) {
+        n += 1
+        if line == "    pub def value : A { secret }" {
+            expect(contains(api, format(ctx.mem, f"lib/app/mod.jhp#L{n}\"")))
+            return
+        }
+    }
+    fail("missing public value")
+}
+
+// Stop at an expression body while keeping parameter defaults, equalities and later declarations
+pub fn test_expressions(ctx: *Context) {
+    library(ctx);
+    let source = "lib/app/functions.jhp"
+    write(ctx, source, `pub type Selector = Head | Other
+pub fn identity(comptime T: type = i64, x: T) -> T = x
+pub fn plus(n) =
+    n + 1234567
+pub fn answer() /* = /* nested */ */ -> i64 = 42
+pub theorem same : true == true by { refl }
+pub fn head() -> Selector = Head`)
+    jihoop(ctx, ["check", "--offline", "--lib", source])
+    cli(ctx, ["build"]);
+    let api = read(ctx, "dist/api/app/functions/index.html")
+    let signatures = ["pub type Selector = Head | Other",
+        "pub fn identity(comptime T: type = i64, x: T) -&gt; T", "pub fn plus(n)",
+        "pub fn answer() /* = /* nested */ */ -&gt; i64", "pub theorem same : true == true",
+        "pub fn head() -&gt; Selector"]
+    var index = 0
+    for entry in split(api, `<pre class="folio-signature"><code>`) {
+        if index > 0 {
+            var signature = split(entry, "</code>")
+            expect_equal(next(&signature) |> value_or(""), str(signatures[index - 1]))
+        }
+        index += 1
+    }
+    expect_equal(index, signatures.len + 1)
+    check_names(ctx, "@app/functions.jhp", ["@app/functions.jhp", "Selector", "identity", "plus", "answer", "same", "head"])
+    expect(!contains(read(ctx, "dist/search.json"), "1234567") && contains(api, "functions.jhp#L7"))
+}
+
+// Match the manual checker's public declarations to the generated source links
+pub fn test_lines(ctx: *Context) {
+    let api = library(ctx)
+    let expected = [11, 15, 17, 18, 22, 23, 24, 36, 37, 42, 43]
+    let rows = declaration_lines(ctx.mem, read(ctx, "lib/app/mod.jhp"))
+    expect_equal(rows, expected[..])
+    var rest = api
+    for line in rows {
+        let token = format(ctx.mem, f"lib/app/mod.jhp#L{line}\"")
+        let pos = index_of(rest, token) |> value_or(-1)
+        expect(pos >= 0)
+        rest = str(rest[pos + token.len..])
+    }
+    expect_equal(count(api, "lib/app/mod.jhp#L"), expected.len)
+    let solver: str = `pub module Solver { // }
+    pub const label = "\"}"
+    pub theorem proof : Unit { unit }
+}
+pub module S=Solver
+module Local {
+    pub const privateName = 1
+}
+`
+    let exports = [1, 2, 3, 5]
+    expect_equal(declaration_lines(ctx.mem, solver), exports[..])
+}
+
+// Order nested public names and exclude comments, literals and private declarations
+pub fn test_symbols(ctx: *Context) {
+    let api = library(ctx)
+    check_names(ctx, "@app/mod.jhp", ["@app/mod.jhp", "Choice", "Choice.value", "On", "Nested",
+        "Nested.More", "Nested.More.Box", "Nested.More.Tag", "Tree", "Forest", "final", "selectValue"])
+    indexed(ctx, "dist", "heading", "@app/mod.jhp", "lateName")
+    indexed(ctx, "dist", "heading", "@app/mod.jhp", "as bits")
+    indexed(ctx, "dist", "heading", "Choice.value", "A public member.")
+    var row = records(ctx, "dist")
+    while row != null {
+        if field(row, "page") == "@app/mod.jhp" {
+            let content = field(row, "text")
+            if field(row, "heading") == "selectValue" { expect(!contains(content, "lateName")) }
+            if field(row, "heading") == "@app/mod.jhp" { expect(!contains(content, "privateAlias")) }
+            for hidden in ["secret", "privateConstant", "commented", "literal", "helper", "Unlisted"] {
+                expect(!contains(api, str(hidden)) && !contains(content, str(hidden)))
+            }
+        }
+        row = row.next
+    }
+}

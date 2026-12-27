@@ -1,12 +1,13 @@
 # 설명서 만들고 미리 보기
 
 Folio 0.3.0은 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS, Windows x64에서
-동작합니다. jpm이 있으면 `notes`가 없는 디렉터리에서 다음 명령을 실행하세요.
+동작합니다. 최신 `main` 브랜치에서 빌드한 Jihoop과 Git을 준비한 뒤 `notes`가 없는
+디렉터리에서 다음 명령을 실행하세요.
 직접 설치하려면 [릴리스](https://github.com/jihoop-lang/folio/releases)의 압축을 풀고
 `runtime/`은 `bin/`과 나란히 둡니다. `bin/`을 `PATH`에 추가하고 `folio init notes`부터 실행하세요.
 
 ```sh
-jpm install folio
+jihoop install folio
 folio init notes
 folio dev notes/folio.toml
 ```
