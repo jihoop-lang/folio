@@ -2,7 +2,7 @@
 
 [Manual](https://jihoop-lang.github.io/folio/) · [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
-[한국어](README.ko.md) · [Read the jihoop manual](https://jihoop-lang.github.io/jihoop/docs/) · [Try a program and proof](https://jihoop-lang.github.io/jihoop/docs/start/)
+[Korean](README.ko.md) · [Read the jihoop manual](https://jihoop-lang.github.io/jihoop/docs/) · [Try a program and proof](https://jihoop-lang.github.io/jihoop/docs/start/)
 
 Folio turns a directory of Markdown files into a static site. The parser,
 link resolver, template engine, search indexer and library reference generator
@@ -234,7 +234,7 @@ show the template slots in context.
 - `{{site}}`, `{{title}}`, `{{group}}`, `{{filename}}`, `{{lang}}` and
   `{{version}}` are HTML-escaped values.
 - `{{> footer.html}}` expands a partial relative to its containing template.
-  `{{if ko 목차|Contents}}` chooses localized text.
+  `{{if ko KO|EN}}` displays the language code.
 
 ### Library reference
 

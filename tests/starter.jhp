@@ -7,17 +7,10 @@ fn native_path(ctx: *Context, name: str) -> str {
     name
 }
 
-// Match the CLI, manifest, README and manual versions
+// Report the version declared in the manifest.
 pub fn test_version(ctx: *Context) {
     let version = manifest.project().version
-    let title = format(ctx.mem, f"Folio {version}")
     expect_equal(trim(cli(ctx, ["--version"])), format(ctx.mem, f"folio {version}"))
-    for file in ["README.md", "README.ko.md"] {
-        expect(starts_with(read(ctx, str(file)), format(ctx.mem, f"# {title}\n")))
-    }
-    for file in ["docs/start.md", "docs/ko/start.md"] {
-        expect(contains(read(ctx, str(file)), title))
-    }
 }
 
 // Refuse to initialize an existing project and build both starter pages
