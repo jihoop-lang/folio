@@ -1,4 +1,4 @@
-# Folio 0.4.0
+# Folio 0.4.1
 
 [사용 설명서](https://jihoop-lang.github.io/folio/ko/) · [Jihoop 프로젝트](https://jihoop-lang.github.io/ko/) · [기여 안내](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.ko.md)
 
@@ -11,7 +11,7 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 
 ## 첫 사이트 만들기
 
-Git과 [Jihoop 0.20.1 이상](https://jihoop-lang.github.io/jihoop/#install)을
+Git과 [Jihoop 0.21.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
 준비하고 `jihoop install folio`를 실행하세요.
 `jihoop install https://github.com/jihoop-lang/folio.git`처럼 URL을 지정해도
 명령과 템플릿, 테마, 정적 파일을 함께 설치합니다.
@@ -126,7 +126,7 @@ Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 
 실행할 때마다 처음부터 읽고 초기화하면 비워집니다. `project=demo`와
 함께 쓸 수도 있습니다.
 
-Folio 0.4.0에서는 독자가 실행 버튼을 누를 때 [직접 만든 편집기](docs/ko/writing.md#표준-입력)에서
+Folio 0.4.1에서는 독자가 실행 버튼을 누를 때 [직접 만든 편집기](docs/ko/writing.md#표준-입력)에서
 `{mode: "run", source, stdin: "42\n"}`를 보낼 수 있습니다. 이 문자열은 실행하는
 프로그램만 받습니다. 워커는 한 번에 UTF-8로 최대 64 KiB까지 받고 줄바꿈을
 덧붙이지 않습니다. 읽지 않은 입력은 실행이 끝나면 사라집니다. 입력을 생략하거나
@@ -162,7 +162,7 @@ Jihoop 0.19.0 이상을 쓸 때 레이아웃의 `<html>` 태그에 `data-runtime
 
 ## Jihoop 프로젝트 사이트
 
-Folio 0.4.0에는 [이 설정](folio.toml)에서 쓰는 테마가 포함됩니다.
+Folio 0.4.1에는 [이 설정](folio.toml)에서 쓰는 테마가 포함됩니다.
 `theme = "jihoop"`은 언어별 첫 화면과 각 장에 프로젝트 디자인을 적용합니다.
 원문 링크에는 `repository`가 필요합니다. 기본 프로젝트에서 생성한 `layout` 설정은
 장의 템플릿을 덮어쓰므로 테마를 쓰려면 해당 줄을 지우세요. 테마를 지정하지

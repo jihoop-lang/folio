@@ -1,7 +1,7 @@
 # 설명서 만들고 미리 보기
 
-Folio 0.4.0은 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS, Windows x64에서
-동작합니다. Git과 [Jihoop 0.20.1 이상](https://jihoop-lang.github.io/jihoop/#install)을
+Folio 0.4.1은 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS, Windows x64에서
+동작합니다. Git과 [Jihoop 0.21.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
 준비한 뒤 `notes`가 없는
 디렉터리에서 다음 명령을 실행하세요.
 직접 설치하려면 [릴리스](https://github.com/jihoop-lang/folio/releases)의 압축을 풀고
