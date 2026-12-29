@@ -1,4 +1,4 @@
-# Folio 0.4.2
+# Folio 0.5.0
 
 [Manual](https://jihoop-lang.github.io/folio/) · [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 
@@ -131,7 +131,7 @@ Write `jihoop run stdin` on the opening fence to add a **Program input**
 box. Run reads the current text from the beginning. Reset clears the box.
 This also works with `project=demo`.
 
-In Folio 0.4.2 a [custom editor](docs/writing.md#standard-input) can send
+A [custom editor](docs/writing.md#standard-input) can send
 `{mode: "run", source, stdin: "42\n"}` when the reader presses Run.
 Only the program receives this text. The worker accepts up to 64 KiB of
 UTF-8 per run, adds no newline and discards unread input. Missing or empty
@@ -204,7 +204,7 @@ with `/` or Ctrl+K. Built-in controls have English and Korean labels.
 
 ### Jihoop project sites
 
-Folio 0.4.2 includes the theme used by [this configuration](folio.toml).
+Folio includes the theme used by [this configuration](folio.toml).
 The bundled `jihoop` theme needs a `repository` URL for the page source link.
 Its [overview](docs/README.md) uses a title, introduction and two links
 in a list, then three level-two sections for guide cards, examples and

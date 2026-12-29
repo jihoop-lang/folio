@@ -47,7 +47,7 @@ println(read_int())
 ```
 ~~~~
 
-Folio 0.4.2 lets a custom editor send text to the program when a reader
+A custom editor can send text to the program when a reader
 presses Run. On a page at the site root, load `folio/jihoop.js` and use
 the playground bundle from Jihoop 0.26.0. Give the button, text area and output
 element the IDs `run`, `input` and `output`.

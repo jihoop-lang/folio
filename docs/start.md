@@ -1,6 +1,6 @@
 # Build and preview a manual
 
-Folio 0.4.2 runs on Linux x86-64 and AArch64, macOS on Apple Silicon and
+Folio 0.5.0 runs on Linux x86-64 and AArch64, macOS on Apple Silicon and
 Windows x64. With Git and [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install),
 run these commands where
 `notes` does not exist. To install manually, unpack a

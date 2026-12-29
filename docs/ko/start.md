@@ -1,6 +1,6 @@
 # 설명서 만들고 미리 보기
 
-Folio 0.4.2은 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS, Windows x64에서
+Folio 0.5.0은 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS, Windows x64에서
 동작합니다. Git과 [Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
 준비한 뒤 `notes`가 없는
 디렉터리에서 다음 명령을 실행하세요.
