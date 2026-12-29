@@ -310,6 +310,35 @@
     }
     return (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '')
   }
+  // Compatibility letters (ㄱ) and conjoining jamo (ᄀ) share an initial.
+  // Keep single keystrokes and literal code on the ordinary search path.
+  function initialKey(term) {
+    const key = term.normalize('NFKD')
+    return /^[\u1100-\u1112]{2,}$/.test(key) ? key : null
+  }
+  function initials(title) {
+    if (!/[가-힣]/.test(title)) return ''
+    return title.replace(/\s+/g, '').replace(/[가-힣]/g, ch => ch.normalize('NFD')[0])
+  }
+  function matchTerms(e, terms, keys) {
+    let score = 1
+    for (let i = 0; i < terms.length; i++) {
+      const key = keys[i]
+      if (key) {
+        // A whole heading ranks above a prefix or chapter match and
+        // below an exact literal heading. Cache initials on first use.
+        const h = e.headingInitials ??= initials(e.heading)
+        if (h.includes(key)) {
+          score = Math.max(score, h === key ? 5 : h.startsWith(key) ? 4 : 3)
+          continue
+        }
+        const p = e.pageInitials ??= initials(e.page)
+        if (p.includes(key)) continue
+      }
+      if (!e.content.includes(terms[i])) return 0
+    }
+    return score
+  }
   function search() {
     if (!entries) return
     const query = input.value.normalize().trim().toLowerCase()
@@ -320,13 +349,15 @@
       message.textContent = t('Search by topic, code or theorem name.', '주제, 코드 또는 정리 이름을 입력하세요.')
       return
     }
+    const keys = terms.map(initialKey)
     const matches = []
     for (const e of entries) {
-      if (!terms.every(term => e.content.includes(term))) continue
+      const initialScore = matchTerms(e, terms, keys)
+      if (!initialScore) continue
       const h = e.heading.toLowerCase()
       const score = h === query ? 6 : h.startsWith(query) ? 5 : h.includes(query) ? 4
         : e.page.toLowerCase().includes(query) ? 3 : e.content.includes(query) ? 2 : 1
-      matches.push({e, score})
+      matches.push({e, score: Math.max(score, initialScore)})
     }
     matches.sort((a, b) => b.score - a.score)
     message.textContent = matches.length > 50 ? t('First 50 of ' + matches.length + ' results', matches.length + '개 중 처음 50개')

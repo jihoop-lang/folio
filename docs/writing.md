@@ -97,6 +97,9 @@ Search results keep operators and pointer types such as `*u8` intact in
 both inline code and code blocks. You can search for link labels and
 image descriptions. Link destinations and decorative images are omitted.
 Korean text matches whether you type a syllable or its component jamo.
+For a Korean chapter or section title, you can also type two or more
+initial consonants without spaces. For example, `ㅇㅇㄱㅇㄷ` finds
+`언어 가이드`. Add a word or a code fragment to narrow the results.
 Browsers with `Intl.Segmenter` keep joined emoji and letters with combining
 marks together at both ends of a snippet.
 

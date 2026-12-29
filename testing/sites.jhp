@@ -177,6 +177,9 @@ $\alpha$
     let long = format(ctx.mem, f"{math}\n## Long\n\n{dotted} $\\beta_2$.\n")
     write(ctx, "docs/formulas.md", long)
     write(ctx, "docs/ko/formulas.md", long)
+    let titles = "# 자료 구조\n\n## 구조 바꾸기\n\nrebuild\n\n## 구조\n\n쌍꺼풀 ㄱㅈ\n\n## 사례\n\n## ㅅㄹ\n"
+    write(ctx, "docs/titles.md", titles)
+    write(ctx, "docs/ko/titles.md", titles)
     cli(ctx, ["build", "--out", "web"]);
 }
 
