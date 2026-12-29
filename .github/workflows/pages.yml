@@ -26,7 +26,7 @@ jobs:
         if: github.repository != 'jihoop-lang/folio'
         with:
           repository: jihoop-lang/folio
-          ref: 0a30eae2a3f6019abc9879c280b8cec179f553a5 # Folio for Jihoop 0.26.0
+          ref: ea3b85bc9759fb4969d5be8ca2017ab3b9a9af7f # Folio for Jihoop 0.26.0
           path: out/tools/folio
           persist-credentials: false
       - name: Check this revision of Folio's own manual
