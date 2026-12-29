@@ -2,6 +2,20 @@
 
 `library = "../lib"`로 설정하고 언어별로 `api.md`를 추가합니다. 라이브러리 루트에 패키지별 디렉터리를 두세요. `lib/std/io.jhp`는 `api/std/io/`에서 볼 수 있습니다. 가져온 모듈, 별칭과 선택한 이름이 표시됩니다. `pub`은 다시 공개한 항목입니다.
 
+선언 옆의 **import 복사**를 누르면 해당 이름만 가져오는 코드를 복사합니다.
+예를 들어 `std.path`와 `std.text`는 모두 `join`을 공개합니다. 이미
+`std.path`를 통째로 가져왔다면 `std.text`에서 `trim`만 가져와
+`join`을 두 번 선언하는 문제를 피할 수 있습니다.
+
+```jihoop run
+import "@std/path.jhp" *
+import "@std/text.jhp" { trim }
+println(trim("  hello  "))
+```
+
+`Choice.value`처럼 모듈에 속한 멤버의 경우 `Choice`를 가져오는 코드를
+복사합니다. 호출할 때는 `Choice.value`처럼 전체 이름을 쓰세요.
+
 문서와 검색 색인에는 정리의 명제만 표시합니다. 예를 들어
 `pub theorem same : true == true by refl`은
 `pub theorem same : true == true`로 표시됩니다. `def`와 `opaque`의 증명도

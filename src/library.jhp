@@ -262,6 +262,18 @@ fn complete_type(a: *Arena, head: *u8, rest: *Line) -> *u8 {
     finish(b)
 }
 
+fn example_import(p: *Page, b: *Buffer, name: *u8) {
+    add(b, "import &quot;")
+    html(b, p.title)
+    add(b, "&quot; ")
+    if name == null { push(b, '*'); return }
+    // Members of a public namespace are used through its outermost name.
+    let dot = find(name, 0, ".")
+    add(b, "{ ")
+    html(b, if dot < 0 { name } else { substring(p.book.site.a, name, dot) })
+    add(b, " }")
+}
+
 fn source_link(p: *Page, b: *Buffer, n: i64) {
     let site = p.book.site
     if site.repository == null { return }
@@ -288,6 +300,8 @@ fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, co
     let h = heading(p, name, 2)
     add(b, "<h2 class=\"folio-decl\" id=\"")
     html(b, h.id)
+    add(b, "\" data-import=\"")
+    example_import(p, b, name)
     add(b, "\"><a href=\"#")
     html(b, h.id)
     add(b, "\">")
@@ -412,9 +426,9 @@ fn render_module(p: *Page) {
     html(b, p.up)
     add(b, "api/\">")
     add(b, localize(p.book, "All modules", "전체 모듈"))
-    add(b, "</a></p>\n<div class=\"folio-block\" data-lang=\"jihoop\"><pre><code>import &quot;")
-    html(b, p.title)
-    add(b, "&quot; *\n</code></pre></div>\n")
+    add(b, "</a></p>\n<div class=\"folio-block\" data-lang=\"jihoop\"><pre><code>")
+    example_import(p, b, null)
+    add(b, "\n</code></pre></div>\n")
     let imports = buffer(a)
     let body = buffer(a)
     read_api(p, imports, body)

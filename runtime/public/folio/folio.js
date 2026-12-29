@@ -60,10 +60,20 @@
     selectAll()
   }
 
-  function copyButton(name, read) {
+  function copyButton(name, read, subject) {
     const button = element('button')
     button.type = 'button'
-    label(button, 'copy', name)
+    function update(copied) {
+      const text = copied ? t('Copied', '복사됨') : name
+      label(button, copied ? 'check' : 'copy', text)
+      if (subject) {
+        button.append(element('span', '', text))
+        button.dataset.label = name
+        button.setAttribute('aria-label', text + ' (' + subject + ')')
+        if (!copied) button.title = read()
+      }
+    }
+    update(false)
     let revert
     button.onclick = async () => {
       if (button.hasAttribute('aria-busy')) return
@@ -72,10 +82,10 @@
       clearTimeout(revert)
       try {
         await navigator.clipboard.writeText(value)
-        label(button, 'check', t('Copied', '복사됨'))
-        revert = setTimeout(() => label(button, 'copy', name), 1400)
+        update(true)
+        revert = setTimeout(() => update(false), 1400)
       } catch {
-        label(button, 'copy', name)
+        update(false)
         manualCopy(name, value)
       } finally {
         button.removeAttribute('aria-busy')
@@ -420,6 +430,16 @@
   for (const area of document.querySelectorAll('.folio-math, .folio-block>pre, .folio-table')) {
     scrollAreas.observe(area)
   }
+
+  for (const heading of document.querySelectorAll('.folio-decl[data-import]')) {
+    const subject = heading.querySelector('a').textContent
+    const actions = element('span', 'folio-decl-actions')
+    const source = heading.querySelector('.folio-source')
+    if (source) actions.append(source)
+    actions.append(copyButton(t('Copy import', 'import 복사'), () => heading.dataset.import, subject))
+    heading.append(actions)
+  }
+
   const translations = [...document.querySelectorAll('a.folio-locale[data-sections]')]
   if (translations.length) {
     const sections = [...document.querySelectorAll('article :is(h1,h2,h3,h4,h5,h6)[id]')]

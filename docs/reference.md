@@ -2,6 +2,20 @@
 
 Set `library = "../lib"` and add `api.md` to each language. Place each package in a separate directory under the library root. A module such as `lib/std/io.jhp` gets a page at `api/std/io/`. Each page lists imports, aliases and selected names. A `pub` marks a re-export.
 
+Choose **Copy import** next to a declaration to bring in just that name.
+For example, `std.path` and `std.text` both export `join`. If you already
+import everything from `std.path`, copy the import for `trim` from
+`std.text` to avoid binding `join` twice.
+
+```jihoop run
+import "@std/path.jhp" *
+import "@std/text.jhp" { trim }
+println(trim("  hello  "))
+```
+
+For a member such as `Choice.value`, the copied statement imports
+`Choice`. Keep the full name `Choice.value` when calling it.
+
 The page and search index show the statement of a theorem. For example,
 `pub theorem same : true == true by refl` appears as
 `pub theorem same : true == true`. The same rule applies to proofs in

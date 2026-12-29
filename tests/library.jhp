@@ -284,6 +284,26 @@ pub fn test_symbols(ctx: *Context) {
     }
 }
 
+// Copy a single binding, selecting a public namespace for qualified members.
+pub fn test_selective_imports(ctx: *Context) {
+    unicode_library(ctx)
+    let square = `import "@example/계산.jhp" { 제곱 }`
+    let scope = `import "@example/계산.jhp" { 연산 }`
+    for folder in ["dist", "dist/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/계산/index.html"))
+        let api = replace(ctx.mem, page, "&quot;", "\"")
+        expect(contains(api, format(ctx.mem, f"id=\"제곱\" data-import=\"{square}\"")))
+        expect(contains(api, format(ctx.mem, f"id=\"연산더하기\" data-import=\"{scope}\"")))
+        expect(contains(api, `import "@example/계산.jhp" *`))
+        expect(!contains(api, "{ 연산.더하기 }"))
+    }
+    let call = "pub fn calculate(n: i64) -> i64 { 연산.더하기(제곱(n)) }"
+    write(ctx, "use.jhp", format(ctx.mem, f"{square}\n{scope}\n{call}\n"))
+    var compiler = *ctx
+    set_env(&compiler, "JIHOOP_LIB", format(ctx.mem, f"{ctx.tmp}/lib"))
+    jihoop(&compiler, ["check", "--offline", "--lib", "use.jhp"])
+}
+
 // Keep Unicode declaration names and import aliases intact in both editions.
 pub fn test_unicode(ctx: *Context) {
     unicode_library(ctx)
