@@ -132,6 +132,28 @@ pub fn test_search(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/search.cjs")])
 }
 
+// Prefer the typed spelling of a declaration, including forwarded names.
+pub fn test_symbol_case(ctx: *Context) {
+    unicode_library(ctx)
+    write(ctx, "lib/example/memory.jhp", `pub struct Arena { size: i64 }
+pub fn arena() -> Arena { Arena { size: 0 } }
+pub struct Buffer { size: i64 }
+pub fn buffer() -> Buffer { Buffer { size: 0 } }
+`)
+    write(ctx, "lib/example/names.jhp", `pub import "memory.jhp" { Buffer as make, buffer as Make, arena as place }
+pub const Place = 42
+`)
+    write(ctx, "lib/example/api.jhp", `pub import "names.jhp" *
+pub import "memory.jhp" as Memory
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", "lib/example/api.jhp"])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/symbol-case.cjs")])
+}
+
 // Follow section links into hidden examples on load, on a language switch and from search.
 pub fn test_sections(ctx: *Context) {
     init(ctx);
