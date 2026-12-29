@@ -52,10 +52,19 @@
 .folio-rail nav { gap: 0 }
 .folio-rail a.sub { padding-left: 1.65rem }
 .folio-rail a[aria-current] { color: var(--folio-accent); border-color: currentColor }
+.folio-outline-toggle { display: none }
+.folio-outline nav {
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  overflow-wrap: anywhere; padding: .4rem;
+}
+.folio-outline nav a { display: block; border-radius: .36rem; padding: .58rem .65rem }
+.folio-outline nav a.sub { padding-left: 1.65rem }
+.folio-outline nav a:hover { background: var(--folio-tint) }
+.folio-outline nav a[aria-current] { background: var(--folio-picked); color: var(--folio-accent) }
 .folio main { min-width: 0; padding: 2.5rem 0 5rem }
 .folio article { min-width: 0; overflow-wrap: anywhere; font-size: 1.075rem; line-height: 1.75 }
 .folio article :is(h1,h2,h3,h4,h5,h6), .folio #content {
-  scroll-margin-top: calc(var(--folio-top) + 1.5rem);
+  scroll-margin-top: calc(var(--folio-top) + var(--folio-outline-height, 0px) + 1.5rem);
 }
 .folio article :is(h1,h2,h3,h4,h5,h6) {
   color: var(--folio-ink); line-height: 1.2; font-family: var(--folio-heading);
@@ -177,8 +186,8 @@ dialog.folio-dialog {
 }
 dialog.folio-dialog[open] { display: flex; flex-direction: column }
 .folio-dialog::backdrop { background: #0f20346e }
-.folio-copy-heading { display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem }
-.folio-copy-heading strong { margin-right: auto }
+.folio-dialog-heading { display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem }
+.folio-dialog-heading strong { margin-right: auto }
 .folio-copy button.folio-select { width: auto; padding-inline: .65rem; background: var(--folio-tint) }
 .folio-copy button:hover { background: var(--folio-picked) }
 .folio-copy label { color: var(--folio-muted); font-size: .94rem }
@@ -220,10 +229,25 @@ dialog.folio-dialog[open] { display: flex; flex-direction: column }
 @media(max-width: 1140px) {
   .folio-layout { grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr) }
   .folio-rail { display: none }
+  .folio main:has(> .folio-outline-toggle) { --folio-outline-height: 2.75rem }
+  .folio button.folio-outline-toggle {
+    display: flex; align-items: center; gap: .65rem; width: 100%; height: var(--folio-outline-height);
+    position: sticky; top: var(--folio-top); z-index: 2; margin-bottom: 1rem; white-space: nowrap;
+    background: var(--folio-bg); color: var(--folio-accent); border-bottom: 1px solid var(--folio-line);
+    font: 650 .94rem var(--folio-ui);
+  }
+  .folio-outline-toggle span {
+    margin-left: auto; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--folio-muted);
+  }
+  .folio-outline-toggle::after {
+    content: ''; flex: none; width: .48rem; height: .48rem; margin-right: .25rem;
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-.1rem) rotate(45deg);
+  }
 }
 @media(max-width: 880px) {
   .folio-layout { display: block; width: min(91%, 47rem) }
-  .folio-menu { position: relative; top: 0; padding: .8rem 0; border-bottom: 1px solid var(--folio-line); max-height: 60dvh }
+  .folio-menu { position: relative; top: 0; padding: .8rem 0; border-bottom: 1px solid var(--folio-line); max-height: none }
+  .folio-menu nav { max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere }
   .folio-menu a { padding-block: .55rem }
   .folio main { padding: 1.75rem 0 3rem }
   .folio article { font-size: 1.03rem }

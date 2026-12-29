@@ -24,17 +24,25 @@
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close()
   }
 
+  function titledDialog(style, name, ...actions) {
+    const panel = element('dialog', 'folio-dialog ' + style)
+    const heading = element('div', 'folio-dialog-heading')
+    const close = element('button')
+    label(close, 'close', t('Close', '닫기'))
+    close.onclick = () => panel.close()
+    heading.append(element('strong', '', name), ...actions, close)
+    panel.setAttribute('aria-label', name)
+    panel.append(heading)
+    panel.onclick = closeOnBackdrop
+    return panel
+  }
+
   // Embedded manuals can lack both clipboard access and native prompts.
   // Keep line breaks intact and let the reader use the device's Copy command.
   function manualCopy(name, text) {
     if (document.querySelector('dialog[open]')) return
-    const panel = element('dialog', 'folio-dialog folio-copy')
-    const heading = element('div', 'folio-copy-heading')
     const all = element('button', 'folio-select', t('Select all', '전체 선택'))
-    const close = element('button')
-    label(close, 'close', t('Close', '닫기'))
-    close.onclick = () => panel.close()
-    heading.append(element('strong', '', name), all, close)
+    const panel = titledDialog('folio-copy', name, all)
     const help = element('label', '', t('Press Ctrl+C or Cmd+C, or choose Copy from the selection menu.',
       'Ctrl+C나 Cmd+C를 누르거나 선택 메뉴에서 복사를 누르세요.'))
     const code = element('textarea')
@@ -51,9 +59,7 @@
     }
     all.onclick = selectAll
     help.append(code)
-    panel.setAttribute('aria-label', name)
-    panel.append(heading, help)
-    panel.onclick = closeOnBackdrop
+    panel.append(help)
     panel.onclose = () => panel.remove()
     document.body.append(panel)
     panel.showModal()
@@ -464,6 +470,7 @@
   }
 
   function reveal(link, nav) {
+    if (!nav.clientHeight) return
     const bounds = nav.getBoundingClientRect()
     const item = link.getBoundingClientRect()
     if (item.bottom > bounds.bottom) nav.scrollTop += item.bottom - bounds.bottom + 48
@@ -472,32 +479,95 @@
   const menu = document.querySelector('details.folio-menu')
   if (menu) {
     const mobile = matchMedia('(max-width: 880px)')
-    const adapt = () => {
-      menu.open = !mobile.matches
-      const active = menu.querySelector('[aria-current=page]')
-      if (active && menu.open) reveal(active, menu.querySelector('nav'))
-    }
+    const adapt = () => { menu.open = !mobile.matches }
+    const active = menu.querySelector('nav [aria-current=page]')
     mobile.addEventListener('change', adapt)
     adapt()
+    if (active) {
+      const nav = active.closest('nav')
+      new ResizeObserver(() => reveal(active, nav)).observe(nav)
+    }
+  }
+
+  // On small screens the side rail is hidden. Move its live list into a
+  // modal while open so the links, tab order and current location stay in sync.
+  function compactOutline(nav) {
+    const main = document.querySelector('.folio-layout main')
+    if (!main) return
+    const rail = nav.parentElement
+    const name = nav.getAttribute('aria-label') || t('On this page', '이 페이지에서')
+    const toggle = element('button', 'folio-outline-toggle', name)
+    const caption = element('span')
+    toggle.type = 'button'
+    toggle.setAttribute('aria-haspopup', 'dialog')
+    toggle.setAttribute('aria-label', name)
+    toggle.append(caption)
+    main.prepend(toggle)
+    const panel = titledDialog('folio-outline', name)
+    toggle.onclick = () => {
+      panel.append(nav)
+      document.body.append(panel)
+      panel.showModal()
+      const link = current || links[0]
+      link.focus({preventScroll: true})
+      reveal(link, nav)
+    }
+    panel.onclose = () => {
+      if (panel.open) return
+      rail.append(nav)
+      panel.remove()
+      if (current) reveal(current, nav)
+    }
+    nav.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      if (panel.open && event.target.closest('a')) panel.close()
+    })
+    return {toggle, caption, panel}
   }
   const links = [...document.querySelectorAll('.folio-rail nav a[href^="#"]')]
   const headings = links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))))
-  let current
+  let current, margin, pinned, width = innerWidth
+  const outline = links.length && compactOutline(links[0].closest('nav'))
   function track() {
+    if (width !== innerWidth) return
     const bottom = document.documentElement.scrollHeight - scrollY - innerHeight < 2
-    const position = bottom && scrollY > 0 ? headings.length - 1
-      : headings.findLastIndex(h => h && h.getBoundingClientRect().top < 130)
+    let position = bottom && scrollY > 0 ? headings.length - 1
+      : headings.findLastIndex(h => h && h.getBoundingClientRect().top <= margin + 2)
+    // The last few destinations may all scroll to the same position.
+    if (bottom) {
+      const target = document.querySelector(':target')
+      const index = headings.indexOf(target)
+      if (target && index >= 0 && target.getBoundingClientRect().top >= margin - 1) position = index
+    }
     const link = links[position]
+    const heading = headings[position]
+    pinned = heading?.matches(':target') &&
+      (bottom || Math.abs(heading.getBoundingClientRect().top - margin) < 2) ? heading : null
     if (current === link) return
     current?.removeAttribute('aria-current')
     link?.setAttribute('aria-current', 'location')
+    if (outline) outline.caption.textContent = link?.textContent || ''
     if (link) reveal(link, link.parentElement)
     else links[0].parentElement.scrollTop = 0
     current = link
   }
   if (links.length) {
+    function resize() {
+      // Keep an explicitly followed link in view as the text reflows on
+      // rotation. Leave the reader alone once they scroll away from it.
+      const follow = width !== innerWidth && pinned?.matches(':target')
+      width = innerWidth
+      if (outline?.panel.open && !outline.toggle.offsetWidth) outline.panel.close()
+      const heading = headings.find(Boolean)
+      margin = heading ? parseFloat(getComputedStyle(heading).scrollMarginTop) : 0
+      if (follow) pinned.scrollIntoView({block: 'start'})
+      track()
+      if (current) reveal(current, current.parentElement)
+    }
     addEventListener('scroll', track, {passive: true})
-    track()
+    addEventListener('hashchange', track)
+    addEventListener('resize', resize)
+    resize()
   }
 
   const triggers = [...document.querySelectorAll('button.folio-search')]
