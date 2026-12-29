@@ -90,6 +90,14 @@ example, `std.input.read_line` opens the original declaration in
 `@std/internal/line.jhp`. Use the full public path when a module renames
 a declaration or forwards it through another module.
 
+To see which names a module makes public, type its exact path and a final
+dot. Try `std.prelude.`, then type `res` to bring names such as `Result`
+and `reserve` to the top. Use Page Down and Page Up for longer lists.
+The list includes re-exports. A renamed item shows its public name, the
+file where it was declared and its original name. Press Enter to open
+that declaration. When a module exports a namespace, append a dot to
+its alias to browse the module behind it.
+
 For functions, Folio shows the signature and leaves the implementation out of the page and search index. For example, `pub fn double(n) = n * 2` appears as `pub fn double(n)`. An explicit return type and a default such as `comptime T: type = i64` stay visible. The expression can continue on the next line.
 
 ## Show a function contract

@@ -603,18 +603,18 @@
   document.body.append(dialog)
   const pageSize = 50
   const queryLimit = 2048
-  let entries, loading, found, returning
+  let entries, loading, found, returning, declarations, lastModule
   const forwards = new Map(), foldedForwards = new Map()
   const moduleFiles = new Map()
 
   // Keep the departing page's search with that history entry. Don't add
   // a Back step, put queries in links or open a dialog over a restored draft.
-  function remember(url) {
+  function remember(url, binding) {
     if (input.value.length > queryLimit) return
     try {
       const host = history.state
       if (host !== null && (Object.getPrototypeOf(host) !== Object.prototype || 'folioSearch' in host)) return
-      const folioSearch = {query: input.value, url, empty: host === null}
+      const folioSearch = {query: input.value, url, binding, empty: host === null}
       history.replaceState({...host, folioSearch}, '')
     } catch {}
   }
@@ -640,8 +640,8 @@
     const selected = results.children[index - first]
     selected.classList.add('selected')
     selected.scrollIntoView({block: 'nearest'})
-    const {e} = found.matches[index]
-    choice.textContent = ' ' + (index + 1) + '. ' + e.heading + (e.heading === e.page ? '' : ' · ' + e.page)
+    const {e, binding} = found.matches[index]
+    choice.textContent = ' ' + (index + 1) + '. ' + (binding || e.heading) + (e.heading === e.page && !binding ? '' : ' · ' + e.page)
   }
   function turnPage(delta) {
     const first = (Math.floor(found.active / pageSize) + delta) * pageSize
@@ -788,12 +788,55 @@
     }
     return targets
   }
+  // A trailing dot asks for names that can be selected in an import.
+  // Build the lookup on first use. Nested declarations like Choice.value
+  // are available by importing Choice, not as separate bindings.
+  function moduleMembers(requested) {
+    if (requested === lastModule?.path) return lastModule.members
+    let path = requested
+    if (!declarations) {
+      declarations = new Map()
+      for (const e of entries) {
+        if (!e.module) continue
+        if (!declarations.has(e.module)) declarations.set(e.module, new Map())
+        const name = e.heading === e.page ? '' : e.heading
+        if (!name.includes('.')) declarations.get(e.module).set(name, e)
+      }
+    }
+    if (!declarations.has(path)) {
+      // The path itself can be a public namespace alias.
+      for (const [module, names] of publicTargets(path, forwards)) {
+        if (names.has('')) { path = module; break }
+      }
+      if (!declarations.has(path)) return
+    }
+    const visible = new Map()
+    function expose(binding, e) {
+      if (binding && e && !visible.has(binding)) visible.set(binding, {binding, e, viaImport: e.module !== path})
+    }
+    // Expand each wildcard once, including diamonds and cycles. Resolve a
+    // selected or renamed binding by the same rules as a pasted import.
+    const sources = new Set([path])
+    for (const source of sources) {
+      for (const [name, e] of declarations.get(source) || []) expose(name, e)
+      for (const {module, name, alias} of forwards.get(source) || []) {
+        if (!name && !alias) { sources.add(module); continue }
+        const targets = publicTargets('', forwards, {path: module, members: [name || '']})
+        for (const [target, members] of targets) {
+          for (const member of members.keys()) expose(alias || name, declarations.get(target)?.get(member))
+        }
+      }
+    }
+    const members = [...visible.values()].sort((a, b) => a.binding.localeCompare(b.binding))
+    lastModule = {path: requested, members}
+    return members
+  }
   function search() {
     if (!entries) return
     const typed = input.value.normalize().trim()
     if (!returning && found?.typed === typed) return select(found.active)
     const query = typed.toLowerCase()
-    const target = returning?.query === input.value ? returning.url : null
+    const target = returning?.query === input.value ? returning : null
     returning = null
     const terms = query.split(/\s+/)
     const identifier = terms.join('.')
@@ -805,6 +848,21 @@
     if (!query) {
       message.textContent = t('Search by topic, code or theorem name.', '주제, 코드 또는 정리 이름을 입력하세요.')
       return
+    }
+    const dot = typed.lastIndexOf('.')
+    const prefixes = new Map()
+    const start = typed.slice(dot + 1)
+    if (moduleFiles.size && dot > 0 && terms.length === 1 && typed.length <= queryLimit) {
+      const members = moduleMembers(typed.slice(0, dot))
+      if (members && !start) return showMatches(members, typed, target, query, terms)
+      // A prefix of a public alias may not occur anywhere on the page
+      // it points to. Keep all names for the same declaration together.
+      const folded = start.toLowerCase()
+      for (const [order, item] of (members || []).entries()) {
+        if (!item.binding.toLowerCase().startsWith(folded)) continue
+        if (!prefixes.has(item.e)) prefixes.set(item.e, [])
+        prefixes.get(item.e).push({...item, order, score: item.binding.startsWith(start) ? 11 : 10})
+      }
     }
     const keys = terms.map(initialKey)
     const selection = pastedImport(typed)
@@ -818,33 +876,43 @@
       const named = order !== undefined
       if (selection && named) {
         // Show the bindings in source order, then ordinary textual matches.
-        matches.push({e, score: 14, order, viaImport: selection.path !== e.module})
+        matches.push({e, score: 16, order, viaImport: selection.path !== e.module})
         continue
       }
       const viaImport = e.symbol !== spelling && (named || (e.qualified !== identifier &&
         targets.get(e.foldedModule)?.has(member.toLowerCase())))
+      if (!viaImport && e.qualified !== identifier && prefixes.has(e)) {
+        for (const item of prefixes.get(e)) matches.push(item)
+        continue
+      }
       const termScore = viaImport ? 1 : matchTerms(e, terms, keys)
       if (!termScore) continue
       const h = e.heading.toLowerCase()
       // Rank exact qualified names and public aliases above folded matches.
       // For example std.arena.arena and std.arena.Arena are distinct.
-      const score = e.symbol === spelling ? 13 : named ? 12
-        : e.qualified === identifier ? 11 : viaImport ? 10
+      const score = e.symbol === spelling ? 15 : named ? 14
+        : e.qualified === identifier ? 13 : viaImport ? 12
         : e.heading === typed ? 9 : h === query ? 8
         : dotted && e.symbol?.endsWith('.' + spelling) ? 7
         : dotted && e.qualified?.endsWith('.' + identifier) ? 6
         : h.startsWith(query) ? 5 : h.includes(query) ? 4
         : e.page.toLowerCase().includes(query) ? 3 : e.content.includes(query) ? 2 : 1
-      matches.push({e, score: Math.max(score, termScore), viaImport})
+      // Keep the declaration heading on exact lookup, including constructors.
+      const alias = viaImport && e.heading !== start && prefixes.get(e)?.some(item => item.binding === start)
+        ? start : undefined
+      matches.push({e, score: Math.max(score, termScore), viaImport, alias})
     }
     matches.sort((a, b) => b.score - a.score || (a.order ?? 0) - (b.order ?? 0))
+    showMatches(matches, typed, target, query, terms)
+  }
+  function showMatches(matches, typed, target, query, terms) {
     if (!matches.length) {
       message.textContent = t('No matches. Try a different phrase.', '검색 결과가 없습니다. 다른 표현을 입력해 보세요.')
       return
     }
     found = {matches, typed, query, terms, active: -1}
     // Updated manuals can move a result between pages or remove it.
-    const index = target ? matches.findIndex(({e}) => e.url === target) : 0
+    const index = target ? matches.findIndex(({e, binding}) => e.url === target.url && binding === target.binding) : 0
     select(Math.max(0, index))
   }
   function showPage(first) {
@@ -859,21 +927,22 @@
       : t(range + ' of ' + total + ' results', total + '개 중 ' + range + '번째')
     message.append(choice)
     results.replaceChildren()
-    for (const {e, viaImport} of matches.slice(first, last)) {
+    for (const {e, viaImport, binding, alias} of matches.slice(first, last)) {
       const a = element('a')
       const index = first + results.children.length
       a.href = book + e.url
       a.onclick = event => {
         select(index)
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-        remember(e.url)
+        remember(e.url, binding)
         dialog.close()
       }
-      if (e.heading !== e.page) {
+      if (e.heading !== e.page || binding) {
         const source = viaImport ? t('Re-exported from ', '원본 모듈 ') + e.page : e.page
-        a.append(element('small', '', source))
+        const other = alias || (binding && binding !== e.heading && e.heading !== e.page ? e.heading : '')
+        a.append(element('small', '', other ? source + ' · ' + other : source))
       }
-      a.append(element('strong', '', e.heading))
+      a.append(element('strong', '', binding || e.heading))
       a.append(element('span', '', excerpt(e.clean, query, terms, e.formulas)))
       results.append(a)
     }

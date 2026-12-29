@@ -215,6 +215,22 @@ import core.bool { keep }
     run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/import-lookup.cjs")])
 }
 
+// Browse the importable names of a module, including re-exports and aliases.
+pub fn test_module_members(ctx: *Context) {
+    search_sample(ctx)
+    write(ctx, "lib/core/selected.jhp", `pub import "facade.jhp" { identity as same, 유지 as preserve }
+pub type Flag = On | Off
+import "util/item.jhp" { yes as hidden }
+`)
+    // The indexer also works while the author is resolving a circular import.
+    write(ctx, "lib/core/one.jhp", "pub import \"two.jhp\" *\npub const first = 1\n")
+    write(ctx, "lib/core/two.jhp", "pub import \"one.jhp\" *\npub const second = 2\n")
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/module-members.cjs")])
+}
+
 // Prefer the typed spelling of a declaration, including forwarded names.
 pub fn test_symbol_case(ctx: *Context) {
     unicode_library(ctx)

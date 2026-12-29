@@ -270,6 +270,10 @@ re-export. Links to other files stay in the reader's language. Choose
 or its enclosing namespace. Paste the statement into search to find
 the declaration again.
 
+To browse public names, search for a module path with a trailing dot,
+such as `std.prelude.`. Keep typing to find a name by prefix. The list
+also shows aliases and the modules they come from.
+
 Write `// > ` before each [example line](docs/reference.md#add-an-example)
 above a public declaration. **Example** shows the code with its import.
 If the playground bundles the module, readers can edit and run it there.
