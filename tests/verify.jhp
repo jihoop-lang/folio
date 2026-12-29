@@ -81,6 +81,45 @@ pub fn test_assets(ctx: *Context) {
     rejects(ctx, "missing local destination")
 }
 
+// Check both forms of @import and resolve mixed-case url() from the stylesheet.
+pub fn test_stylesheets(ctx: *Context) {
+    starter(ctx);
+    mkdir(ctx, "dist/theme")
+    let sheet: str = "dist/theme/main.css"
+    write(ctx, sheet, `@import /* palette */ 'base.css' screen;`)
+    rejects(ctx, "missing local destination base.css")
+    write(ctx, "dist/theme/base.css", `@IMPORT UrL("../print.css");`)
+    rejects(ctx, "missing local destination ../print.css")
+    write(ctx, "dist/print.css", "")
+    plus(ctx, sheet, `p { background: URL(missing.svg) }`)
+    rejects(ctx, "missing local destination missing.svg")
+    write(ctx, "dist/theme/missing.svg", "")
+    cli(ctx, ["verify"]);
+    replace_file(ctx, sheet, `p { background: url('missing.svg'`)
+    rejects(ctx, "unterminated CSS url()")
+    replace_file(ctx, sheet, `@import "base.css`)
+    rejects(ctx, "unterminated CSS string")
+}
+
+// Quoted and escaped paths refer to one file. Examples and comments need no assets.
+pub fn test_css_paths(ctx: *Context) {
+    starter(ctx);
+    write(ctx, "dist/문서 (2).svg", "")
+    write(ctx, "dist/main.css", `
+        /* @import "old.css"; url(retired.svg) */
+        p::before { content: "Try \"url(example.svg)\"" }
+        p { --example: not-url(illustration.svg); filter: url(#shadow) }
+        a { background: url( "문서 (2).svg?v=1#icon" ) }
+        b { background: u\72 l(문서\ \(2\).svg) }
+        i { background: url('\BB38\C11C\20 (2).svg') }
+    `)
+    cli(ctx, ["verify"]);
+    remove(ctx, "dist/문서 (2).svg")
+    rejects(ctx, "missing local destination 문서 (2).svg?v=1#icon")
+    replace_file(ctx, "dist/main.css", `a { background: u\72 l(문서\ \(2\).svg) }`)
+    rejects(ctx, "missing local destination 문서 (2).svg")
+}
+
 // Use source paths from the repository and import paths from the staged tree.
 pub fn test_library(ctx: *Context) {
     library(ctx);

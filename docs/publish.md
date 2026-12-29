@@ -22,6 +22,11 @@ Relative links work at a project subdirectory. Folio has already written
 the [formulas](writing.md#formulas) as MathML. Each page with math links
 the stylesheet for the local Gori Math font.
 
+When you add a theme, keep paths in `@import` and `url()` relative to
+the stylesheet that uses them. For example, `url("images/Map (2).svg")`
+in `theme/main.css` points to `theme/images/Map (2).svg`. Run
+`folio verify` to catch missing stylesheets, images and fonts.
+
 Each language has a `search.json`. If you build a custom search tool,
 the `text` field keeps the original Markdown inside paragraphs and the
 literal contents of code blocks. The optional `markup` array gives pairs
