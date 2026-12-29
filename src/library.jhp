@@ -221,6 +221,47 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     return null
 }
 
+// A type can wrap on either side of '=' or '|', or inside a payload.
+// Look past comments for the next token, but end at the last constructor
+// so the following declaration keeps its own documentation.
+fn complete_type(a: *Arena, head: *u8, rest: *Line) -> *u8 {
+    let b = buffer(a)
+    var state = zeroed(ApiText)
+    var text = head
+    var line = rest
+    var pending = true
+    var parens = 0
+    var end = 0
+    while true {
+        var first = true
+        var i = 0
+        while text[i] != 0 {
+            let skip = literal_width(&state, text + i)
+            if skip < 0 { break }
+            if skip > 0 { i += skip; continue }
+            let c = text[i]
+            if space(c) { i += 1; continue }
+            if first && !pending && parens == 0 && c != '|' && c != '=' && c != '(' {
+                b.len = end
+                return finish(b)
+            }
+            first = false
+            pending = c == '=' || c == '|'
+            if c == '(' { parens += 1 }
+            if c == ')' { parens -= 1 }
+            i += 1
+            end = b.len + i
+        }
+        add(b, text)
+        if line == null { break }
+        push(b, '\n')
+        text = line.text
+        line = line.next
+    }
+    b.len = end
+    finish(b)
+}
+
 fn source_link(p: *Page, b: *Buffer, n: i64) {
     let site = p.book.site
     if site.repository == null { return }
@@ -260,7 +301,8 @@ fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, co
         add(b, "</p>\n")
         index_text(p, finish(comment))
     }
-    let sig = if instance { trim(a, line.text) } else { signature(a, line, keyword) }
+    var sig = if instance { trim(a, line.text) } else { signature(a, line, keyword) }
+    if equal(keyword, "type") { sig = complete_type(a, sig, line.next) }
     add(b, "<pre class=\"folio-signature\"><code>")
     html(b, sig)
     add(b, "</code></pre>\n")

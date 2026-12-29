@@ -10,7 +10,15 @@ the declaration up to the expression body.
 
 ## Make an item searchable
 
-Place a `//` comment directly above a public declaration. Start each declaration on its own line with the name on that line. Keep `const` and `type` declarations on one line. Members of public modules use qualified names such as `Choice.value`.
+Place a `//` comment directly above a public declaration. Start each declaration on its own line with the name on that line. Keep `const` declarations on one line. Members of public modules use qualified names such as `Choice.value`.
+
+You can split a `type` declaration across lines before or after `|`.
+In this example, searching for `ReadFailed` finds the complete `InputError` type.
+
+```jihoop
+pub type InputError = EmptyLine | InvalidInteger
+    | LineTooLong | ReadFailed(i64)
+```
 
 Press `/` and search for `std.slice.sum`, `slice.sum` or `std.slice sum` to find `sum` in `lib/std/slice.jhp`. Search for `std.slice` to open the module itself. For a package entry point such as `lib/app/mod.jhp`, use `app.Choice.value`.
 

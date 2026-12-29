@@ -25,6 +25,48 @@ pub fn test_imports(ctx: *Context) {
     has(api, ["<code>as bits</code>", "<code>{ id as keep }</code>", "<code>@external/<wbr>io.jhp</code>"])
 }
 
+// Keep every constructor, including a wrapped payload, in the API and search.
+pub fn test_variants(ctx: *Context) {
+    library(ctx);
+    let path = "lib/app/variants.jhp"
+    write(ctx, path, `pub type InputError = Empty | Missing
+| LineTooLong | ReadFailed(i64)
+
+pub type Kind = Row | Column |
+    Space | Picture |
+    Dialog | Menu
+// This function follows the last constructor.
+pub fn first() -> Kind = Row
+pub type Packet(A)
+    = | Value(
+        A,
+        i64
+    )
+    // Between variants.
+    | End
+pub type Group = One // |
+/* | Skip /* nested | Foo */ also */
+type Hidden = Unlisted
+pub type Only = Last`)
+    jihoop(ctx, ["check", "--offline", "--lib", path])
+    cli(ctx, ["build"]);
+    let api = read(ctx, "dist/api/app/variants/index.html")
+    has(api, ["pub type InputError = Empty | Missing\n| LineTooLong | ReadFailed(i64)</code>",
+        "Space | Picture |\n    Dialog | Menu</code>", "variants.jhp#L8",
+        "<p>This function follows the last constructor.</p>", "pub fn first() -&gt; Kind</code>",
+        "pub type Packet(A)\n    = | Value(\n        A,\n        i64\n    )", "| End</code>",
+        "pub type Only = Last</code>"])
+    check_names(ctx, "@app/variants.jhp", ["@app/variants.jhp", "InputError", "Kind", "first", "Packet", "Group", "Only"])
+    indexed(ctx, "dist", "heading", "InputError", "ReadFailed(i64)")
+    indexed(ctx, "dist", "heading", "Kind", "Dialog | Menu")
+    indexed(ctx, "dist", "heading", "Packet", "| End")
+    let search = read(ctx, "dist/search.json")
+    for text in ["Unlisted", "| Skip", "nested | Foo"] {
+        expect(!contains(api, str(text)) && !contains(search, str(text)))
+    }
+    cli(ctx, ["verify"]);
+}
+
 // Show public modules and signatures with correct source positions
 pub fn test_signatures(ctx: *Context) {
     let api = library(ctx)
