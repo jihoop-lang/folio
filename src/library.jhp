@@ -148,7 +148,11 @@ fn single_equal(s: *u8, i: i64) -> bool {
 fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     let b = buffer(a)
     let body = equal(keyword, "struct") || equal(keyword, "hit")
-    let function = equal(keyword, "fn")
+    let definition = equal(keyword, "def")
+    let function = equal(keyword, "fn") || definition
+    let logical = definition || equal(keyword, "theorem") || equal(keyword, "opaque")
+    var result_started = false
+    var previous: u8 = 0
     if equal(keyword, "const") || equal(keyword, "type") { return trim(a, line.text) }
     var state = zeroed(ApiText)
     var cur = line
@@ -186,13 +190,19 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
             // branches belong to the signature before the body begins.
             if parens == 0 && braces == 0 && (i == 0 || !name_byte(s[i - 1])) &&
                 starts(s + i, "if") && !name_byte(s[i + 2]) { branches += 2 }
+            // A standalone tactic such as "by refl" has no opening brace.
+            // The word by can also name a declaration, type or endpoint.
+            if logical && parens == 0 && braces == 0 && branches == 0 {
+                if c == ':' || starts(s + i, "->") { result_started = true }
+                if result_started && (name_byte(previous) || previous == ')' || previous == ']' || previous == '}') &&
+                    (i == 0 || !name_byte(s[i - 1])) && starts(s + i, "by") && !name_byte(s[i + 2]) {
+                    return trim(a, finish(b))
+                }
+            }
+            if logical && !space(c) { previous = c }
             if c == '{' {
                 if !body && parens == 0 && braces == 0 && (i == 0 || s[i - 1] != '.') {
-                    if branches == 0 {
-                        var result = trim(a, finish(b))
-                        if ends(result, " by") { result = substring(a, result, length(result) - 3) }
-                        return result
-                    }
+                    if branches == 0 { return trim(a, finish(b)) }
                     branches -= 1
                 }
                 braces += 1
