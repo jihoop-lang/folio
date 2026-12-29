@@ -26,12 +26,15 @@ fn anchor_taken(page: *Page, id: *u8) -> bool {
 }
 
 fn heading(page: *Page, title: *u8, level: i64) -> *Heading {
+    heading_with_id(page, title, level, slug(page.book.site.a, title))
+}
+
+fn heading_with_id(page: *Page, title: *u8, level: i64, base: *u8) -> *Heading {
     let a = page.book.site.a
     let item = alloc_one(Heading, a)
     item.level = level
     item.title = title
     item.text = buffer(a)
-    let base = slug(a, title)
     var id = base
     var n = 0
     while anchor_taken(page, id) {

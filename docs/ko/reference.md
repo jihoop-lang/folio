@@ -44,8 +44,18 @@ pub fn double(n: i64) -> i64 { n * 2 }
 
 공개 선언 바로 위에 `//` 주석을 넣으세요. 선언마다 새 줄에서 시작하고 이름을 첫 줄에 씁니다. `const`는 한 줄로 작성합니다. 공개 모듈의 멤버는 `Choice.value`처럼 모듈 이름과 함께 표시됩니다.
 
+공개 합 타입의 생성자마다 링크와 **import 복사** 버튼이 있습니다.
+`std.option.Some`과 `std.prelude.Some`을 검색하면 같은 생성자가 나옵니다.
+`Option`이나 `None`을 가져오지 않고도 `Some`만 쓸 수 있습니다.
+
+```jihoop run
+import "@std/option.jhp" { Some }
+println(Some(42))
+```
+
 `type` 선언은 `|` 앞이나 뒤에서 줄을 바꿔도 됩니다. 다음 예에서
-`ReadFailed`를 검색하면 `InputError` 타입 전체를 볼 수 있습니다.
+`ReadFailed`를 검색하면 해당 생성자가 나옵니다. **InputError 생성자**를
+누르면 타입 전체를 볼 수 있습니다.
 
 ```jihoop
 pub type InputError = EmptyLine | InvalidInteger

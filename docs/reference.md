@@ -44,8 +44,18 @@ input, expand **Program input** and enter the text before running.
 
 Place a `//` comment directly above a public declaration. Start each declaration on its own line with the name on that line. Keep `const` declarations on one line. Members of public modules use qualified names such as `Choice.value`.
 
+Each public sum constructor has its own link and **Copy import** button.
+Search for `std.option.Some` or `std.prelude.Some` to open the same
+constructor. You can use it without importing `Option` or `None`.
+
+```jihoop run
+import "@std/option.jhp" { Some }
+println(Some(42))
+```
+
 You can split a `type` declaration across lines before or after `|`.
-In this example, searching for `ReadFailed` finds the complete `InputError` type.
+In this example, searching for `ReadFailed` finds the constructor.
+Follow **Constructor of InputError** to see the complete type.
 
 ```jihoop
 pub type InputError = EmptyLine | InvalidInteger

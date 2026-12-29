@@ -221,10 +221,21 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     return null
 }
 
+// Offsets in the displayed signature, including each constructor's payload.
+struct Constructor { start: i64, end: i64, next: *Constructor }
+struct Constructors { first: *Constructor, last: *Constructor }
+
+fn start_constructor(a: *Arena, items: *Constructors, offset: i64) {
+    let item = alloc_one(Constructor, a)
+    item.start = offset
+    if items.first == null { items.first = item } else { items.last.next = item }
+    items.last = item
+}
+
 // A type can wrap on either side of '=' or '|', or inside a payload.
 // Look past comments for the next token, but end at the last constructor
 // so the following declaration keeps its own documentation.
-fn complete_type(a: *Arena, head: *u8, rest: *Line) -> *u8 {
+fn complete_type(a: *Arena, head: *u8, rest: *Line, items: *Constructors) -> *u8 {
     let b = buffer(a)
     var state = zeroed(ApiText)
     var text = head
@@ -246,11 +257,14 @@ fn complete_type(a: *Arena, head: *u8, rest: *Line) -> *u8 {
                 return finish(b)
             }
             first = false
-            pending = c == '=' || c == '|'
+            // Only the first name after '=' or '|' starts a constructor.
+            if pending && end != 0 && name_byte(c) { start_constructor(a, items, b.len + i) }
+            pending = parens == 0 && (c == '=' || c == '|')
             if c == '(' { parens += 1 }
             if c == ')' { parens -= 1 }
             i += 1
             end = b.len + i
+            if !pending && items.last != null { items.last.end = end }
         }
         add(b, text)
         if line == null { break }
@@ -354,6 +368,45 @@ fn render_comment(p: *Page, b: *Buffer, first: *Line, end: *Line, member: bool) 
     return if sample == null { null } else { finish(sample) }
 }
 
+fn declaration_title(p: *Page, b: *Buffer, h: *Heading) {
+    add(b, if h.level == 2 { "<h2" } else { "<h3" })
+    add(b, " class=\"folio-decl\" id=\"")
+    html(b, h.id)
+    add(b, "\" data-import=\"")
+    example_import(p, b, h.title)
+    add(b, "\"><a href=\"#")
+    html(b, h.id)
+    add(b, "\">")
+    html(b, h.title)
+    add(b, "</a>")
+}
+
+fn render_constructors(p: *Page, b: *Buffer, owner: *Heading, prefix: *u8, sig: *u8, first: *Constructor) {
+    let a = p.book.site.a
+    var item = first
+    while item != null {
+        let value = substring(a, sig + item.start, item.end - item.start)
+        var i = 0
+        while name_byte(value[i]) { i += 1 }
+        let name = join(a, prefix, substring(a, value, i))
+        // Keep the existing #head link to a function named head even when
+        // a type above it exports Head. A Jihoop name cannot contain '-'.
+        let id = join(a, "constructor-", slug(a, name))
+        let h = heading_with_id(p, name, 3, id)
+        declaration_title(p, b, h)
+        add(b, "<a class=\"folio-owner\" href=\"#")
+        html(b, owner.id)
+        add(b, "\">")
+        add(b, localize(p.book, "Constructor of ", ""))
+        html(b, owner.title)
+        add(b, localize(p.book, "", " 생성자"))
+        add(b, "</a></h3>\n")
+        index_text(p, value)
+        index_text(p, join(a, "· ", owner.title))
+        item = item.next
+    }
+}
+
 fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, comment: *Line) -> *u8 {
     let a = p.book.site.a
     let end = keyword_end(s)
@@ -365,25 +418,19 @@ fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, co
     let name = join(a, prefix, substring(a, rest, i))
     let instance = equal(keyword, "module") && trim(a, rest + i)[0] == '='
     let h = heading(p, name, 2)
-    add(b, "<h2 class=\"folio-decl\" id=\"")
-    html(b, h.id)
-    add(b, "\" data-import=\"")
-    example_import(p, b, name)
-    add(b, "\"><a href=\"#")
-    html(b, h.id)
-    add(b, "\">")
-    html(b, name)
-    add(b, "</a>")
+    declaration_title(p, b, h)
     source_link(p, b, line.index)
     add(b, "</h2>\n")
     let sample = render_comment(p, b, comment, line, true)
     var sig = if instance { trim(a, line.text) } else { signature(a, line, keyword) }
-    if equal(keyword, "type") { sig = complete_type(a, sig, line.next) }
+    var items = zeroed(Constructors)
+    if equal(keyword, "type") { sig = complete_type(a, sig, line.next, &items) }
     add(b, "<pre class=\"folio-signature\"><code>")
     html(b, sig)
     add(b, "</code></pre>\n")
     index_text(p, sig)
     if sample != null { render_example(p, b, name, sample) }
+    render_constructors(p, b, h, prefix, sig, items.first)
     return if instance { null } else { name }
 }
 

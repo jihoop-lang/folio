@@ -274,6 +274,13 @@ dialog.folio-dialog[open] { display: flex; flex-direction: column }
 .folio article .folio-decl { font: 650 1.2rem/1.4 var(--folio-mono); margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem }
 .folio article .folio-decl > a:first-child { text-decoration: none; letter-spacing: -.035em; color: var(--folio-ink); overflow-wrap: anywhere }
 .folio-decl a.folio-source { font: 500 .92rem var(--folio-ui); margin-left: auto; flex-shrink: 0 }
+.folio article h3.folio-decl {
+  font-size: 1rem; margin: 0; padding: .45rem .5rem; border-bottom: 1px solid var(--folio-line);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; align-items: center;
+}
+.folio article h3.folio-decl:target { background: var(--folio-picked) }
+.folio article a.folio-owner { grid-column: 1; justify-self: start; font: 500 .9rem var(--folio-ui); letter-spacing: normal }
+.folio h3 .folio-decl-actions { grid-area: 1 / 2 / 3 }
 .folio-decl-actions { display: flex; align-items: center; gap: .8rem; margin-left: auto }
 .folio-decl-actions button {
   display: inline-grid; align-items: center; gap: .3rem; min-height: 2rem; padding: .2rem .5rem;
@@ -284,6 +291,10 @@ dialog.folio-dialog[open] { display: flex; flex-direction: column }
 .folio-decl-actions button span, .folio-decl-actions button::after { grid-area: 1 / 2 }
 .folio-decl-actions button::after { visibility: hidden; content: attr(data-label) }
 .folio-decl-actions button:hover { background: var(--folio-picked) }
+@media(max-width: 420px) {
+  .folio h3 .folio-decl-actions button { width: 2.5rem; height: 2.5rem; justify-items: center }
+  .folio h3 .folio-decl-actions button span, .folio h3 .folio-decl-actions button::after { display: none }
+}
 .folio article .folio-signature { white-space: pre-wrap; overflow-wrap: anywhere; font: .92rem/1.65 var(--folio-mono); background: var(--folio-tint); padding: 1rem 1.2rem; border-radius: .55rem; letter-spacing: normal; tab-size: 4 }
 .folio article .folio-signature code { font: inherit }
 .folio-signature .kw { color: var(--folio-accent) }
