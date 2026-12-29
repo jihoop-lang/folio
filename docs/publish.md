@@ -49,3 +49,8 @@ without writing to the output directory. It also checks each formula's
 MathML against its TeX annotation. It checks local destinations without
 making network requests. For translations with matching outlines, add
 `--strict` to require matching formulas and section links.
+
+For custom layouts, the verifier checks `href`, `src` and `data-ko-href`
+across line breaks, with single quotes, double quotes or unquoted values.
+HTML examples in comments or a `textarea` do not count as links. Test
+links created by JavaScript in a browser.

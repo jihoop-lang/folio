@@ -22,6 +22,55 @@ pub fn test_destinations(ctx: *Context) {
     rejects(ctx, "search index is missing headings")
 }
 
+// Read the same custom layout attributes as a browser, regardless of quoting or line breaks.
+pub fn test_layout(ctx: *Context) {
+    init(ctx);
+    let original = read(ctx, "layout.html")
+    let layout = replace(ctx.mem, original, `<html lang="{{lang}}">`, "<HTML\n  LANG = '{{lang}}'>")
+    replace_file(ctx, "layout.html", replace(ctx.mem, layout, "</main>", `<div ID=extra></div>
+<a title="1 > 0" HREF = '#extra' data-ko-href={{book}}boolean/>Next</a>
+</main>`))
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    let path: str = "dist/index.html"
+    let html = read(ctx, path)
+    for bad in [`<a href='missing.html'>Next</a>`, `<img src = "missing.png">`,
+            `<a title="1 > 0" href="missing.html">Next</a>`, `<script src=missing.js></script>`,
+            "<a\nDATA-KO-HREF = 'missing/'>Next</a>"] {
+        replace_file(ctx, path, format(ctx.mem, f"{html}{bad}"))
+        rejects(ctx, "missing local destination")
+    }
+    replace_file(ctx, path, format(ctx.mem, f"{html}<i ID=extra></i>"))
+    rejects(ctx, "duplicate id extra")
+}
+
+// Ignore examples of HTML inside comments, attribute values and text-only elements.
+pub fn test_literal_html(ctx: *Context) {
+    starter(ctx);
+    plus(ctx, "dist/index.html", `<!-- <a href="retired.html">Old</a> <div class="folio-diagram"></div> -->
+<div data-note='Use href="example.html" for the next chapter'></div>
+<textarea><img src="example.png"></textarea>
+<style>.mark::before { content: '<img src="example.png">' }</style>
+<SCRIPT type="text/plain"><a href="example.html">Example</a></SCRIPT>
+`)
+    cli(ctx, ["verify"]);
+    plus(ctx, "dist/index.html", `<a href='broken.html'>Next</a>`)
+    rejects(ctx, "missing local destination broken.html")
+}
+
+// An unfinished tag, comment or quoted value can hide the rest of the page.
+pub fn test_unfinished(ctx: *Context) {
+    starter(ctx);
+    let path: str = "dist/index.html"
+    let html = read(ctx, path)
+    for item in [["<img ", "incomplete HTML tag"], ["<a href='next>", "unterminated HTML attribute"],
+                 ["<!-- next", "unterminated HTML comment"], ["<script>next", "unterminated script"]] {
+        let suffix = str(item[0])
+        replace_file(ctx, path, format(ctx.mem, f"{html}{suffix}"))
+        rejects(ctx, str(item[1]))
+    }
+}
+
 // Check duplicate IDs and invalid links inside stylesheets.
 pub fn test_assets(ctx: *Context) {
     starter(ctx);
