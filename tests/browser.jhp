@@ -11,6 +11,15 @@ pub fn test_theme(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/theme.cjs"])
 }
 
+// Map compiler errors to the visible source in a custom browser editor.
+pub fn test_editor_diagnostics(ctx: *Context) {
+    let dir = format(ctx.mem, f"{ctx.tmp}/site")
+    cli(ctx, ["build", "--out", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/editor-diagnostics.cjs"])
+}
+
 // Navigate long chapter and section lists on phones and after a resize.
 pub fn test_outline(ctx: *Context) {
     init(ctx);
