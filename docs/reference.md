@@ -52,6 +52,17 @@ pub type InputError = EmptyLine | InvalidInteger
     | LineTooLong | ReadFailed(i64)
 ```
 
+For a higher inductive type, Folio includes the universe levels,
+parameters and constructors. Here the index includes both `none`
+and `some` under `Maybe`.
+
+```jihoop check
+pub hit Maybe.{u}(A: Type.{u}): Type.{u} {
+    none: Maybe(A)
+    some(x: A): Maybe(A)
+}
+```
+
 Press `/` and search for `std.slice.sum`, `slice.sum` or `std.slice sum` to find `sum` in `lib/std/slice.jhp`. Search for `std.slice` to open the module itself. For a package entry point such as `lib/app/mod.jhp`, use `app.Choice.value`.
 
 Search prefers the spelling you type. Use `std.arena.Arena` for the type

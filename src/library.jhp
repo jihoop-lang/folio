@@ -147,7 +147,8 @@ fn single_equal(s: *u8, i: i64) -> bool {
 
 fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     let b = buffer(a)
-    let body = equal(keyword, "struct") || equal(keyword, "hit")
+    let include_body = equal(keyword, "struct") || equal(keyword, "hit")
+    var in_body = false
     let definition = equal(keyword, "def")
     let function = equal(keyword, "fn") || definition
     let logical = definition || equal(keyword, "theorem") || equal(keyword, "opaque")
@@ -199,18 +200,21 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
                     return trim(a, finish(b))
                 }
             }
-            if logical && !space(c) { previous = c }
             if c == '{' {
-                if !body && parens == 0 && braces == 0 && (i == 0 || s[i - 1] != '.') {
-                    if branches == 0 { return trim(a, finish(b)) }
-                    branches -= 1
+                // A universe argument like .{u} can occur on the name
+                // and again on the result before the constructors begin.
+                if parens == 0 && braces == 0 && previous != '.' {
+                    if branches != 0 { branches -= 1 }
+                    else if include_body { in_body = true }
+                    else { return trim(a, finish(b)) }
                 }
                 braces += 1
             }
+            if !space(c) { previous = c }
             push(b, c)
             if c == '}' {
                 braces -= 1
-                if body && braces == 0 && parens == 0 { return finish(b) }
+                if in_body && braces == 0 && parens == 0 { return finish(b) }
             }
             i += 1
         }
@@ -399,6 +403,7 @@ struct ApiScope {
 struct ApiReader {
     scope: *ApiScope
     pending: *ApiScope
+    after_dot: bool
     depth: i64
     text: ApiText
 }
@@ -413,7 +418,7 @@ fn read_braces(r: *ApiReader, s: *u8) {
         if skip > 0 { i += skip; continue }
         let c = s[i]
         if c == '{' {
-            if r.pending != null && r.depth == r.scope.depth && (i == 0 || s[i - 1] != '.') {
+            if r.pending != null && r.depth == r.scope.depth && !r.after_dot {
                 r.scope = r.pending
                 r.pending = null
             }
@@ -422,6 +427,7 @@ fn read_braces(r: *ApiReader, s: *u8) {
             r.depth -= 1
             if r.depth < r.scope.depth && r.scope.parent != null { r.scope = r.scope.parent }
         }
+        if !space(c) { r.after_dot = c == '.' }
         i += 1
     }
 }

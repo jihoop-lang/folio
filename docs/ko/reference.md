@@ -52,6 +52,16 @@ pub type InputError = EmptyLine | InvalidInteger
     | LineTooLong | ReadFailed(i64)
 ```
 
+고차 귀납 타입은 우주 수준, 매개변수와 생성자를 함께 표시합니다.
+다음 예의 `none`과 `some`은 모두 `Maybe`의 검색 항목에 포함됩니다.
+
+```jihoop check
+pub hit Maybe.{u}(A: Type.{u}): Type.{u} {
+    none: Maybe(A)
+    some(x: A): Maybe(A)
+}
+```
+
 `/`를 누르고 `std.slice.sum`, `slice.sum` 또는 `std.slice sum`을 입력하면 `lib/std/slice.jhp`의 `sum`을 찾을 수 있습니다. 모듈 자체를 찾으려면 `std.slice`를 입력하세요. `lib/app/mod.jhp`처럼 패키지 진입점에 있는 멤버는 `app.Choice.value`로 검색합니다.
 
 입력한 대소문자와 일치하는 이름이 먼저 나옵니다. 타입은 `std.arena.Arena`,
