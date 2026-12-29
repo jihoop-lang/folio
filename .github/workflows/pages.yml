@@ -21,12 +21,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jihoop-lang/jihoop@fb384ad80adbcc5f86ee00a88bbba52a77de7017 # Jihoop 0.21.0
+      - uses: jihoop-lang/jihoop@c324885cd4a7c24cde647176a4fc7e0cfead4eea # Jihoop 0.26.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.repository != 'jihoop-lang/folio'
         with:
           repository: jihoop-lang/folio
-          ref: ca90118aaa7ed6f6840e9cda59c4a55fee11f89a # Folio 0.4.1
+          ref: 0a30eae2a3f6019abc9879c280b8cec179f553a5 # Folio for Jihoop 0.26.0
           path: out/tools/folio
           persist-credentials: false
       - name: Check this revision of Folio's own manual
