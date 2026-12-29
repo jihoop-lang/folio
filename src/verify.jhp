@@ -1,7 +1,6 @@
 // Verify the files a reader receives, after asset copying and typesetting.
 // The verifier reads the output in place and never writes to the site.
 import std.hashmap as map
-import std.json as document
 import std.string { hash as hash_bytes, from_c, to_c }
 import std.option { Some, None, value_or }
 import std.text as text

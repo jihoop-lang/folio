@@ -304,6 +304,51 @@ pub fn test_selective_imports(ctx: *Context) {
     jihoop(&compiler, ["check", "--offline", "--lib", "use.jhp"])
 }
 
+// Keep example lines and their indentation with the declaration they document.
+pub fn test_examples(ctx: *Context) {
+    unicode_library(ctx)
+    let file = "lib/example/계산.jhp"
+    plus(ctx, file, "  // Welcome.\r\n  /// > if true {\r\n  // > \r\n  // >     println(환영(\"A&B <x>\"))\r\n  // > }\r\n")
+    plus(ctx, file, `// Last sentence.
+pub fn 환영(x: str) -> str { x }
+// > println("private")
+fn secret() {}
+// > println("detached")
+
+pub module Math {
+    // > println(Math.two)
+    pub const two = 2
+}
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    for folder in ["dist", "dist/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/계산/index.html"))
+        expect_equal(count(page, `<details class="folio-example">`), 2)
+        has(page, ["<p>Welcome. Last sentence.</p>", `<code class="language-jihoop">import &quot;@example/계산.jhp&quot; { 환영 }
+if true {
+
+    println(환영(&quot;A&amp;B &lt;x&gt;&quot;))
+}
+</code>`, `import &quot;@example/계산.jhp&quot; { Math }
+println(Math.two)`])
+        for absent in ["&gt; println", "private", "detached", "data-mode"] { expect(!contains(page, str(absent))) }
+        indexed(ctx, str(folder), "heading", "환영", "if true {\n\n    println(환영(\"A&B <x>\"))\n}")
+    }
+    // A manual may document more packages than its compiler bundles.
+    replace_file(ctx, "folio.toml", "languages = \"en ko\"\nlibrary = \"lib\"\nplayground = \"local\"\n")
+    write(ctx, "dist/jihoop.wasm", "")
+    write(ctx, "dist/lib.json", `{"lib/example/mod.jhp":"// empty"}`)
+    cli(ctx, ["build"]);
+    let page = read(ctx, "dist/api/example/계산/index.html")
+    expect(contains(page, "println(Math.two)") && !contains(page, "data-mode"))
+    replace_file(ctx, "dist/lib.json", `{"lib/example/계산.jhp":"// bundled"}`)
+    cli(ctx, ["build"]);
+    expect_equal(count(read(ctx, "dist/ko/api/example/계산/index.html"), `data-mode="run"`), 2)
+    replace_file(ctx, "dist/lib.json", "[]")
+    expect_command(ctx, [binary(ctx), "build"], 1, AnyOutput, includes("expected a JSON object of playground files"))
+}
+
 // Keep Unicode declaration names and import aliases intact in both editions.
 pub fn test_unicode(ctx: *Context) {
     unicode_library(ctx)

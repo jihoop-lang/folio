@@ -287,7 +287,74 @@ fn source_link(p: *Page, b: *Buffer, n: i64) {
     add(b, "</a>")
 }
 
-fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, comment: *Buffer) -> *u8 {
+// The playground can contain only a subset of the documented library. Look
+// up modules in the same file as the worker, only when a sample needs it.
+fn bundled(p: *Page) -> bool {
+    let site = p.book.site
+    if equal(site.playground, "off") { return false }
+    if site.bundle == null {
+        let dir = if equal(site.playground, "local") { site.output } else { site.playground }
+        let path = at(site.a, dir, "lib.json")
+        let raw = read_text(site.a, path)
+        site.bundle = document.parse(site.a, raw, length(raw))
+        if site.bundle == null || site.bundle.kind != document.OBJECT {
+            fail_at(path, 0, "expected a JSON object of playground files")
+        }
+    }
+    return document.get(site.bundle, join(site.a, "lib/", p.title + 1)) != null
+}
+
+fn render_example(p: *Page, b: *Buffer, name: *u8, source: *u8) {
+    add(b, "<details class=\"folio-example\"><summary aria-label=\"")
+    add(b, localize(p.book, "Example for ", ""))
+    html(b, name)
+    add(b, localize(p.book, "", " 예제"))
+    add(b, "\">")
+    add(b, localize(p.book, "Example", "예제"))
+    add(b, "</summary>\n<div class=\"folio-block\" data-lang=\"jihoop\"")
+    if bundled(p) { add(b, " data-stdin=\"optional\" data-mode=\"run\"") }
+    add(b, "><pre><code class=\"language-jihoop\">")
+    example_import(p, b, name)
+    push(b, '\n')
+    html(b, source)
+    add(b, "</code></pre></div>\n</details>\n")
+    index_text(p, source)
+}
+
+// Match jihoop doc's "// > " convention. Only the separator space is
+// consumed so blank lines and indentation inside the example survive.
+fn render_comment(p: *Page, b: *Buffer, first: *Line, end: *Line, member: bool) -> *u8 {
+    if first == null { return null }
+    let a = p.book.site.a
+    let prose = buffer(a)
+    var sample: *Buffer = null
+    var line = first
+    while line != end {
+        var s = line.text
+        while space(s[0]) { s = s + 1 }
+        s = s + 2
+        var marker = s
+        while space(marker[0]) || marker[0] == '/' { marker = marker + 1 }
+        if member && starts(marker, "> ") {
+            if sample == null { sample = buffer(a) }
+            add(sample, marker + 2)
+            push(sample, '\n')
+        } else {
+            if prose.len != 0 { push(prose, ' ') }
+            add(prose, trim(a, s))
+        }
+        line = line.next
+    }
+    if prose.len != 0 {
+        add(b, "<p>")
+        html(b, finish(prose))
+        add(b, "</p>\n")
+        index_heading(if member { p.last } else { p.first }, finish(prose))
+    }
+    return if sample == null { null } else { finish(sample) }
+}
+
+fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, comment: *Line) -> *u8 {
     let a = p.book.site.a
     let end = keyword_end(s)
     let keyword = substring(a, s, end)
@@ -309,18 +376,14 @@ fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, co
     add(b, "</a>")
     source_link(p, b, line.index)
     add(b, "</h2>\n")
-    if comment.len != 0 {
-        add(b, "<p>")
-        html(b, finish(comment))
-        add(b, "</p>\n")
-        index_text(p, finish(comment))
-    }
+    let sample = render_comment(p, b, comment, line, true)
     var sig = if instance { trim(a, line.text) } else { signature(a, line, keyword) }
     if equal(keyword, "type") { sig = complete_type(a, sig, line.next) }
     add(b, "<pre class=\"folio-signature\"><code>")
     html(b, sig)
     add(b, "</code></pre>\n")
     index_text(p, sig)
+    if sample != null { render_example(p, b, name, sample) }
     return if instance { null } else { name }
 }
 
@@ -378,14 +441,13 @@ fn read_api(p: *Page, imports: *Buffer, body: *Buffer) {
     root.prefix = ""
     var r = zeroed(ApiReader)
     r.scope = &root
-    let comment = buffer(a)
+    var comment: *Line = null
     var line = lines(a, read_text(a, p.path))
     while line != null {
         let s = trim(a, line.text)
         if r.text.quote == 0 && r.text.comments == 0 && r.pending == null && r.depth == r.scope.depth {
             if starts(s, "//") {
-                if comment.len != 0 { push(comment, ' ') }
-                add(comment, trim(a, s + 2))
+                if comment == null { comment = line }
                 line = line.next
                 continue
             }
@@ -393,12 +455,7 @@ fn read_api(p: *Page, imports: *Buffer, body: *Buffer) {
             let text = if public { public_item(a, s) } else { s }
             let imported = r.depth == 0 && starts(text, "import ")
             let mutual = public && starts(text, "mutual ")
-            if comment.len != 0 && (imported || mutual) {
-                add(body, "<p>")
-                html(body, finish(comment))
-                add(body, "</p>\n")
-                index_heading(p.first, finish(comment))
-            }
+            if imported || mutual { render_comment(p, body, comment, line, false) }
             if imported { import_entries(p, imports, line, public) }
             else if mutual { r.pending = api_scope(a, r.scope, r.scope.prefix, true) }
             else if public && api_keyword(text, "module") {
@@ -407,7 +464,7 @@ fn read_api(p: *Page, imports: *Buffer, body: *Buffer) {
             } else if (public && declaration(text)) || (r.scope.mutual && starts(text, "hit ")) {
                 render_declaration(p, body, line, text, r.scope.prefix, comment)
             }
-            comment.len = 0
+            comment = null
         }
         read_braces(&r, s)
         line = line.next

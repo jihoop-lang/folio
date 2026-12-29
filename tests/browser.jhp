@@ -33,6 +33,24 @@ pub fn test_identifiers(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/identifiers.cjs")])
 }
 
+// Edit and run a declaration's example with the bundled library and optional input.
+pub fn test_api_examples(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    unicode_library(ctx)
+    replace_file(ctx, "folio.toml", "languages = \"en ko\"\nlibrary = \"lib\"\n")
+    mkdir(ctx, "lib/std")
+    // A stable documentation fixture. The worker calls the bundled read_int.
+    write(ctx, "lib/std/input.jhp", `// Read a number.
+// > println(read_int())
+pub fn read_int() -> Result(i64, InputError) { Err(EndOfInput) }
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 60000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/api-examples.cjs")])
+}
+
 // Keep edits visible and executable after a chapter visit, without storing program input.
 pub fn test_drafts(ctx: *Context) {
     if !interactive(ctx) { fail("run jihoop build playground first") }

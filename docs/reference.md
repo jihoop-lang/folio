@@ -22,6 +22,24 @@ The page and search index show the statement of a theorem. For example,
 `def` and `opaque` declarations. For a `def` written with `=`, Folio keeps
 the declaration up to the expression body.
 
+## Add an example
+
+Use the same line comments as `jihoop doc`. Place the example right
+above the public declaration and start each line with `// > `. Folio
+keeps the indentation after that space and adds the import for you.
+
+```jihoop
+// Double a number.
+// > let n = 21
+// > println(double(n))
+pub fn double(n: i64) -> i64 { n * 2 }
+```
+
+Open **Example** under the signature to read or copy the program.
+When the playground's `lib.json` includes this module, you can edit the
+code and select **Run** to see `42`. For examples that read from standard
+input, expand **Program input** and enter the text before running.
+
 ## Make an item searchable
 
 Place a `//` comment directly above a public declaration. Start each declaration on its own line with the name on that line. Keep `const` declarations on one line. Members of public modules use qualified names such as `Choice.value`.
