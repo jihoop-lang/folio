@@ -127,6 +127,11 @@ pub fn test_missing(ctx: *Context) {
 [unknown](bad.md)`, "unknown page")
 }
 
+// A thumbnail inside a chapter link must have a valid destination of its own.
+pub fn test_thumbnail(ctx: *Context) {
+    invalid(ctx, "# Title\n\n[![Read more](@/file name.svg)](README.md)", "unsupported link destination")
+}
+
 // Reject a mixed-case JavaScript URL
 pub fn test_javascript(ctx: *Context) {
     invalid(ctx, `# Title

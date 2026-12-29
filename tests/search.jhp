@@ -146,3 +146,33 @@ pub fn test_labels(ctx: *Context) {
             `<a href="#for로-순회">for로 순회</a>`])
     expect_equal(field(result(ctx, "web/book/ko", "labels/#for로-순회"), "page"), "*u8 안내")
 }
+
+// A linked image contributes its description to navigation and search, never either URL.
+pub fn test_images(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "folio.toml", "\nlanguages = \"en ko\"\nprefix = \"book\"\npublic = \"images\"\n")
+    mkdir(ctx, "images")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", "# 시작\n")
+    write(ctx, "images/chart.svg", "<svg/>")
+    plus(ctx, "docs/README.md", "\n## Gallery\n\n- [![**Plot** `items[i]` & \"코드\"](@/chart.svg)](charts.md)\n")
+    write(ctx, "docs/charts.md", "# Charts\n\n[![**Graph** $\\pi_1$](@/chart.svg)](README.md#gallery) here.\n")
+    write(ctx, "docs/ko/charts.md", "# 그림\n\n한글 [![\\[도표\\] *설명*](@/chart.svg)](README.md) 끝.\n")
+    cli(ctx, ["build", "--out", "web"]);
+    let index = read(ctx, "web/book/index.html")
+    has(index, [`href="./charts/">Plot items[i] &amp; &quot;코드&quot;</a>`,
+        `<a href="./charts/"><img loading="lazy" src="../chart.svg" alt="Plot items[i] &amp; &quot;코드&quot;"></a>`])
+    expect_equal(snippet(ctx, result(ctx, "web/book", "./#gallery")), `Plot items[i] & "코드"`)
+    let row = result(ctx, "web/book", "charts/#charts")
+    expect(contains(field(row, "text"), "(@/chart.svg)](README.md#gallery)"))
+    expect_equal(apply_ranges(ctx, snippet(ctx, row), json.field(row, "math"), true), "Graph π₁ here.")
+    let chart = read(ctx, "web/book/charts/index.html")
+    expect(contains(chart, `alt="Graph π₁"></a>`))
+    expect(!contains(chart, "folio/math.css"))
+    expect(contains(read(ctx, "web/book/ko/charts/index.html"),
+        `<a href="../"><img loading="lazy" src="../../../chart.svg" alt="[도표] 설명"></a>`))
+    expect_equal(snippet(ctx, result(ctx, "web/book/ko", "charts/#그림")), "한글 [도표] 설명 끝.")
+    cli(ctx, ["verify", "--out", "web"]);
+    remove(ctx, "web/chart.svg")
+    expect_command(ctx, [binary(ctx), "verify", "--out", "web"], 1, AnyOutput, includes("missing local destination"))
+}
