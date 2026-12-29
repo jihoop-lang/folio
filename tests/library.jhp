@@ -121,11 +121,60 @@ pub def untouched(x: Bool) -> Bool { !x }
             "parcel(A: Type): Packet }</code>", "leaf(x: A): Tree(A)", "twig(x: Tree(A)): Forest(A)",
             "Types.keep", "models.jhp#L15", "pub def identity. {u}(A: Type.{u}, x: A) -&gt; A</code>"])
         indexed(ctx, str(folder), "heading", "Maybe", "some(x: A): Maybe(A)")
+        indexed(ctx, str(folder), "heading", "some", "some(x: A): Maybe(A) · Maybe")
+        indexed(ctx, str(folder), "heading", "sup", "sup(a: A, branches: B(a) -> W(A, B)): W(A, B) · W")
+        indexed(ctx, str(folder), "heading", "leaf", "leaf(x: A): Tree(A) · Tree")
+        indexed(ctx, str(folder), "heading", "twig", "twig(x: Tree(A)): Forest(A) · Forest")
         indexed(ctx, str(folder), "heading", "Types.keep", "pub def keep(x: A) -> A")
         expect(!contains(page, "{ !x }") && !contains(page, "{ x }"))
     }
     let expected = [1, 5, 8, 10, 11, 13, 15, 17, 18]
     expect_equal(declaration_lines(ctx.mem, read(ctx, file)), expected[..])
+}
+
+// Distinguish each exported point and path from wrapped results, arguments and comments.
+pub fn test_hit_constructors(ctx: *Context) {
+    unicode_library(ctx)
+    let file = "lib/example/types.jhp"
+    write(ctx, file, `pub hit Orbit.{u}(A: Type.{u}): Type.{u} {
+    point
+        (x: A)
+        -> Orbit(A)
+    /* } ghost: Phantom */
+    travel(x: A):
+        Path(Orbit(A), point(A, x), point(A, x)),
+    귀환(x: A) -> Path(
+        Orbit(A), point(A, x),
+        point(A, x)
+    ), // ignored: Orbit(A)
+}
+pub hit EmptyFam {}
+pub hit Flag { mark: Flag, other -> Flag, }
+pub module Loops {
+    pub hit Value {
+        plain: Value,
+        section: Path(Value, plain, plain)
+    }
+}
+hit Hidden { secret: Hidden }
+pub def marked: Flag { mark }
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", file])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    check_names(ctx, "@example/types.jhp", ["@example/types.jhp", "Orbit", "point", "travel", "귀환",
+        "EmptyFam", "Flag", "mark", "other", "Loops", "Loops.Value", "Loops.plain", "Loops.section", "marked"])
+    for folder in ["dist", "dist/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/types/index.html"))
+        has(page, [`id="constructor-귀환" data-import="import &quot;@example/types.jhp&quot; { 귀환 }"`,
+            `id="constructor-loopssection" data-import="import &quot;@example/types.jhp&quot; { Loops }"`])
+        indexed(ctx, str(folder), "heading", "point", "point\n        (x: A)\n        -> Orbit(A) · Orbit")
+        indexed(ctx, str(folder), "heading", "travel", "travel(x: A):\n        Path(Orbit(A), point(A, x), point(A, x)) · Orbit")
+        indexed(ctx, str(folder), "heading", "귀환", "point(A, x)\n    ) · Orbit")
+        indexed(ctx, str(folder), "heading", "mark", "mark: Flag · Flag")
+        indexed(ctx, str(folder), "heading", "other", "other -> Flag · Flag")
+        indexed(ctx, str(folder), "heading", "Loops.section", "section: Path(Value, plain, plain) · Loops.Value")
+    }
 }
 
 // A short proof or expression ends the current signature, even at end of file.
@@ -313,7 +362,7 @@ pub fn test_symbols(ctx: *Context) {
     let api = library(ctx)
     check_names(ctx, "@app/mod.jhp", ["@app/mod.jhp", "Choice", "Choice.value", "On", "Nested",
             "Nested.More", "Nested.More.Box", "Nested.More.Tag", "Nested.More.First", "Nested.More.Last",
-            "Tree", "Forest", "final", "selectValue"])
+            "Tree", "leaf", "Forest", "bare", "final", "selectValue"])
     has(api, [`id="constructor-nestedmorefirst" data-import="import &quot;@app/mod.jhp&quot; { Nested }"`])
     indexed(ctx, "dist", "heading", "@app/mod.jhp", "lateName")
     indexed(ctx, "dist", "heading", "@app/mod.jhp", "as bits")

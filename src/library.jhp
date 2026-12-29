@@ -145,9 +145,11 @@ fn single_equal(s: *u8, i: i64) -> bool {
     before != '=' && before != '!' && before != '<' && before != '>'
 }
 
-fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
+fn signature(a: *Arena, line: *Line, keyword: *u8, items: *Constructors) -> *u8 {
     let b = buffer(a)
-    let include_body = equal(keyword, "struct") || equal(keyword, "hit")
+    let higher = equal(keyword, "hit")
+    let include_body = equal(keyword, "struct") || higher
+    var hit = zeroed(HitBody)
     var in_body = false
     let definition = equal(keyword, "def")
     let function = equal(keyword, "fn") || definition
@@ -164,12 +166,16 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     var boundary = false
     while cur != null {
         let s = if cur == line { trim(a, cur.text) } else { cur.text }
+        hit.first = true
         var i = 0
         while s[i] != 0 {
             let skip = literal_width(&state, s + i)
             if skip < 0 { break }
             if skip > 0 { append(b, s + i, skip); i += skip; continue }
             let c = s[i]
+            if higher && in_body && !space(c) {
+                hit_byte(a, items, &hit, s + i, b.len, braces == 1 && parens == 0)
+            }
             // Contract-local definitions have their own '=' before the first
             // precondition or postcondition. Comparisons stay in the contract.
             if function && parens == 0 && braces == 0 && branches == 0 {
@@ -234,6 +240,31 @@ fn start_constructor(a: *Arena, items: *Constructors, offset: i64) {
     item.start = offset
     if items.first == null { items.first = item } else { items.last.next = item }
     items.last = item
+}
+
+// A HIT constructor follows the opening brace, a comma or a newline.
+// A wrapped result like Path(...) can also start a line. Keep it in
+// the current constructor until ':' or '->' confirms a new declaration
+// outside the arguments. Offsets refer to the same buffer as signature.
+struct HitBody { first: bool, candidate: i64, previous_end: i64 }
+
+fn hit_byte(a: *Arena, items: *Constructors, hit: *HitBody, text: *u8, offset: i64, outer: bool) {
+    if outer {
+        let c = text[0]
+        if c == '}' { return }
+        if c == ',' { hit.first = true; hit.candidate = 0; return }
+        if hit.first && name_byte(c) {
+            hit.candidate = offset
+            if items.last != null { hit.previous_end = items.last.end }
+        }
+        if hit.candidate != 0 && (c == ':' || starts(text, "->")) {
+            if items.last != null { items.last.end = hit.previous_end }
+            start_constructor(a, items, hit.candidate)
+            hit.candidate = 0
+        }
+        hit.first = false
+    }
+    if items.last != null { items.last.end = offset + 1 }
 }
 
 // A type can wrap on either side of '=' or '|', or inside a payload.
@@ -426,8 +457,8 @@ fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, co
     source_link(p, b, line.index)
     add(b, "</h2>\n")
     let sample = render_comment(p, b, comment, line, true)
-    var sig = if instance { trim(a, line.text) } else { signature(a, line, keyword) }
     var items = zeroed(Constructors)
+    var sig = if instance { trim(a, line.text) } else { signature(a, line, keyword, &items) }
     if equal(keyword, "type") { sig = complete_type(a, sig, line.next, &items) }
     add(b, "<pre class=\"folio-signature\"><code>")
     html(b, sig)
