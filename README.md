@@ -152,6 +152,11 @@ program. For programs that start and then report an error, a custom editor
 can send `{mode: "run", source, runtimeErrors: true}` to receive a separate
 `stderr` field on failure. The combined `output` still has both streams.
 
+In a proof written with `by`, choose **All goals** to follow each step.
+For a single tactic, place the cursor on it and choose **Goal at cursor**
+or press Ctrl+Shift+Enter or Cmd+Shift+Enter. **Check** still verifies
+the whole proof without showing the intermediate goals.
+
 When the bundled compiler supports proof inspection, a custom editor can
 send the worker `{mode: "check", source, goals: true}` to show the context
 at each tactic. Set `goals` to `{line: 6, column: 5}` to focus on a source

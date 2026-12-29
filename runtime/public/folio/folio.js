@@ -154,6 +154,9 @@
     editor.autocomplete = 'off'
     editor.value = draft.read()
     editor.wrap = 'off'
+    // Keyboard entry should start with the first line in view, even
+    // when the last proof step is on a wide line.
+    editor.setSelectionRange(0, 0)
     editor.spellcheck = false
     editor.setAttribute('autocapitalize', 'off')
     editor.setAttribute('autocorrect', 'off')
@@ -162,6 +165,26 @@
     output.setAttribute('aria-live', 'polite')
     area.append(numbers, pre, editor)
     block.append(area)
+    // A single tactic can serve several branches. Let the compiler report
+    // all their contexts, either at the cursor or for the whole example.
+    const goals = check ? element('div', 'folio-goals') : null
+    function cursor() {
+      const lines = editor.value.slice(0, editor.selectionStart).split('\n')
+      return {line: lines.length, column: new TextEncoder().encode(lines.at(-1)).length + 1}
+    }
+    if (goals) {
+      goals.setAttribute('role', 'group')
+      goals.setAttribute('aria-label', t('Inspect proof goals', '증명 목표 확인'))
+      const all = element('button', '', t('All goals', '모든 목표'))
+      const here = element('button', '', t('Goal at cursor', '커서 위치의 목표'))
+      all.type = here.type = 'button'
+      all.onclick = () => { if (!running) execute(true) }
+      here.onclick = () => { if (!running) execute(cursor()) }
+      here.title = here.textContent + ' (Ctrl/⌘ + Shift + Enter)'
+      here.setAttribute('aria-keyshortcuts', 'Control+Shift+Enter Meta+Shift+Enter')
+      goals.append(all, here)
+      block.append(goals)
+    }
     let input
     if (withInput) {
       const field = element('label', 'folio-stdin', t('Program input', '프로그램 입력'))
@@ -178,6 +201,8 @@
     let running = false
     function busy(value) {
       running = value
+      // Keep keyboard focus on the selected view while the worker runs.
+      if (goals) for (const button of goals.children) button.setAttribute('aria-disabled', String(value))
       label(go, value ? 'stop' : mode, value ? t('Stop', '중지') : action, true)
       go.title += ' (Ctrl/⌘ + Enter)'
       go.classList.toggle('busy', value)
@@ -217,15 +242,33 @@
         if (focus.top < innerHeight && focus.bottom > 0) output.scrollIntoView({block: 'nearest'})
       }
     }
-    function execute() {
+    function execute(view) {
       if (running) return runner.stop()
       busy(true)
       show(check ? t('Checking…', '검사 중…') : t('Compiling…', '컴파일 중…'))
       const request = {source: editor.value, mode, project}
+      if (view) request.goals = view
       if (!check && document.documentElement.hasAttribute('data-runtime-errors')) request.runtimeErrors = true
       if (input) request.stdin = input.value
       runner.start(request, result => {
         busy(false)
+        if (view && result.error === 2 && /^usage: jihoop /m.test(result.output)) {
+          return show(t('This compiler cannot show proof goals. Use Check to verify the proof.',
+            '이 컴파일러는 증명 목표를 표시할 수 없습니다. 검사로 증명을 확인하세요.'), 'error')
+        }
+        if (view && result.error === 0) {
+          const empty = view === true ? t('No proof goals found.', '증명 목표가 없습니다.')
+            : t('Place the cursor on a tactic or choose All goals.',
+              '전술에 커서를 놓거나 모든 목표를 선택하세요.')
+          show(result.output.trimEnd() || empty, 'success')
+          output.scrollTop = 0
+          const active = document.activeElement
+          if (active === editor || goals.contains(active)) {
+            const rect = active.getBoundingClientRect()
+            if (rect.top < innerHeight && rect.bottom > 0) output.scrollIntoView({block: 'nearest'})
+          }
+          return
+        }
         if (result.stopped) return show(t('Stopped.', '중지했습니다.'))
         if (result.timeout) return show(t('Stopped after 10 seconds.', '10초가 지나 중지했습니다.'), 'error')
         if (result.error) {
@@ -260,7 +303,8 @@
       const count = value.split('\n').length
       area.style.setProperty('--rows', Math.min(21, Math.max(3, count)))
       numbers.textContent = Array.from({length: count}, (_, i) => i + 1).join('\n')
-      FolioJihoop.highlight(value + '\n', code)
+      const tactics = FolioJihoop.highlight(value + '\n', code)
+      if (goals) goals.hidden = !tactics
       scroll()
     }
     function change() {
@@ -269,17 +313,18 @@
     }
     reset.onclick = () => {
       editor.value = original
+      editor.setSelectionRange(0, 0)
       if (input) input.value = ''
       editor.scrollTop = editor.scrollLeft = 0
       change()
       editor.focus({preventScroll: true})
     }
-    go.onclick = execute
+    go.onclick = () => execute()
     editor.onkeydown = e => {
       if (e.isComposing) return
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault()
-        execute()
+        execute(e.shiftKey && goals && !goals.hidden && cursor())
       }
     }
     if (input) {
