@@ -54,6 +54,10 @@ pub type InputError = EmptyLine | InvalidInteger
 
 Press `/` and search for `std.slice.sum`, `slice.sum` or `std.slice sum` to find `sum` in `lib/std/slice.jhp`. Search for `std.slice` to open the module itself. For a package entry point such as `lib/app/mod.jhp`, use `app.Choice.value`.
 
+Search prefers the spelling you type. Use `std.arena.Arena` for the type
+or `std.arena.arena` for the function. If you are unsure of the
+capitalization, both still appear for `STD.ARENA.ARENA`.
+
 Search also follows `pub import` between modules in the same manual. For
 example, `std.input.read_line` opens the original declaration in
 `@std/internal/line.jhp`. Use the full public path when a module renames

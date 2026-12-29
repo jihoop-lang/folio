@@ -604,7 +604,7 @@
   const pageSize = 50
   const queryLimit = 2048
   let entries, loading, found, returning
-  const forwards = new Map()
+  const forwards = new Map(), foldedForwards = new Map()
 
   // Keep the departing page's search with that history entry. Don't add
   // a Back step, put queries in links or open a dialog over a restored draft.
@@ -719,10 +719,20 @@
     }
     return score
   }
+  // A public alias need not share its target's spelling. Preserve both
+  // graphs so even a chain of renamed imports can distinguish the two.
+  function addForwards(graph, module, edges, spell) {
+    const path = spell(module)
+    if (!graph.has(path)) graph.set(path, [])
+    const rules = graph.get(path)
+    for (const edge of edges) {
+      rules.push({module: spell(edge.module), name: spell(edge.name), alias: spell(edge.alias)})
+    }
+  }
   // Follow a qualified public name back to its definition. A wildcard
   // forwards every member, a selection can rename it, and a namespace
   // alias consumes one component. Visit each module/member pair once.
-  function publicTargets(identifier) {
+  function publicTargets(identifier, graph) {
     const targets = new Map()
     const pending = []
     function visit(path, member) {
@@ -730,12 +740,12 @@
       const members = targets.get(path)
       if (members.has(member)) return
       members.add(member)
-      const rules = forwards.get(path)
+      const rules = graph.get(path)
       if (rules && member) pending.push({rules, member})
     }
     for (let i = identifier.indexOf('.'); i > 0 && i + 1 < identifier.length; i = identifier.indexOf('.', i + 1)) {
       const path = identifier.slice(0, i)
-      if (forwards.has(path)) visit(path, identifier.slice(i + 1))
+      if (graph.has(path)) visit(path, identifier.slice(i + 1))
     }
     for (const {rules, member} of pending) {
       const dot = member.indexOf('.')
@@ -752,12 +762,15 @@
   }
   function search() {
     if (!entries) return
-    const query = input.value.normalize().trim().toLowerCase()
-    if (!returning && found?.query === query) return select(found.active)
+    const typed = input.value.normalize().trim()
+    if (!returning && found?.typed === typed) return select(found.active)
+    const query = typed.toLowerCase()
     const target = returning?.query === input.value ? returning.url : null
     returning = null
     const terms = query.split(/\s+/)
     const identifier = terms.join('.')
+    const spelling = typed.replace(/\s+/g, '.')
+    const dotted = identifier.includes('.')
     results.replaceChildren()
     found = null
     pages.hidden = true
@@ -766,17 +779,25 @@
       return
     }
     const keys = terms.map(initialKey)
-    const targets = publicTargets(identifier)
+    const exact = publicTargets(spelling, forwards)
+    const targets = publicTargets(identifier, foldedForwards)
     const matches = []
     for (const e of entries) {
       // Forwarding a module's members does not forward every file below it.
-      const viaImport = e.qualified !== identifier &&
-        targets.get(e.module)?.has(e.heading === e.page ? '' : e.heading.toLowerCase())
-      const termScore = viaImport ? 8 : matchTerms(e, terms, keys)
+      const member = e.heading === e.page ? '' : e.heading
+      const named = exact.get(e.module)?.has(member)
+      const viaImport = e.symbol !== spelling && (named || (e.qualified !== identifier &&
+        targets.get(e.foldedModule)?.has(member.toLowerCase())))
+      const termScore = viaImport ? 1 : matchTerms(e, terms, keys)
       if (!termScore) continue
       const h = e.heading.toLowerCase()
-      const score = e.qualified === identifier ? 9 : h === query ? 7
-        : identifier.includes('.') && e.qualified?.endsWith('.' + identifier) ? 6
+      // Rank exact qualified names and public aliases above folded matches.
+      // For example std.arena.arena and std.arena.Arena are distinct.
+      const score = e.symbol === spelling ? 13 : named ? 12
+        : e.qualified === identifier ? 11 : viaImport ? 10
+        : e.heading === typed ? 9 : h === query ? 8
+        : dotted && e.symbol?.endsWith('.' + spelling) ? 7
+        : dotted && e.qualified?.endsWith('.' + identifier) ? 6
         : h.startsWith(query) ? 5 : h.includes(query) ? 4
         : e.page.toLowerCase().includes(query) ? 3 : e.content.includes(query) ? 2 : 1
       matches.push({e, score: Math.max(score, termScore), viaImport})
@@ -786,7 +807,7 @@
       message.textContent = t('No matches. Try a different phrase.', '검색 결과가 없습니다. 다른 표현을 입력해 보세요.')
       return
     }
-    found = {matches, query, terms, active: -1}
+    found = {matches, typed, query, terms, active: -1}
     // Updated manuals can move a result between pages or remove it.
     const index = target ? matches.findIndex(({e}) => e.url === target) : 0
     select(Math.max(0, index))
@@ -837,14 +858,15 @@
         const encoder = new TextEncoder()
         const decoder = new TextDecoder('utf-8', {ignoreBOM: true})
         const compact = value => value.normalize().replace(/\s+/g, ' ')
-        const fold = name => name?.normalize().toLowerCase()
+        const normalize = name => name?.normalize()
+        const fold = name => normalize(name)?.toLowerCase()
         forwards.clear()
+        foldedForwards.clear()
         entries = (await response.json()).map(({page, heading, url, text, markup, math, headingSource, module, reexports}) => {
-          const path = fold(module)
+          const path = normalize(module)
           if (path && reexports) {
-            forwards.set(path, reexports.map(edge => ({
-              module: fold(edge.module), name: fold(edge.name), alias: fold(edge.alias)
-            })))
+            addForwards(forwards, path, reexports, normalize)
+            addForwards(foldedForwards, path, reexports, fold)
           }
           // Only the Markdown parser knows whether a star is emphasis,
           // multiplication or part of a pointer type. Keep, then skip UTF-8 bytes.
@@ -884,12 +906,14 @@
             clean = clean.trimEnd()
           }
           const fields = [page, heading, clean]
-          const qualified = path && (heading === page ? path : path + '.' + fold(heading))
+          const symbol = path && (heading === page ? path : path + '.' + heading.normalize())
+          const qualified = symbol?.toLowerCase()
           if (qualified) fields.push(qualified)
           if (formulas) fields.push(source)
           if (headingSource) fields.push(headingSource)
           return {
-            page: page.normalize(), heading: heading.normalize(), url, clean, formulas, qualified, module: path,
+            page: page.normalize(), heading: heading.normalize(), url, clean, formulas,
+            symbol, qualified, module: path, foldedModule: path?.toLowerCase(),
             content: fields.join(' ').normalize().toLowerCase()
           }
         })
