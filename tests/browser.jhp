@@ -1,4 +1,6 @@
 import "../testing/sites.jhp" *
+import std.arena { buffer }
+import std.string { append, view }
 
 // Check responsive navigation, keyboard tabs, search and translated deep links
 pub fn test_theme(ctx: *Context) {
@@ -36,6 +38,26 @@ A short map $G:D\to C$.`)
     set_env(ctx, "FOLIO_PORT", "0")
     ctx.timeout_ms = 30000
     run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/math.cjs")])
+}
+
+// Reach every search result, including a short final page and an exact multiple of 50.
+pub fn test_results(ctx: *Context) {
+    book(ctx)
+    let body = buffer(ctx.mem)
+    append(body, "# Catalog\n")
+    for n in 1..104 {
+        append(body, format(ctx.mem, f"\n## Batch {n}\n\n"))
+        if n <= 50 { append(body, "onepage ") }
+        if n <= 100 { append(body, "twopages ") }
+        if n <= 101 { append(body, "shortlist") }
+        append(body, "\n")
+    }
+    write(ctx, "docs/catalog.md", str(view(body)))
+    write(ctx, "docs/ko/catalog.md", str(view(body)))
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/results.cjs")])
 }
 
 // Search Korean and English pages by visible text, literal code and composed characters.
