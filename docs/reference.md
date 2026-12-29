@@ -60,8 +60,9 @@ println(Some(42))
 ```
 
 You can split a `type` declaration across lines before or after `|`.
-In this example, searching for `ReadFailed` finds the constructor.
-Follow **Constructor of InputError** to see the complete type.
+Open `ReadFailed` from search or select its name below the type to see
+`ReadFailed(i64)`. Share that link to show just this signature next to
+the constructor. Follow **Constructor of InputError** for the complete type.
 
 ```jihoop
 pub type InputError = EmptyLine | InvalidInteger

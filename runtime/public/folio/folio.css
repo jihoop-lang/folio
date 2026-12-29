@@ -279,6 +279,11 @@ dialog.folio-dialog[open] { display: flex; flex-direction: column }
   display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; align-items: center;
 }
 .folio article h3.folio-decl:target { background: var(--folio-picked) }
+.folio article h3.folio-decl > a:first-child { color: var(--folio-accent); text-decoration: underline; justify-self: start }
+/* A shared fragment also selects its signature when scripts are disabled. */
+.folio h3.folio-decl:not(:target) .folio-owner,
+.folio h3.folio-decl:not(:target) + .folio-signature { display: none }
+.folio article h3.folio-decl + .folio-signature { margin-top: 0; border-radius: 0 0 .55rem .55rem }
 .folio article a.folio-owner { grid-column: 1; justify-self: start; font: 500 .9rem var(--folio-ui); letter-spacing: normal }
 .folio h3 .folio-decl-actions { grid-area: 1 / 2 / 3 }
 .folio-decl-actions { display: flex; align-items: center; gap: .8rem; margin-left: auto }

@@ -15,11 +15,12 @@ async function run() {
       const action = folder === './' ? 'Copy import' : 'import 복사'
       const input = page.getByRole('searchbox')
       const selected = page.locator('.folio-results a.selected')
-      for (const [query, name, id, binding, owner] of [
-        ['example.public.Value', 'Wrapped', 'wrapped', 'Wrapped', 'item'],
-        ['example.public.누락', '누락', '누락', '누락', 'item'],
-        ['example.public.Box.Full', 'Box.Full', 'boxfull', 'Box', 'boxtag'],
-        ['import example.public { Loop }', 'loop', 'loop', 'loop', 'circle']
+      const details = page.locator('h3.folio-decl + .folio-signature:visible')
+      for (const [query, name, id, binding, owner, signature] of [
+        ['example.public.Value', 'Wrapped', 'wrapped', 'Wrapped', 'item', 'Wrapped(A)'],
+        ['example.public.누락', '누락', '누락', '누락', 'item', '누락'],
+        ['example.public.Box.Full', 'Box.Full', 'boxfull', 'Box', 'boxtag', 'Full(i64)'],
+        ['import example.public { Loop }', 'loop', 'loop', 'loop', 'circle', 'loop: Path(Circle, base, base)']
       ]) {
         await page.keyboard.press('/')
         await input.fill(query)
@@ -28,12 +29,14 @@ async function run() {
         const hash = '#constructor-' + id
         await page.waitForURL(url => decodeURIComponent(url.hash) === hash)
         const target = page.locator('h3:target')
+        assert.deepEqual(await details.allTextContents(), [signature])
         const button = target.getByRole('button', {name: action + ' (' + name + ')'})
         await button.click()
         assert.equal(await page.evaluate(() => window.copied), 'import "@example/values.jhp" { ' + binding + ' }')
         assert.equal(decodeURIComponent(new URL(await page.locator('.folio-locale').first().getAttribute('href'), root).hash), hash)
         await target.locator('a[href="#' + owner + '"]').click()
         assert.equal(await page.locator('h2:target').getAttribute('id'), owner)
+        assert.equal(await details.count(), 0)
       }
       assert.deepEqual(await page.locator('h3.folio-decl > a:first-child').allTextContents(),
         ['Wrapped', '누락', 'Pair', 'Box.Empty', 'Box.Full', 'base', 'loop'])
@@ -42,6 +45,15 @@ async function run() {
       await input.fill('example.values.wrapped')
       assert((await selected.getAttribute('href')).endsWith('/#wrapped'))
     }
+    // The selected signature and links also work on static pages without JavaScript.
+    const plain = await browser.newPage({javaScriptEnabled: false})
+    await plain.goto(new URL('ko/api/example/values/#constructor-loop', process.env.FOLIO_URL).href)
+    const details = plain.locator('h3.folio-decl + .folio-signature:visible')
+    assert.deepEqual(await details.allTextContents(), ['loop: Path(Circle, base, base)'])
+    await plain.locator('#constructor-base a').first().click()
+    assert.deepEqual(await details.allTextContents(), ['base: Circle'])
+    await plain.goBack()
+    assert.deepEqual(await details.allTextContents(), ['loop: Path(Circle, base, base)'])
   } finally {
     await browser.close()
   }

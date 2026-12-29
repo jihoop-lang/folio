@@ -416,6 +416,13 @@ fn declaration_title(p: *Page, b: *Buffer, h: *Heading) {
     add(b, "</a>")
 }
 
+fn render_signature(p: *Page, b: *Buffer, sig: *u8) {
+    add(b, "<pre class=\"folio-signature\"><code>")
+    html(b, sig)
+    add(b, "</code></pre>\n")
+    index_text(p, sig)
+}
+
 fn render_constructors(p: *Page, b: *Buffer, owner: *Heading, prefix: *u8, sig: *u8, first: *Constructor) {
     let a = p.book.site.a
     var item = first
@@ -436,7 +443,7 @@ fn render_constructors(p: *Page, b: *Buffer, owner: *Heading, prefix: *u8, sig: 
         html(b, owner.title)
         add(b, localize(p.book, "", " 생성자"))
         add(b, "</a></h3>\n")
-        index_text(p, value)
+        render_signature(p, b, value)
         index_text(p, join(a, "· ", owner.title))
         item = item.next
     }
@@ -460,10 +467,7 @@ fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, co
     var items = zeroed(Constructors)
     var sig = if instance { trim(a, line.text) } else { signature(a, line, keyword, &items) }
     if equal(keyword, "type") { sig = complete_type(a, sig, line.next, &items) }
-    add(b, "<pre class=\"folio-signature\"><code>")
-    html(b, sig)
-    add(b, "</code></pre>\n")
-    index_text(p, sig)
+    render_signature(p, b, sig)
     if sample != null { render_example(p, b, name, sample) }
     render_constructors(p, b, h, prefix, sig, items.first)
     return if instance { null } else { name }
