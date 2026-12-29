@@ -9,6 +9,14 @@ pub fn test_theme(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/theme.cjs"])
 }
 
+// Search decomposed identifiers and highlight whole function names in the API.
+pub fn test_identifiers(ctx: *Context) {
+    unicode_library(ctx)
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/identifiers.cjs")])
+}
+
 // Lay out fractions, scripts, delimiters and labeled arrows with JavaScript disabled.
 pub fn test_math(ctx: *Context) {
     init(ctx);

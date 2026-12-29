@@ -197,3 +197,32 @@ pub fn library(ctx: *Context) -> str {
     cli(ctx, ["build"]);
     read(ctx, "dist/api/app/mod/index.html")
 }
+
+// One compiled package with Hangul, mixed scripts and a combining accent.
+pub fn unicode_library(ctx: *Context) {
+    cd(ctx, ctx.tmp)
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/README.md", "# Index\n")
+    write(ctx, "docs/api.md", "# API\n")
+    write(ctx, "docs/ko/README.md", "# 차례\n")
+    write(ctx, "docs/ko/api.md", "# API 문서\n")
+    write(ctx, "folio.toml", `languages = "en ko"
+library = "lib"
+repository = "https://example.org/main/"
+playground = "off"
+`)
+    mkdir(ctx, "lib/example")
+    write(ctx, "lib/example/mod.jhp", "pub import example.계산 as 계산기\n")
+    write(ctx, "lib/example/계산.jhp", `// Integer multiplication.
+pub fn 제곱(n: i64) -> i64 { n * n }
+pub fn to한글(n: i64) -> i64 { n }
+pub fn if문(n: i64) -> i64 { n }
+pub fn 값if(n: i64) -> i64 { n }
+pub fn café(n: i64) -> i64 { n }
+pub const π = 3
+pub module 연산 {
+    pub fn 더하기(n: i64) -> i64 { n + 1 }
+}
+`)
+    cli(ctx, ["build"]);
+}

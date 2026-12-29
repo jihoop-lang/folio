@@ -10,6 +10,8 @@ For functions, Folio shows the signature and leaves the implementation out of th
 
 ## Check the source
 
+Folio keeps Unicode declaration names and import aliases in both editions. For example, `pub fn 제곱(n: i64) -> i64 { n * n }` has the link target `#제곱`. You can search for `제곱` in either edition.
+
 Set `repository` to link declarations to source lines. The index reads source text, including types in a `pub mutual` block. Check types separately with `jihoop check --lib`.
 
 ## Map staged modules to their sources

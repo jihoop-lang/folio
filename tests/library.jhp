@@ -126,3 +126,23 @@ pub fn test_symbols(ctx: *Context) {
         row = row.next
     }
 }
+
+// Keep Unicode declaration names and import aliases intact in both editions.
+pub fn test_unicode(ctx: *Context) {
+    unicode_library(ctx)
+    var compiler = *ctx
+    set_env(&compiler, "JIHOOP_LIB", format(ctx.mem, f"{ctx.tmp}/lib"))
+    jihoop(&compiler, ["check", "--offline", "--lib", "lib/example/mod.jhp"])
+    cli(ctx, ["verify", "--strict"]);
+    check_names(ctx, "@example/계산.jhp", ["@example/계산.jhp", "제곱", "to한글", "if문", "값if", "café", "π",
+            "연산", "연산.더하기"])
+    for folder in ["dist", "dist/ko"] {
+        let api = read(ctx, format(ctx.mem, f"{folder}/api/example/계산/index.html"))
+        has(api, [`id="제곱"`, `id="to한글"`, `id="연산더하기"`, `href="#café"`, "lib/example/계산.jhp#L9"])
+        expect(!contains(api, "n * n") && !contains(api, "{ n }"))
+        let module = read(ctx, format(ctx.mem, f"{folder}/api/example/mod/index.html"))
+        has(module, [`href="../../../api/example/계산/"`, "<code>as 계산기</code>"])
+        indexed(ctx, str(folder), "heading", "@example/mod.jhp", "as 계산기")
+        indexed(ctx, str(folder), "heading", "연산.더하기", "pub fn 더하기")
+    }
+}
