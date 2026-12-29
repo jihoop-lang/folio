@@ -116,41 +116,6 @@
     if (show) button.append(text)
   }
 
-  // The worker compiles each block as demo.jhp. Only that source is
-  // editable here. Compiler columns count UTF-8 bytes, textarea offsets
-  // count UTF-16 code units, and either can point just past the last token.
-  function errorLocation(source, output) {
-    const header = /^demo\.jhp:([1-9]\d*):([1-9]\d*)(?=: error: )/m.exec(output)
-    if (!header) return
-    const line = Number(header[1])
-    const column = Number(header[2]) - 1
-    const lines = source.split('\n')
-    if (line > lines.length) return
-    const text = lines[line - 1]
-    const bytes = new TextEncoder().encode(text)
-    if (column > bytes.length || (bytes[column] & 0xc0) === 0x80) return
-    const prefix = new TextDecoder('utf-8', {ignoreBOM: true}).decode(bytes.subarray(0, column))
-    const start = lines.slice(0, line - 1).reduce((at, s) => at + s.length + 1, prefix.length)
-    const name = /^[_\p{XID_Start}]\p{XID_Continue}*/u.exec(text.slice(prefix.length))
-    return {header, line, start, end: start + (name ? name[0].length : 0)}
-  }
-
-  // Measure the highlighted text itself. Tabs and mixed-width glyphs
-  // make a character count unreliable for scrolling to long lines.
-  function caretRange(code, offset) {
-    const nodes = document.createTreeWalker(code, NodeFilter.SHOW_TEXT)
-    while (nodes.nextNode()) {
-      const node = nodes.currentNode
-      if (offset < node.length) {
-        const range = document.createRange()
-        range.setStart(node, offset)
-        range.collapse(true)
-        return range
-      }
-      offset -= node.length
-    }
-  }
-
   for (const signature of document.querySelectorAll('.folio-signature code')) {
     FolioJihoop.highlight(signature.textContent, signature)
   }
@@ -287,18 +252,6 @@
       go.classList.toggle('busy', value)
       output.setAttribute('aria-busy', String(value))
     }
-    function goToError(start, end) {
-      editor.focus({preventScroll: true})
-      editor.setSelectionRange(start, end)
-      const range = caretRange(code, start)
-      if (!range) return editor.scrollIntoView({block: 'center'})
-      const caret = range.getBoundingClientRect()
-      const box = pre.getBoundingClientRect()
-      editor.scrollTop = pre.scrollTop + caret.top - box.top - editor.clientHeight / 2
-      editor.scrollLeft = pre.scrollLeft + caret.left - box.left - editor.clientWidth / 3
-      scroll()
-      window.scrollBy(0, range.getBoundingClientRect().top - innerHeight / 2)
-    }
     function show(text, state = '', location) {
       output.hidden = !text
       output.dataset.state = state
@@ -306,13 +259,16 @@
         output.textContent = text
         return
       }
-      const {header, line, start, end} = location
-      const jump = element('button', 'folio-location', header[0])
+      const {index, label, line} = location
+      const jump = element('button', 'folio-location', label)
       jump.type = 'button'
       jump.title = t('Go to error on line ' + line, line + '행 오류로 이동')
-      jump.setAttribute('aria-label', header[0] + ', ' + jump.title)
-      jump.onclick = () => goToError(start, end)
-      output.replaceChildren(text.slice(0, header.index), jump, text.slice(header.index + header[0].length))
+      jump.setAttribute('aria-label', label + ', ' + jump.title)
+      jump.onclick = () => {
+        FolioJihoop.revealError(editor, pre, location)
+        scroll()
+      }
+      output.replaceChildren(text.slice(0, index), jump, text.slice(index + label.length))
       output.scrollTop = 0
       // A long example can push the entire diagnostic below the viewport.
       // Don't follow a pending run if the reader has moved on.
@@ -352,7 +308,7 @@
         if (result.timeout) return show(t('Stopped after 10 seconds.', '10초가 지나 중지했습니다.'), 'error')
         if (result.error) {
           const text = result.output || t('Compiler failed.', '컴파일러 오류')
-          return show(text, 'error', result.error === 1 && errorLocation(request.source, text))
+          return show(text, 'error', result.error === 1 && FolioJihoop.errorLocation?.(request.source, text))
         }
         if (check) return show(t('✓ Type check passed.', '✓ 타입 검사를 통과했습니다.'), 'success')
         const status = 'exit ' + result.status
