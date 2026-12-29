@@ -111,7 +111,8 @@ fn main() { io.println("Hello, Folio!") }
 `*u8` 같은 포인터 타입이나 정리 이름, `std.slice.sum`처럼
 [모듈을 포함한 이름](docs/ko/reference.md#검색할-항목-만들기)을 찾아보세요.
 [검색 결과](docs/ko/writing.md#마크다운-문법)에는 코드를 그대로 표시하고
-링크 주소는 생략합니다.
+링크 주소는 생략합니다. 검색창에서 Ctrl+Enter나 Cmd+Enter를 누르면
+항목을 새 탭에서 열어 다른 결과와 비교할 수 있습니다.
 
 `jihoop run`은 프로그램을 컴파일해 실행하고 `jihoop check`는 소스를
 검사합니다. 각 블록은 독립된 파일입니다. `refl`을 지우고 Ctrl+Enter 또는

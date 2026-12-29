@@ -516,6 +516,7 @@
   label(close, 'close', t('Close', '닫기'))
   close.onclick = () => dialog.close()
   input.type = 'search'
+  input.autocomplete = 'off'
   input.placeholder = t('Search the manual', '문서 전체 검색')
   input.setAttribute('aria-label', input.placeholder)
   dialog.setAttribute('aria-label', input.placeholder)
@@ -523,8 +524,32 @@
   dialog.append(row, feedback, results)
   document.body.append(dialog)
   const pageSize = 50
-  let entries, loading, found
+  const queryLimit = 2048
+  let entries, loading, found, returning
   const forwards = new Map()
+
+  // Keep the departing page's search with that history entry. Don't add
+  // a Back step, put queries in links or open a dialog over a restored draft.
+  function remember(url) {
+    if (input.value.length > queryLimit) return
+    try {
+      const host = history.state
+      if (host !== null && (Object.getPrototypeOf(host) !== Object.prototype || 'folioSearch' in host)) return
+      const folioSearch = {query: input.value, url, empty: host === null}
+      history.replaceState({...host, folioSearch}, '')
+    } catch {}
+  }
+  function restore() {
+    try {
+      if (!history.state?.folioSearch) return
+      const {folioSearch, ...host} = history.state
+      if (typeof folioSearch.query !== 'string' || folioSearch.query.length > queryLimit ||
+          typeof folioSearch.url !== 'string' || typeof folioSearch.empty !== 'boolean') return
+      history.replaceState(folioSearch.empty && !Object.keys(host).length ? null : host, '')
+      input.value = folioSearch.query
+      returning = folioSearch
+    } catch {}
+  }
 
   // Keep the active index in the full ranked list. Only the visible page
   // needs snippets and DOM nodes, even for a library with thousands of hits.
@@ -650,6 +675,9 @@
   function search() {
     if (!entries) return
     const query = input.value.normalize().trim().toLowerCase()
+    if (!returning && found?.query === query) return select(found.active)
+    const target = returning?.query === input.value ? returning.url : null
+    returning = null
     const terms = query.split(/\s+/)
     const identifier = terms.join('.')
     results.replaceChildren()
@@ -681,7 +709,9 @@
       return
     }
     found = {matches, query, terms, active: -1}
-    select(0)
+    // Updated manuals can move a result between pages or remove it.
+    const index = target ? matches.findIndex(({e}) => e.url === target) : 0
+    select(Math.max(0, index))
   }
   function showPage(first) {
     const {matches, query, terms} = found
@@ -697,8 +727,14 @@
     results.replaceChildren()
     for (const {e, viaImport} of matches.slice(first, last)) {
       const a = element('a')
+      const index = first + results.children.length
       a.href = book + e.url
-      a.onclick = () => dialog.close()
+      a.onclick = event => {
+        select(index)
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+        remember(e.url)
+        dialog.close()
+      }
       if (e.heading !== e.page) {
         const source = viaImport ? t('Re-exported from ', '원본 모듈 ') + e.page : e.page
         a.append(element('small', '', source))
@@ -710,6 +746,7 @@
     results.scrollTop = 0
   }
   async function open() {
+    restore()
     if (!dialog.open) dialog.showModal()
     input.focus()
     input.select()
@@ -788,7 +825,7 @@
   }
   input.oninput = search
   input.onkeydown = e => {
-    if (e.isComposing) return
+    if (!dialog.open || e.isComposing) return
     if (e.key === 'Escape') {
       e.preventDefault()
       dialog.close()
@@ -796,7 +833,13 @@
     }
     if (!found) return
     const n = found.matches.length
-    if (e.key === 'Enter') results.children[found.active % pageSize].click()
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      const link = results.children[found.active % pageSize]
+      if (e.ctrlKey || e.metaKey) window.open(link.href, '_blank', 'noopener')
+      else link.click()
+      return
+    }
     if ((e.key === 'PageDown' || e.key === 'PageUp') && !pages.hidden && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault()
       turnPage(e.key === 'PageDown' ? 1 : -1)
@@ -812,7 +855,10 @@
     button.onclick = open
   }
   document.addEventListener('keydown', e => {
-    if (dialog.open || e.target.closest('dialog,textarea,input,[contenteditable]')) return
+    // After Escape a browser may send the next key to the closed dialog
+    // until it repaints. A quick slash should still reopen this search.
+    if (dialog.open) return
+    if (!dialog.contains(e.target) && e.target.closest('dialog,textarea,input,[contenteditable]')) return
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
       e.preventDefault()
       open()

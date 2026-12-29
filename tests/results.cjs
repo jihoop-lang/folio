@@ -78,8 +78,59 @@ async function run() {
       assert(await dialog.isVisible())
       await input.fill('Batch')
       await input.press('PageDown')
+      await input.press('Escape')
+      await page.keyboard.press('/')
+      await selected(51)
+      await page.evaluate(() => history.replaceState({host: 'manual'}, ''))
       await input.press('Enter')
       await page.waitForURL(new URL('catalog/#batch-51', root).href)
+      await page.goBack()
+      assert(await dialog.isHidden())
+      await page.keyboard.press('/')
+      await results.first().waitFor()
+      assert.equal(await input.inputValue(), 'Batch')
+      await selected(51)
+      assert.deepEqual(await page.evaluate(() => history.state), {host: 'manual'})
+
+      // Another tab should leave the original results ready for comparison.
+      const popup = page.context().waitForEvent('page', {timeout: 5000})
+      await results.nth(2).click({modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control']})
+      const other = await popup
+      await other.waitForURL(new URL('catalog/#batch-53', root).href)
+      await other.close()
+      assert(await dialog.isVisible())
+      await selected(53)
+      const tab = page.context().waitForEvent('page', {timeout: 5000})
+      await input.press('ArrowDown')
+      await input.press('Control+Enter')
+      const comparison = await tab
+      await comparison.waitForURL(new URL('catalog/#batch-54', root).href)
+      assert(await comparison.evaluate(() => opener === null))
+      await comparison.close()
+      await selected(54)
+
+      // A click need not be on the keyboard selection. A revised manual can
+      // move the matching result to another page on the way back.
+      await results.nth(41).click()
+      await page.waitForURL(new URL('catalog/#batch-92', root).href)
+      await page.route('**/search.json', async route => {
+        const response = await route.fetch()
+        await route.fulfill({response, json: (await response.json()).reverse()})
+      })
+      await page.goBack()
+      assert.equal(page.url(), root.href)
+      await page.reload()
+      await page.keyboard.press('/')
+      await results.first().waitFor()
+      await selected(92)
+      assert(await previous.isDisabled())
+      await input.fill('onepage')
+      assert.equal(await results.count(), 50)
+      await selected(50)
+      // Restricting history writes must not block navigation.
+      await page.evaluate(() => { history.replaceState = () => { throw new Error('disabled') } })
+      await input.press('Enter')
+      await page.waitForURL(new URL('catalog/#batch-50', root).href)
       await page.close()
     }
   } finally {
