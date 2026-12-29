@@ -84,6 +84,46 @@ pub fn test_signatures(ctx: *Context) {
     fail("missing public value")
 }
 
+// Universe arguments belong to the header, before constructors or module members.
+pub fn test_universe_signatures(ctx: *Context) {
+    unicode_library(ctx)
+    let file = "lib/example/models.jhp"
+    write(ctx, file, `pub hit Maybe.{u}(A: Type.{u}): Type.{u} {
+    none: Maybe(A)
+    some(x: A): Maybe(A)
+}
+pub hit W.{u, v}(A: Type.{u}, B: A -> Type.{v}): Type.{max(u, v)} {
+    sup(a: A, branches: B(a) -> W(A, B)): W(A, B)
+}
+pub hit Packet: Type. /* } */ {1} { parcel(A: Type): Packet }
+pub mutual {
+    hit Tree.{u}(A: Type.{u}): Type.{u} { leaf(x: A): Tree(A) }
+    hit Forest.{u}(A: Type.{u}): Type.{u} { twig(x: Tree(A)): Forest(A) }
+}
+pub module Types.
+    /* { */ {u}[A: Type.{u}] {
+    pub def keep(x: A) -> A { x }
+}
+pub def identity. {u}(A: Type.{u}, x: A) -> A { x }
+pub def untouched(x: Bool) -> Bool { !x }
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", file])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    for folder in ["dist", "dist/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/models/index.html"))
+        has(page, ["pub hit Maybe.{u}(A: Type.{u}): Type.{u} {\n    none: Maybe(A)\n    some(x: A): Maybe(A)\n}</code>",
+            "Type.{max(u, v)} {\n    sup(a: A, branches: B(a) -&gt; W(A, B)): W(A, B)",
+            "parcel(A: Type): Packet }</code>", "leaf(x: A): Tree(A)", "twig(x: Tree(A)): Forest(A)",
+            "Types.keep", "models.jhp#L15", "pub def identity. {u}(A: Type.{u}, x: A) -&gt; A</code>"])
+        indexed(ctx, str(folder), "heading", "Maybe", "some(x: A): Maybe(A)")
+        indexed(ctx, str(folder), "heading", "Types.keep", "pub def keep(x: A) -> A")
+        expect(!contains(page, "{ !x }") && !contains(page, "{ x }"))
+    }
+    let expected = [1, 5, 8, 10, 11, 13, 15, 17, 18]
+    expect_equal(declaration_lines(ctx.mem, read(ctx, file)), expected[..])
+}
+
 // A short proof or expression ends the current signature, even at end of file.
 pub fn test_proofs(ctx: *Context) {
     library(ctx);
