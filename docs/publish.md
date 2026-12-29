@@ -40,6 +40,11 @@ API records also include the dotted import path in `module`. For example,
 `heading` to get a declaration's full name. When `heading` equals `page`,
 the record describes the module itself.
 
+A module record can include a `reexports` array. Each item names the
+original `module`. A `name` selects one member and an optional `alias`
+renames it. An `alias` alone names the module. Without either field, the
+module forwards all public members with `*`.
+
 ## Run the same job as CI
 
 From a Folio checkout, run `jihoop ci pages --offline` to build this

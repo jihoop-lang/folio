@@ -76,6 +76,28 @@ async function run() {
       assert.equal(await result.locator('strong').textContent(), '@core/util/item.jhp')
       await input.fill('core.Choice.value')
       assert.equal(await result.locator('strong').textContent(), 'Choice.value')
+      for (const [query, path] of [
+        ['core.identity', 'bool/#keep'],
+        ['core.item.yes', 'util/item/#yes'],
+        ['core.names.core.identity', 'bool/#keep'],
+        ['core.names.mod.identity', 'bool/#keep'],
+        ['core.facade.IDENTITY', 'bool/#keep'],
+        ['core.facade.유지'.normalize('NFD'), 'bool/#keep'],
+        ['core.facade.Choice.value', 'mod/#choicevalue'],
+        ['core.facade.sample yes', 'util/item/#yes'],
+        ['core.facade.item.yes', 'util/item/#yes'],
+        ['core.facade.mod.size', 'util/mod/#size']
+      ]) {
+        await input.fill(query)
+        assert.equal(await result.getAttribute('href'), './api/core/' + path, query)
+        assert.match(await result.locator('small').textContent(),
+          folder === 'book/' ? /^Re-exported from @core\// : /^원본 모듈 @core\//)
+      }
+      for (const query of ['core.facade.privateAnswer', 'core.facade.keep', 'core.facade.yes',
+        'core.facade.bool', 'core.facade.bool.keep', 'core.facade.util.item.yes']) {
+        await input.fill(query)
+        assert.equal(await page.locator('.folio-results a').count(), 0, query)
+      }
       await input.fill(heading.normalize('NFD'))
       assert.equal(await result.locator('strong').textContent(), heading)
       await input.press('Enter')

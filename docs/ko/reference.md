@@ -22,6 +22,11 @@ pub type InputError = EmptyLine | InvalidInteger
 
 `/`를 누르고 `std.slice.sum`, `slice.sum` 또는 `std.slice sum`을 입력하면 `lib/std/slice.jhp`의 `sum`을 찾을 수 있습니다. 모듈 자체를 찾으려면 `std.slice`를 입력하세요. `lib/app/mod.jhp`처럼 패키지 진입점에 있는 멤버는 `app.Choice.value`로 검색합니다.
 
+같은 문서에 포함된 모듈이 `pub import`로 다시 공개한 이름도 검색할 수
+있습니다. 예를 들어 `std.input.read_line`을 검색하면
+`@std/internal/line.jhp`에 있는 원래 선언이 열립니다. 이름을 바꾸거나
+다른 모듈을 거쳐 공개한 경우에도 공개된 전체 경로를 입력하세요.
+
 함수는 문서와 검색 색인에 시그니처만 표시합니다. 예를 들어 `pub fn double(n) = n * 2`는 `pub fn double(n)`으로 표시됩니다. 직접 적은 반환 타입과 `comptime T: type = i64` 같은 매개변수 기본값은 그대로 남습니다. `=` 뒤의 식은 다음 줄에 이어서 써도 됩니다.
 
 ## 함수 명세 표시하기
