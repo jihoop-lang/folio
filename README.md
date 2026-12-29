@@ -142,6 +142,10 @@ Only the program receives this text. The worker accepts up to 64 KiB of
 UTF-8 per run, adds no newline and discards unread input. Missing or empty
 input gives immediate end of file. Check requests ignore `stdin`.
 
+When a compiler error points into the example, select the underlined
+[source location](docs/writing.md#correct-an-error) to return to the editor.
+You can type over the selected name and run or check the block again.
+
 Both **Run** and **Check** use Jihoop 0.26.0's compile-time checks.
 An invalid index or division stops compilation before any output from the
 program. For programs that start and then report an error, a custom editor

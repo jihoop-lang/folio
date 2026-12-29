@@ -141,3 +141,17 @@ Second example.
     ctx.timeout_ms = 30000
     run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/sections.cjs")])
 }
+
+// Jump from a compiler diagnostic to the reported column in a program or proof.
+pub fn test_locations(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\n")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", read(ctx, "docs/README.md"))
+    write(ctx, "docs/ko/boolean.md", read(ctx, "docs/boolean.md"))
+    cli(ctx, ["build"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 90000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/locations.cjs")])
+}
