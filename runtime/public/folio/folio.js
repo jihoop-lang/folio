@@ -17,6 +17,73 @@
     next: 'M9 5l7 7-7 7',
     close: 'M5 5l14 14M19 5 5 19'
   }
+  function closeOnBackdrop(e) {
+    const dialog = e.currentTarget
+    if (e.target !== dialog) return
+    const r = dialog.getBoundingClientRect()
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close()
+  }
+
+  // Embedded manuals can lack both clipboard access and native prompts.
+  // Keep line breaks intact and let the reader use the device's Copy command.
+  function manualCopy(name, text) {
+    if (document.querySelector('dialog[open]')) return
+    const panel = element('dialog', 'folio-dialog folio-copy')
+    const heading = element('div', 'folio-copy-heading')
+    const all = element('button', 'folio-select', t('Select all', '전체 선택'))
+    const close = element('button')
+    label(close, 'close', t('Close', '닫기'))
+    close.onclick = () => panel.close()
+    heading.append(element('strong', '', name), all, close)
+    const help = element('label', '', t('Press Ctrl+C or Cmd+C, or choose Copy from the selection menu.',
+      'Ctrl+C나 Cmd+C를 누르거나 선택 메뉴에서 복사를 누르세요.'))
+    const code = element('textarea')
+    code.value = text
+    code.readOnly = true
+    code.autofocus = true
+    code.autocomplete = 'off'
+    code.wrap = 'off'
+    code.rows = Math.min(12, Math.max(3, text.split('\n').length))
+    function selectAll() {
+      code.focus()
+      code.select()
+      code.scrollTop = code.scrollLeft = 0
+    }
+    all.onclick = selectAll
+    help.append(code)
+    panel.setAttribute('aria-label', name)
+    panel.append(heading, help)
+    panel.onclick = closeOnBackdrop
+    panel.onclose = () => panel.remove()
+    document.body.append(panel)
+    panel.showModal()
+    selectAll()
+  }
+
+  function copyButton(name, read) {
+    const button = element('button')
+    button.type = 'button'
+    label(button, 'copy', name)
+    let revert
+    button.onclick = async () => {
+      if (button.hasAttribute('aria-busy')) return
+      const value = read()
+      button.setAttribute('aria-busy', 'true')
+      clearTimeout(revert)
+      try {
+        await navigator.clipboard.writeText(value)
+        label(button, 'check', t('Copied', '복사됨'))
+        revert = setTimeout(() => label(button, 'copy', name), 1400)
+      } catch {
+        label(button, 'copy', name)
+        manualCopy(name, value)
+      } finally {
+        button.removeAttribute('aria-busy')
+      }
+    }
+    return button
+  }
+
   function label(button, icon, text, show = false) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     const path = document.createElementNS(svg.namespaceURI, 'path')
@@ -43,23 +110,10 @@
     const original = code.textContent.replace(/\n$/, '')
     const bar = element('div', 'folio-bar')
     const title = element('span', '', lang)
-    const copy = element('button')
-    const copyName = t('Copy code', '코드 복사')
-    label(copy, 'copy', copyName)
+    let editor
+    const copy = copyButton(t('Copy code', '코드 복사'), () => editor ? editor.value : original)
     bar.append(title, copy)
     block.prepend(bar)
-    let editor, revert
-    copy.onclick = async () => {
-      const value = editor ? editor.value : original
-      try {
-        await navigator.clipboard.writeText(value)
-        label(copy, 'check', t('Copied', '복사됨'))
-        clearTimeout(revert)
-        revert = setTimeout(() => label(copy, 'copy', copyName), 1400)
-      } catch {
-        window.prompt(copyName, value)
-      }
-    }
     if (!mode) {
       if (lang === 'jihoop') FolioJihoop.highlight(original, code)
       continue
@@ -510,18 +564,13 @@
     e.preventDefault()
     select((found.active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n)
   }
-  dialog.onclick = e => {
-    if (e.target === dialog) {
-      const r = dialog.getBoundingClientRect()
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close()
-    }
-  }
+  dialog.onclick = closeOnBackdrop
   for (const button of triggers) {
     button.hidden = false
     button.onclick = open
   }
   document.addEventListener('keydown', e => {
-    if (dialog.open || e.target.closest('textarea,input,[contenteditable]')) return
+    if (dialog.open || e.target.closest('dialog,textarea,input,[contenteditable]')) return
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
       e.preventDefault()
       open()

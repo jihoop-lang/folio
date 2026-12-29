@@ -162,6 +162,16 @@ dialog.folio-dialog {
 }
 dialog.folio-dialog[open] { display: flex; flex-direction: column }
 .folio-dialog::backdrop { background: #0f20346e }
+.folio-copy-heading { display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem }
+.folio-copy-heading strong { margin-right: auto }
+.folio-copy button.folio-select { width: auto; padding-inline: .65rem; background: var(--folio-tint) }
+.folio-copy button:hover { background: var(--folio-picked) }
+.folio-copy label { color: var(--folio-muted); font-size: .94rem }
+.folio-copy textarea {
+  display: block; margin-top: .8rem; width: 100%; max-height: 45dvh; resize: vertical;
+  padding: .65rem; border: 1px solid var(--folio-line); border-radius: .5rem;
+  background: var(--folio-bg); color: var(--folio-ink); font: 1rem/1.5 var(--folio-mono); tab-size: 4;
+}
 .folio-query, .folio-feedback { display: flex; flex: none; gap: .5rem; align-items: center }
 .folio-query input { min-width: 0; flex: 1; padding: .55rem .8rem; font: inherit; border-radius: .5rem; background: var(--folio-bg); border: 1px solid var(--folio-line); color: inherit }
 .folio-feedback { margin: .7rem 0 .25rem .5rem }

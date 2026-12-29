@@ -30,6 +30,11 @@ Existing links to `#using-for` continue to work.
 
 ## Read or run
 
+**Copy code** uses the current text, including your edits. If the browser
+blocks clipboard access, Folio selects the full example in a read-only box.
+Use Ctrl+C, Cmd+C or your device's Copy command. **Select all** restores
+the selection without changing the example.
+
 For $x=6$, the result is $6^2=36$. A plain `jihoop` block displays code. Use `jihoop run` for a complete program or `jihoop check` for a proof. With a compiler bundle, press Ctrl+Enter or Cmd+Enter to run a block. The worker loads the compiler on demand and limits a run to ten seconds and 64 KiB of output.
 
 Try the [interactive lesson](https://jihoop-lang.github.io/jihoop/docs/start/). For a static site, set `playground = "off"`. The code remains readable and copyable.
