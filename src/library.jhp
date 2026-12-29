@@ -87,12 +87,29 @@ fn module_list(page: *Page) {
     if group[0] != 0 { add(b, "</ul>\n") }
 }
 
+fn api_keyword(s: *u8, word: *u8) -> bool { starts(s, word) && space(s[length(word)]) }
+
+fn keyword_end(s: *u8) -> i64 {
+    var i = 0
+    while s[i] != 0 && !space(s[i]) { i += 1 }
+    i
+}
+
+// Strip modifiers for name lookup only. The signature still starts at pub.
+fn public_item(a: *Arena, s: *u8) -> *u8 {
+    var item = trim(a, s + 4)
+    while api_keyword(item, "verified") || api_keyword(item, "pure") || api_keyword(item, "readonly") {
+        item = trim(a, item + keyword_end(item))
+    }
+    item
+}
+
 // Keep constructors on records and HITs. Other declarations show their
 // signatures and omit their implementations.
 fn declaration(s: *u8) -> bool {
-    return starts(s, "def ") || starts(s, "fn ") || starts(s, "theorem ") ||
-        starts(s, "opaque ") || starts(s, "hit ") || starts(s, "type ") ||
-        starts(s, "struct ") || starts(s, "const ")
+    return api_keyword(s, "def") || api_keyword(s, "fn") || api_keyword(s, "theorem") ||
+        api_keyword(s, "opaque") || api_keyword(s, "hit") || api_keyword(s, "type") ||
+        api_keyword(s, "struct") || api_keyword(s, "const")
 }
 
 // The signature and scope readers must agree about punctuation inside
@@ -116,6 +133,18 @@ fn literal_width(state: *ApiText, s: *u8) -> i64 {
     0
 }
 
+type SignaturePhase = Parameters | BeforeClauses | LocalBinding | Clauses
+
+// A clause can start with e.g. requires(...) or continue on the next line.
+fn clause_word(s: *u8, word: *u8) -> bool { starts(s, word) && !name_byte(s[length(word)]) }
+
+fn single_equal(s: *u8, i: i64) -> bool {
+    if s[i] != '=' || s[i + 1] == '=' || s[i + 1] == '>' { return false }
+    if i == 0 { return true }
+    let before = s[i - 1]
+    before != '=' && before != '!' && before != '<' && before != '>'
+}
+
 fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     let b = buffer(a)
     let body = equal(keyword, "struct") || equal(keyword, "hit")
@@ -126,6 +155,8 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
     var braces = 0
     var parens = 0
     var branches = 0
+    var phase = Parameters
+    var boundary = false
     while cur != null {
         let s = if cur == line { trim(a, cur.text) } else { cur.text }
         var i = 0
@@ -134,12 +165,23 @@ fn signature(a: *Arena, line: *Line, keyword: *u8) -> *u8 {
             if skip < 0 { break }
             if skip > 0 { append(b, s + i, skip); i += skip; continue }
             let c = s[i]
-            // Only a top-level '=' starts a function's expression body.
-            // Parameter defaults and equalities belong to the signature.
-            if function && c == '=' && parens == 0 && braces == 0 && branches == 0 &&
-                s[i + 1] != '=' && (i == 0 || s[i - 1] != '=') { return trim(a, finish(b)) }
+            // Contract-local definitions have their own '=' before the first
+            // precondition or postcondition. Comparisons stay in the contract.
+            if function && parens == 0 && braces == 0 && branches == 0 {
+                if phase == BeforeClauses && boundary && (i == 0 || !name_byte(s[i - 1])) {
+                    if clause_word(s + i, "ghost") || clause_word(s + i, "predicate") { phase = LocalBinding }
+                    else if clause_word(s + i, "requires") || clause_word(s + i, "ensures") ||
+                        clause_word(s + i, "implements") { phase = Clauses }
+                }
+                if single_equal(s, i) {
+                    if phase != LocalBinding { return trim(a, finish(b)) }
+                    phase = BeforeClauses
+                }
+            }
+            if function && !space(c) { boundary = name_byte(c) || c == ')' || c == ']' }
             if c == '(' || c == '[' { parens += 1 }
             if c == ')' || c == ']' { parens -= 1 }
+            if c == ')' && parens == 0 && phase == Parameters { phase = BeforeClauses }
             // In a result type such as "if b { A } else { B }", both
             // branches belong to the signature before the body begins.
             if parens == 0 && braces == 0 && (i == 0 || !name_byte(s[i - 1])) &&
@@ -184,7 +226,7 @@ fn source_link(p: *Page, b: *Buffer, n: i64) {
 
 fn render_declaration(p: *Page, b: *Buffer, line: *Line, s: *u8, prefix: *u8, comment: *Buffer) -> *u8 {
     let a = p.book.site.a
-    let end = find(s, 0, " ")
+    let end = keyword_end(s)
     let keyword = substring(a, s, end)
     let rest = trim(a, s + end + 1)
     var i = 0
@@ -281,8 +323,8 @@ fn read_api(p: *Page, imports: *Buffer, body: *Buffer) {
                 line = line.next
                 continue
             }
-            let public = starts(s, "pub ")
-            let text = if public { trim(a, s + 4) } else { s }
+            let public = api_keyword(s, "pub")
+            let text = if public { public_item(a, s) } else { s }
             let imported = r.depth == 0 && starts(text, "import ")
             let mutual = public && starts(text, "mutual ")
             if comment.len != 0 && (imported || mutual) {
@@ -293,7 +335,7 @@ fn read_api(p: *Page, imports: *Buffer, body: *Buffer) {
             }
             if imported { import_entries(p, imports, line, public) }
             else if mutual { r.pending = api_scope(a, r.scope, r.scope.prefix, true) }
-            else if public && starts(text, "module ") {
+            else if public && api_keyword(text, "module") {
                 let name = render_declaration(p, body, line, text, r.scope.prefix, comment)
                 if name != null { r.pending = api_scope(a, r.scope, join(a, name, "."), false) }
             } else if (public && declaration(text)) || (r.scope.mutual && starts(text, "hit ")) {

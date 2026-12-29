@@ -10,6 +10,24 @@
 
 함수는 문서와 검색 색인에 시그니처만 표시합니다. 예를 들어 `pub fn double(n) = n * 2`는 `pub fn double(n)`으로 표시됩니다. 직접 적은 반환 타입과 `comptime T: type = i64` 같은 매개변수 기본값은 그대로 남습니다. `=` 뒤의 식은 다음 줄에 이어서 써도 됩니다.
 
+## 함수 명세 표시하기
+
+공개 함수에 붙은 `verified`, `pure`, `readonly`는 문서에 그대로 표시됩니다.
+함수의 사전 조건과 사후 조건, 명세 안의 지역 정의도 검색할 수 있습니다.
+아래 함수의 문서에는 `ghost before = x`가 포함되고 마지막 줄은
+`ensures result == before`입니다.
+
+```jihoop
+pub verified fn keep(x: i64) -> i64
+    ghost before = x
+    requires x >= 0
+    ensures result == before
+= x
+```
+
+`pub verified module` 안에서도 문서에 실을 멤버마다 `pub`을 붙이세요.
+`Tickets`의 공개 함수 `quote`는 `Tickets.quote`로 표시됩니다.
+
 ## 소스 확인
 
 문서 언어와 관계없이 유니코드로 쓴 선언 이름과 가져오기 별칭을 그대로 표시합니다. 예를 들어 `pub fn 제곱(n: i64) -> i64 { n * n }`은 `#제곱`으로 연결됩니다. 영어판과 한국어판 모두에서 `제곱`으로 검색할 수 있습니다.

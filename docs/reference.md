@@ -10,6 +10,24 @@ Press `/` and search for `std.slice.sum`, `slice.sum` or `std.slice sum` to find
 
 For functions, Folio shows the signature and leaves the implementation out of the page and search index. For example, `pub fn double(n) = n * 2` appears as `pub fn double(n)`. An explicit return type and a default such as `comptime T: type = i64` stay visible. The expression can continue on the next line.
 
+## Show a function contract
+
+Folio keeps `verified`, `pure` and `readonly` on public functions. Readers
+can search for the preconditions, postconditions and local definitions in
+the contract. For example, this entry includes `ghost before = x` and ends
+at `ensures result == before`.
+
+```jihoop
+pub verified fn keep(x: i64) -> i64
+    ghost before = x
+    requires x >= 0
+    ensures result == before
+= x
+```
+
+Inside a `pub verified module`, mark each member you want to publish with
+`pub`. A public function named `quote` in `Tickets` appears as `Tickets.quote`.
+
 ## Check the source
 
 Folio keeps Unicode declaration names and import aliases in both editions. For example, `pub fn 제곱(n: i64) -> i64 { n * n }` has the link target `#제곱`. You can search for `제곱` in either edition.
