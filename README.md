@@ -253,7 +253,9 @@ direct imports, including aliases and selected names. A `pub` marks a
 re-export. Links to other files stay in the reader's language.
 
 Folio indexes public signatures, preceding `//` comments and names selected
-by re-exports. It includes the types in a `pub mutual` block and qualifies
+by re-exports. Functions keep `verified`, `pure`, `readonly` and their
+[contracts](docs/reference.md#show-a-function-contract).
+Folio includes the types in a `pub mutual` block and qualifies
 members of public modules, such as `Choice.value`. Set `repository` to link
 each declaration to its source line. The reader follows the layout of the
 jihoop libraries. Start each declaration on its own line, put the name on

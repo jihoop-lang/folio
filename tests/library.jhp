@@ -71,6 +71,87 @@ pub fn head() -> Selector = Head`)
     expect(!contains(read(ctx, "dist/search.json"), "1234567") && contains(api, "functions.jhp#L7"))
 }
 
+// Show function effects, contracts and members of verified modules without publishing bodies.
+pub fn test_contracts(ctx: *Context) {
+    library(ctx);
+    let source = "lib/app/queries.jhp"
+    write(ctx, source, `// Preserve a nonnegative entry.
+pub verified fn keep(x: i64) -> i64
+    ghost before = x
+    requires x >= 0
+    ensures result <= x && result == before && result != -1
+= x
+pub pure fn constant() -> i64 = 723451
+pub readonly fn first(xs: []i64) -> i64 { if xs.len > 0 { xs[0] } else { 723451 } }
+pub verified pure fn same(x: i64) -> i64 ensures result == x = x
+pub readonly verified fn noChange(x: i64) -> i64 ensures result == x = x
+pub verified module Tickets {
+    fn privateHelper(x: i64) -> i64 { x }
+    pub fn quote(x: i64) -> i64
+        requires 0 <= x && x <= 10
+        ensures result == x * 7
+    { x * 7 }
+}
+verified module Hidden {
+    pub fn notExported(n: i64) -> i64 { n }
+}
+pub fn ghost(n: i64) -> i64 = 723451
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", source])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    let expected = [2, 7, 8, 9, 10, 11, 13, 21]
+    expect_equal(declaration_lines(ctx.mem, read(ctx, source)), expected[..])
+    check_names(ctx, "@app/queries.jhp", ["@app/queries.jhp", "keep", "constant", "first", "same", "noChange",
+            "Tickets", "Tickets.quote", "ghost"])
+    let api = read(ctx, "dist/api/app/queries/index.html")
+    has(api, ["Preserve a nonnegative entry.", "pub verified fn keep", "requires x &gt;= 0",
+            "pub pure fn constant() -&gt; i64</code>", "pub readonly fn first", "pub verified module Tickets",
+            "queries.jhp#L13", "ensures result == x</code>"])
+    indexed(ctx, "dist", "heading", "keep", "ghost before = x")
+    indexed(ctx, "dist", "heading", "keep", "ensures result <= x && result == before && result != -1")
+    indexed(ctx, "dist", "heading", "Tickets.quote", "ensures result == x * 7")
+    let index = read(ctx, "dist/search.json")
+    for hidden in ["723451", "privateHelper", "notExported", "ensures result == x = x", "{ x * 7 }"] {
+        expect(!contains(api, str(hidden)) && !contains(index, str(hidden)))
+    }
+}
+
+// Keep predicate definitions in the signature and distinguish an argument named ghost.
+pub fn test_bindings(ctx: *Context) {
+    library(ctx);
+    let source = "lib/app/local.jhp"
+    write(ctx, source, `import std.heap { ListNode }
+pub verified fn clamp(p: *ListNode) -> i64
+    predicate ByteList(xs) = node(xs, 0 <= value && value <= 255) ** ByteList(xs.next)
+    requires list(p)
+    ensures ByteList(p)
+{
+    if p == null { return 0 }
+    if p.value < 0 { p.value = 0 }
+    if p.value > 255 { p.value = 255 }
+    clamp(p.next)
+}
+pub fn direct(x: i64) -> i64 requires x != 7 ensures result >= x = x
+pub fn shadow(ghost: i64) -> i64 ensures ghost == result = ghost
+pub verified fn wrapped(x: i64) -> i64
+    ghost
+        before = x
+    requires(x >= 0)
+    ensures(result == before)
+= x
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", source])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    indexed(ctx, "dist", "heading", "clamp", "predicate ByteList(xs) = node(xs, 0 <= value && value <= 255)")
+    indexed(ctx, "dist", "heading", "wrapped", "ensures(result == before)")
+    let api = read(ctx, "dist/api/app/local/index.html")
+    has(api, ["ensures ByteList(p)</code>", "requires x != 7 ensures result &gt;= x</code>",
+            "ensures ghost == result</code>"])
+    expect(!contains(api, "clamp(p.next)"))
+}
+
 // Match the manual checker's public declarations to the generated source links
 pub fn test_lines(ctx: *Context) {
     let api = library(ctx)

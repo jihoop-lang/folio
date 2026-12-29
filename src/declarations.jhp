@@ -6,7 +6,7 @@ import std.vec
 import std.text { Parts, trim, lines, words, starts_with, next }
 import std.option { value_or }
 
-// The cursor is just past "pub module". Both A=B and A = B are aliases.
+// The cursor is just past "module". Both A=B and A = B are aliases.
 fn alias(parts: *Parts) -> bool {
     let name = next(parts) |> value_or("")
     for c in name {
@@ -34,7 +34,10 @@ fn exported(s: *Scope, line: str) -> bool {
         return stack.len > 0 && stack[stack.len - 1]
     }
     if first != "pub" { return false }
-    let kind = next(&parts) |> value_or("")
+    var kind = next(&parts) |> value_or("")
+    while kind == "verified" || kind == "pure" || kind == "readonly" {
+        kind = next(&parts) |> value_or("")
+    }
     if kind == "module" {
         s.pending = !alias(&parts)
         s.mutual = false
