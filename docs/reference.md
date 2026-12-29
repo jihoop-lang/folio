@@ -69,14 +69,23 @@ pub type InputError = EmptyLine | InvalidInteger
 ```
 
 For a higher inductive type, Folio includes the universe levels,
-parameters and constructors. Here the index includes both `none`
-and `some` under `Maybe`.
+parameters and constructors. Point and path constructors have their
+own search entries, including those in a `pub mutual` block.
 
 ```jihoop check
 pub hit Maybe.{u}(A: Type.{u}): Type.{u} {
     none: Maybe(A)
     some(x: A): Maybe(A)
 }
+```
+
+In the Jihoop manual, search for `std.verified.functor_models.some`
+to find the constructor above. When calling it, pass the type parameter
+`A` of `Maybe` before the value `x`.
+
+```jihoop check
+import "@std/verified/functor_models.jhp" { Maybe, some }
+def chosen : Maybe(Bool) { some(Bool, true) }
 ```
 
 Press `/` and search for `std.slice.sum`, `slice.sum` or `std.slice sum` to find `sum` in `lib/std/slice.jhp`. Search for `std.slice` to open the module itself. For a package entry point such as `lib/app/mod.jhp`, use `app.Choice.value`.

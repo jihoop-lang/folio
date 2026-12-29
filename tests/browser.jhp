@@ -58,7 +58,7 @@ pub fn test_identifiers(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/identifiers.cjs")])
 }
 
-// Find a public sum constructor through a re-export, copy its import and return to its type.
+// Find public constructors through re-exports, copy imports and return to the types.
 pub fn test_constructors(ctx: *Context) {
     unicode_library(ctx)
     write(ctx, "lib/example/values.jhp", `pub type Item(A) = | Wrapped(A)
@@ -68,8 +68,9 @@ pub fn wrapped() -> Item(i64) = Wrapped(0)
 pub module Box {
     pub type Tag = Empty | Full(i64)
 }
+pub hit Circle { base: Circle, loop: Path(Circle, base, base) }
 `)
-    write(ctx, "lib/example/public.jhp", `pub import "values.jhp" { Wrapped as Value, 누락, Box }
+    write(ctx, "lib/example/public.jhp", `pub import "values.jhp" { Wrapped as Value, 누락, Box, loop as Loop }
 `)
     jihoop(ctx, ["check", "--offline", "--lib", "lib/example/public.jhp"])
     cli(ctx, ["build"]);

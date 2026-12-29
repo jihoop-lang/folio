@@ -18,7 +18,8 @@ async function run() {
       for (const [query, name, id, binding, owner] of [
         ['example.public.Value', 'Wrapped', 'wrapped', 'Wrapped', 'item'],
         ['example.public.누락', '누락', '누락', '누락', 'item'],
-        ['example.public.Box.Full', 'Box.Full', 'boxfull', 'Box', 'boxtag']
+        ['example.public.Box.Full', 'Box.Full', 'boxfull', 'Box', 'boxtag'],
+        ['import example.public { Loop }', 'loop', 'loop', 'loop', 'circle']
       ]) {
         await page.keyboard.press('/')
         await input.fill(query)
@@ -35,7 +36,7 @@ async function run() {
         assert.equal(await page.locator('h2:target').getAttribute('id'), owner)
       }
       assert.deepEqual(await page.locator('h3.folio-decl > a:first-child').allTextContents(),
-        ['Wrapped', '누락', 'Pair', 'Box.Empty', 'Box.Full'])
+        ['Wrapped', '누락', 'Pair', 'Box.Empty', 'Box.Full', 'base', 'loop'])
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await page.keyboard.press('/')
       await input.fill('example.values.wrapped')
