@@ -1,6 +1,6 @@
 import "../testing/sites.jhp" *
 
-// Keep the failing program's stderr separate from its earlier output
+// Reject invalid division before execution and separate the running program's stderr.
 pub fn test_worker(ctx: *Context) {
     if !interactive(ctx) { fail("run jihoop build playground first") }
     let dist = starter(ctx)

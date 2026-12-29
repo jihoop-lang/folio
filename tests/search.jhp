@@ -15,22 +15,23 @@ fn result(ctx: *Context, folder: str, url: str) -> *json.Value {
 
 // Reconstruct a snippet from the public UTF-8 text and byte counts.
 fn snippet(ctx: *Context, row: *json.Value) -> str {
-    let source = field(row, "text")
+    var source = field(row, "text")
     let ranges = json.field(row, "markup")
     if ranges == null { return source }
     expect(ranges.kind == json.ARRAY)
     let b = buffer(ctx.mem)
-    var pos = 0
     var pair = ranges.first
     while pair != null {
-        let start = pos + value_or(json.as_int(pair), -1)
-        let end = start + value_or(json.as_int(pair.next), -1)
-        expect(pos <= start && start < end && end <= source.len)
-        append(b, str(source[pos..start]))
-        pos = end
+        let keep = value_or(json.as_int(pair), -1)
+        let skip = value_or(json.as_int(pair.next), -1)
+        if keep < 0 || keep > source.len || skip <= 0 || skip > source.len - keep {
+            fail("invalid search markup")
+        }
+        append(b, source[..keep])
+        source = str(source[keep + skip..])
         pair = pair.next.next
     }
-    append(b, str(source[pos..]))
+    append(b, source)
     str(view(b))
 }
 

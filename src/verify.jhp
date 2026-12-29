@@ -2,7 +2,7 @@
 // The verifier reads the output in place and never writes to the site.
 import std.hashmap as map
 import std.json as document
-import std.string { hash as hash_bytes, to_c }
+import std.string { hash as hash_bytes, from_c, to_c }
 import std.option { Some, None, value_or }
 import std.text as text
 import "declarations.jhp" { declaration_lines }
@@ -32,7 +32,7 @@ struct Rendered {
     next: *Rendered
 }
 
-fn route_hash(key: *u8) -> i64 { hash_bytes(str(key)) }
+fn route_hash(key: *u8) -> i64 { hash_bytes(from_c(key)) }
 
 fn rendered(m: *Manual, route: *u8) -> *Rendered {
     match map.get(m.index, route) {
@@ -224,15 +224,13 @@ fn output_files(m: *Manual, origin: *u8, depth: i64) {
 fn inspect_module(m: *Manual, page: *Page, file: *Rendered, data: *u8, sources: *Entry) {
     let temp = arena()
     let raw = read_text(temp, page.path)
-    let rows = declaration_lines(temp, str(raw))
+    let rows = declaration_lines(temp, str(from_c(raw)))
     let site = m.site
     if site.repository != null {
         let first = join(temp, site.repository, join(temp, repository_file(page), "#L"))
         var link = sources
-        var i = rows.len
-        while i > 0 {
-            i -= 1
-            let want = join(temp, first, number(temp, rows[i]))
+        for i in 0..rows.len {
+            let want = join(temp, first, number(temp, rows[rows.len - 1 - i]))
             if link == null || !equal(link.name, want) {
                 fail_at(file.path, 0, join(temp, "expected declaration link ", want))
             }
@@ -254,7 +252,7 @@ fn inspect_module(m: *Manual, page: *Page, file: *Rendered, data: *u8, sources: 
                 let code = buffer(temp)
                 add(code, "<code>")
                 var first = true
-                for word in text.words(str(choice)) {
+                for word in text.words(str(from_c(choice))) {
                     if !first { push(code, ' ') }
                     first = false
                     html(code, to_c(temp, word))

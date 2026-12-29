@@ -11,7 +11,7 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. �
 
 ## 첫 사이트 만들기
 
-Git과 [Jihoop 0.21.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
+Git과 [Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
 준비하고 `jihoop install folio`를 실행하세요.
 `jihoop install https://github.com/jihoop-lang/folio.git`처럼 URL을 지정해도
 명령과 템플릿, 테마, 정적 파일을 함께 설치합니다.
@@ -132,12 +132,11 @@ Folio 0.4.2에서는 독자가 실행 버튼을 누를 때 [직접 만든 편집
 덧붙이지 않습니다. 읽지 않은 입력은 실행이 끝나면 사라집니다. 입력을 생략하거나
 빈 문자열을 보내면 바로 파일 끝에 도달합니다. 검사 요청은 `stdin`을 무시합니다.
 
-Jihoop 0.19.0 이상을 쓸 때 레이아웃의 `<html>` 태그에 `data-runtime-errors`를
-붙이면 잘못된 인덱스나 정수 나눗셈이 있는 줄을 보여 줍니다. 직접 만든
-편집기에서는 `{mode: "run", source, runtimeErrors: true}`를 보내세요.
-프로그램이 실패하면서 표준 오류를 썼다면 `stderr`에 그 내용만 담깁니다.
-`output`에는 여전히 두 출력이 함께 들어갑니다. 검사 모드와 기존 레이아웃의
-워커 동작은 그대로입니다.
+**실행**과 **검사** 모두 Jihoop 0.26.0의 컴파일 시점 검사를 사용합니다.
+잘못된 인덱스나 나눗셈이 있으면 프로그램이 출력을 내기 전에 컴파일이
+중단됩니다. 직접 만든 편집기에서는 `{mode: "run", source, runtimeErrors: true}`를
+보내 프로그램이 실행된 뒤 실패했을 때 표준 오류를 `stderr`로 따로 받을 수
+있습니다. `output`에는 두 출력이 함께 들어갑니다.
 
 동봉한 컴파일러가 증명 상태 조회를 지원하면 편집기에서 워커에
 `{mode: "check", source, goals: true}`를 보내 각 전술의 가정과 목표를

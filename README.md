@@ -12,7 +12,7 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-With Git and [Jihoop 0.21.0 or later](https://jihoop-lang.github.io/jihoop/#install),
+With Git and [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install),
 run `jihoop install folio`.
 The explicit form `jihoop install https://github.com/jihoop-lang/folio.git`
 also installs the command with its templates, themes and static assets. You can also unpack a [release](https://github.com/jihoop-lang/folio/releases)
@@ -138,12 +138,11 @@ Only the program receives this text. The worker accepts up to 64 KiB of
 UTF-8 per run, adds no newline and discards unread input. Missing or empty
 input gives immediate end of file. Check requests ignore `stdin`.
 
-With Jihoop 0.19.0 or later, put `data-runtime-errors` on your layout's `<html>`
-tag to show the source line for an invalid index or integer division.
-A custom editor can send `{mode: "run", source, runtimeErrors: true}`.
-When a program fails and writes to standard error, `stderr` contains
-just that stream. The combined `output` still has both streams. Check
-mode and older layouts use the original worker interface.
+Both **Run** and **Check** use Jihoop 0.26.0's compile-time checks.
+An invalid index or division stops compilation before any output from the
+program. For programs that start and then report an error, a custom editor
+can send `{mode: "run", source, runtimeErrors: true}` to receive a separate
+`stderr` field on failure. The combined `output` still has both streams.
 
 When the bundled compiler supports proof inspection, a custom editor can
 send the worker `{mode: "check", source, goals: true}` to show the context

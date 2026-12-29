@@ -7,6 +7,7 @@ fn check_names(ctx: *Context, title: str, expected: []str) {
     var count = 0
     while row != null {
         if field(row, "page") == title {
+            if count < 0 || count >= expected.len { fail("unexpected public declaration") }
             expect_equal(field(row, "heading"), expected[count])
             count += 1
         }
@@ -28,7 +29,7 @@ pub fn test_imports(ctx: *Context) {
 pub fn test_signatures(ctx: *Context) {
     let api = library(ctx)
     has(api, ["pub module Choice.{u}[A: Type.{u}](\n    x: A)</code>",
-        "pub module On = Choice(true)</code>", "if b { A } else { B }</code>", "leaf: Tree", "bare: Forest"])
+            "pub module On = Choice(true)</code>", "if b { A } else { B }</code>", "leaf: Tree", "bare: Forest"])
     expect(!contains(api, "if b { x }"))
     var n = 0
     for line in lines(read(ctx, "lib/app/mod.jhp")) {
@@ -55,19 +56,17 @@ pub fn head() -> Selector = Head`)
     jihoop(ctx, ["check", "--offline", "--lib", source])
     cli(ctx, ["build"]);
     let api = read(ctx, "dist/api/app/functions/index.html")
-    let signatures = ["pub type Selector = Head | Other",
+    let signatures: [6]str = ["pub type Selector = Head | Other",
         "pub fn identity(comptime T: type = i64, x: T) -&gt; T", "pub fn plus(n)",
         "pub fn answer() /* = /* nested */ */ -&gt; i64", "pub theorem same : true == true",
         "pub fn head() -&gt; Selector"]
-    var index = 0
-    for entry in split(api, `<pre class="folio-signature"><code>`) {
-        if index > 0 {
-            var signature = split(entry, "</code>")
-            expect_equal(next(&signature) |> value_or(""), str(signatures[index - 1]))
-        }
-        index += 1
+    var entries = split(api, `<pre class="folio-signature"><code>`)
+    next(&entries);
+    for expected in signatures {
+        var signature = split(next(&entries) |> value_or(""), "</code>")
+        expect_equal(next(&signature) |> value_or(""), expected)
     }
-    expect_equal(index, signatures.len + 1)
+    expect_equal(count(api, `<pre class="folio-signature"><code>`), signatures.len)
     check_names(ctx, "@app/functions.jhp", ["@app/functions.jhp", "Selector", "identity", "plus", "answer", "same", "head"])
     expect(!contains(read(ctx, "dist/search.json"), "1234567") && contains(api, "functions.jhp#L7"))
 }
@@ -78,12 +77,11 @@ pub fn test_lines(ctx: *Context) {
     let expected = [11, 15, 17, 18, 22, 23, 24, 36, 37, 42, 43]
     let rows = declaration_lines(ctx.mem, read(ctx, "lib/app/mod.jhp"))
     expect_equal(rows, expected[..])
-    var rest = api
+    var links = split(api, "lib/app/mod.jhp#L")
+    next(&links);
     for line in rows {
-        let token = format(ctx.mem, f"lib/app/mod.jhp#L{line}\"")
-        let pos = index_of(rest, token) |> value_or(-1)
-        expect(pos >= 0)
-        rest = str(rest[pos + token.len..])
+        let link = next(&links) |> value_or("")
+        expect(starts_with(link, format(ctx.mem, f"{line}\"")))
     }
     expect_equal(count(api, "lib/app/mod.jhp#L"), expected.len)
     let solver: str = `pub module Solver { // }
@@ -99,11 +97,19 @@ module Local {
     expect_equal(declaration_lines(ctx.mem, solver), exports[..])
 }
 
+// A short line or alias must not change the scope of the following declaration.
+pub fn test_scope(ctx: *Context) {
+    let source: str = "pub\npub  module A=B\npub module C = B\nmodule Private {\npub fn hidden() {}\n}\npub mutual {\nhit T { val: T }\n}\npub fn last() {}"
+    let rows = [2, 3, 8, 10]
+    expect_equal(declaration_lines(ctx.mem, source), rows[..])
+    expect_equal(declaration_lines(ctx.mem, "").len, 0)
+}
+
 // Order nested public names and exclude comments, literals and private declarations
 pub fn test_symbols(ctx: *Context) {
     let api = library(ctx)
     check_names(ctx, "@app/mod.jhp", ["@app/mod.jhp", "Choice", "Choice.value", "On", "Nested",
-        "Nested.More", "Nested.More.Box", "Nested.More.Tag", "Tree", "Forest", "final", "selectValue"])
+            "Nested.More", "Nested.More.Box", "Nested.More.Tag", "Tree", "Forest", "final", "selectValue"])
     indexed(ctx, "dist", "heading", "@app/mod.jhp", "lateName")
     indexed(ctx, "dist", "heading", "@app/mod.jhp", "as bits")
     indexed(ctx, "dist", "heading", "Choice.value", "A public member.")

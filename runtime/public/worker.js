@@ -143,7 +143,9 @@ async function resource(path) {
 self.onmessage = async ({data}) => {
   const {name = 'demo.jhp', source, mode = 'run', project, goals} = data
   const output = new Uint8Array(65536)
-  const report = mode === 'run' && data.runtimeErrors === true
+  // Existing editors can still request a separate stream for program errors.
+  // Both Run and Check use the compiler's default static safety rules.
+  const captureStderr = mode === 'run' && data.runtimeErrors === true
   let used = 0
   let errors, size = 0
   function write(chunk, fd) {
@@ -170,7 +172,6 @@ self.onmessage = async ({data}) => {
     const compiler = await WebAssembly.compile(binary)
     const args = mode === 'check' ? ['jihoop', 'check', '--offline', name]
       : ['jihoop', 'build', '--offline', name, '-o', 'program.wasm']
-    if (report) args.push('--runtime-errors')
     if (goals != null && goals !== false) {
       if (mode !== 'check') throw Error('Proof goals require check mode.')
       if (goals === true) args.push('--goals')
@@ -186,7 +187,7 @@ self.onmessage = async ({data}) => {
       const program = await WebAssembly.compile(files.get('program.wasm'))
       // Keep the program's stderr separate from earlier stdout for editors.
       // Both channels still share the same 64 KiB limit and combined output.
-      if (report) errors = new Uint8Array(output.length)
+      if (captureStderr) errors = new Uint8Array(output.length)
       status = execute(program, ['program.wasm'], new Map(), write, stdin)
     }
     const result = {output: decoder.decode(output.subarray(0, used)), status, error}
