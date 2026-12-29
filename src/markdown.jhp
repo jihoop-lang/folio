@@ -18,7 +18,7 @@ fn render_heading(page: *Page, line: *Line, level: i64) {
     add(b, " id=\"")
     html(b, h.id)
     add(b, "\">")
-    h.title = inline_label(page, b, text, line.index, true)
+    h.title = inline_label(page, h, text, line.index, true)
     if level == 1 {
         if page.label == null { page.label = h.title }
         page.title = h.title
@@ -118,9 +118,14 @@ fn display_math(page: *Page, line: *Line) -> *Line {
         s = trim(a, cur.text)
     }
     if b.len == 0 { fail_at(page.path, line.index, "empty display math") }
-    math_span(page, page.body, finish(b), true, start)
+    let formula = finish(b)
+    let label = math_span(page, page.body, formula, true, start)
     push(page.body, 10)
-    index_text(page, finish(b))
+    index_text(page, formula)
+    if !equal(label, formula) {
+        let end = page.last.text.len
+        mark_text(a, &page.last.markup, end - b.len, end, label)
+    }
     return cur
 }
 
@@ -148,6 +153,10 @@ fn cells(page: *Page, line: *Line) -> *Entry {
         while s[i] != 0 && s[i] != '|' {
             if s[i] == '\\' && s[i + 1] != 0 { i += 2; continue }
             if s[i] == 96 { i = code_span(s, i).after; continue }
+            if s[i] == '$' {
+                let end = inline_math_end(s, i)
+                if end >= 0 { i = end + 1; continue }
+            }
             i += 1
         }
         let e = alloc_one(Entry, a)

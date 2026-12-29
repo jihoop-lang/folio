@@ -436,25 +436,41 @@ fn translations(m: *Manual, file: *Rendered) {
     }
 }
 
-fn valid_markup(item: *document.Value) -> bool {
-    let markup = document.field(item, "markup")
-    if markup == null { return true }
-    if markup.kind != document.ARRAY { return false }
-    let source = document.get(item, "text")
+fn valid_ranges(source: *u8, ranges: *document.Value, math: bool, visible: *Buffer) -> bool {
+    if ranges.kind != document.ARRAY { return false }
     let size = length(source)
     var offset = 0
     var skip = false
-    var part = markup.first
+    var part = ranges.first
     while part != null {
         let n = value_or(document.as_int(part), -1)
         if n < 0 || (skip && n == 0) || n > size - offset { return false }
+        if !skip && visible != null { append(visible, source + offset, n) }
         offset += n
         // The parser never splits a UTF-8 character between visible and omitted text.
         if source[offset] >= 128 && source[offset] < 192 { return false }
-        skip = !skip
         part = part.next
+        if skip && math {
+            if part == null || part.kind != document.STRING { return false }
+            part = part.next
+        }
+        skip = !skip
     }
+    if visible != null { add(visible, source + offset) }
     return !skip
+}
+
+fn valid_markup(a: *Arena, item: *document.Value) -> bool {
+    if document.field(item, "headingSource") != null && document.get(item, "headingSource") == null { return false }
+    let markup = document.field(item, "markup")
+    let math = document.field(item, "math")
+    var source = document.get(item, "text")
+    if markup != null {
+        let visible = if math != null { buffer(a) } else { null }
+        if !valid_ranges(source, markup, false, visible) { return false }
+        if visible != null { source = finish(visible) }
+    }
+    return math == null || valid_ranges(source, math, true, null)
 }
 
 fn search_targets(m: *Manual, book: *Book) {
@@ -469,7 +485,7 @@ fn search_targets(m: *Manual, book: *Book) {
         let url = document.get(item, "url")
         if url == null || document.get(item, "page") == null || document.get(item, "heading") == null ||
             document.get(item, "text") == null { fail_at(path, 0, "invalid search record") }
-        if !valid_markup(item) { fail_at(path, 0, join(a, "invalid search markup for ", url)) }
+        if !valid_markup(a, item) { fail_at(path, 0, join(a, "invalid search markup for ", url)) }
         let hash = find(url, 0, "#")
         if hash < 0 { fail_at(path, 0, join(a, "search record without heading ", url)) }
         let route = local_route(a, path, book.route, substring(a, url, hash))

@@ -160,6 +160,23 @@ pub fn search_sample(ctx: *Context) {
     let sample = format(ctx.mem, f"{text}\n## Emoji\n\n🌱{start}needle{end}🌙\n\n{end} bodyword\n\n## Clusters\n\n{clusters}\n\n## Index\n\n[Read `items[i]`](@/plot.png), *use `*u8`* or ``println(`a|b`)``.\n")
     write(ctx, "docs/snippet.md", format(ctx.mem, f"# `Examples`\n\n## **Pointers**\n\nRead {sample}"))
     write(ctx, "docs/ko/snippet.md", format(ctx.mem, f"# `예제`\n\n## **포인터**\n\n읽기 {sample}"))
+    let math: str = `# $\mathcal O$
+
+## [$\pi_1$](https://example.org/unlisted)
+
+한글 **$\Omega^2$** $k[\varepsilon]/(\varepsilon^2)\to k$ $\text{<b> \& x}$
+
+$$
+\frac{x+1}{2} = \sqrt[3]{a}
+$$
+
+~~~text
+$\alpha$
+~~~
+`
+    let long = format(ctx.mem, f"{math}\n## Long\n\n{dotted} $\\beta_2$.\n")
+    write(ctx, "docs/formulas.md", long)
+    write(ctx, "docs/ko/formulas.md", long)
     cli(ctx, ["build", "--out", "web"]);
 }
 

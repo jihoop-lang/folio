@@ -8,12 +8,14 @@ struct Parser {
     a: *Arena, s: *u8, size: i64, pos: i64, path: *u8, line: i64, style: str
 }
 
+// Supply plain labels for titles, navigation and search at the same time as
+// the MathML. Neither the reader nor the indexer needs to parse TeX again.
 type Kind = Ordinary | Function | Limits
-struct Atom { xml: str, kind: Kind }
+struct Atom { xml: str, text: str, kind: Kind }
 
-fn atom(xml: str) = Atom { xml, kind: Ordinary }
+fn atom(xml: str, text: str) = Atom { xml, text, kind: Ordinary }
 fn function(p: *Parser, name: str) = Atom {
-    xml: format(p.a, f"<mi mathvariant=\"normal\">{name}</mi>"), kind: Function
+    xml: format(p.a, f"<mi mathvariant=\"normal\">{escaped(p, name)}</mi>"), text: name, kind: Function
 }
 
 fn error(p: *Parser, reason: str) {
@@ -84,9 +86,9 @@ fn identifier_atom(p: *Parser, text: str) -> Atom {
     let n = utf8.encode(styled, &encoded)
     let value = escaped(p, str(encoded[..n]))
     if p.style != "" || (cp >= 0x391 && cp <= 0x3a9) || (cp >= 0x2100 && cp <= 0x22ff) {
-        return atom(format(p.a, f"<mi mathvariant=\"normal\">{value}</mi>"))
+        return atom(format(p.a, f"<mi mathvariant=\"normal\">{value}</mi>"), value)
     }
-    atom(format(p.a, f"<mi>{value}</mi>"))
+    atom(format(p.a, f"<mi>{value}</mi>"), value)
 }
 
 // Keep number runs together, except when TeX expects a single unbraced token.
@@ -107,7 +109,7 @@ fn numeral(p: *Parser, single: bool) -> Atom {
         }
     }
     let value = str(view(b))
-    atom(format(p.a, f"<mn>{value}</mn>"))
+    atom(format(p.a, f"<mn>{value}</mn>"), value)
 }
 
 fn plain_group(p: *Parser) -> str {
@@ -130,15 +132,15 @@ fn plain_group(p: *Parser) -> str {
     str(view(b))
 }
 
-fn fence(p: *Parser, text: str, large: bool) -> str {
-    if text == "." { return "" }
+fn fence(p: *Parser, text: str, large: bool) -> Atom {
+    if text == "." { return atom("", "") }
     if text == "" { error(p, "expected a delimiter") }
     let size: str = if large { ` minsize="1.45em" maxsize="1.45em"` } else { "" }
     let value = escaped(p, text)
-    format(p.a, f"<mo fence=\"true\" stretchy=\"true\"{size}>{value}</mo>")
+    atom(format(p.a, f"<mo fence=\"true\" stretchy=\"true\"{size}>{value}</mo>"), text)
 }
 
-fn delimiter(p: *Parser, large: bool) -> str {
+fn delimiter(p: *Parser, large: bool) -> Atom {
     skip(p)
     if take(p, '\\') { return fence(p, symbols.fence(command(p)), large) }
     let text = scalar(p)
@@ -156,62 +158,99 @@ fn boundary(p: *Parser) -> bool {
         (p.s[p.pos+1] == '\\' || here(p, "\\right") || here(p, "\\end")))
 }
 
-fn row(p: *Parser, depth: i64, degree: bool) -> str {
+fn row(p: *Parser, depth: i64, degree: bool) -> Atom {
     let b = buffer(p.a)
+    let label = buffer(p.a)
     var count = 0
     skip(p)
     while !boundary(p) && !(degree && p.s[p.pos] == ']') {
         let base = primary(p, depth, false)
-        write(b, scripts(p, depth, base))
+        let term = scripts(p, depth, base)
+        write(b, term.xml)
+        // A control word often needs a space only on its right in TeX.
+        // Give both sides of a relation the same spacing in plain text.
+        let relation = in_list(base.text, ["=", "<", ">", "≤", "≥", "≠", "≈", "≃", "≅", "∼", "∈", "∉",
+            "⊂", "⊆", "→", "←", "↔", "⇒", "⇔", "⟶", "⟵", "↦", "⟼", "⊣"])
+        if relation && label.len > 0 && !space(label.data[label.len-1]) { push(label, ' ') }
+        write(label, term.text)
         if base.kind == Function && !boundary(p) {
             // Preserve a function application across any attached script.
             add(b, "<mo>⁡</mo>")
             if alpha(p.s[p.pos]) || digit(p.s[p.pos]) || p.s[p.pos] == '\\' {
                 add(b, `<mspace width="0.1667em"></mspace>`)
+                push(label, ' ')
             }
+        } else if !boundary(p) && (relation || space(p.s[p.pos-1])) {
+            push(label, ' ')
         }
         count += 1
         skip(p)
     }
     let body = str(view(b))
-    if count == 1 { return body }
-    format(p.a, f"<mrow>{body}</mrow>")
+    atom(if count == 1 { body } else { format(p.a, f"<mrow>{body}</mrow>") }, str(view(label)))
 }
 
-fn argument(p: *Parser, depth: i64) -> str {
+fn argument(p: *Parser, depth: i64) -> Atom {
     skip(p)
     if boundary(p) { error(p, "missing argument") }
-    primary(p, depth + 1, true).xml
+    primary(p, depth + 1, true)
 }
 
-fn scripts(p: *Parser, depth: i64, base: Atom) -> str {
-    var sub: str = ""
-    var sup: str = ""
+fn grouped(p: *Parser, text: str) -> str {
+    if utf8.decode_slice(text).width == text.len { return text }
+    format(p.a, f"({text})")
+}
+
+// Use compact Unicode scripts where possible. Group a longer expression
+// explicitly when it cannot be written entirely with small characters.
+fn script_label(p: *Parser, text: str, high: bool) -> str {
+    if text == "" { return "" }
+    let b = buffer(p.a)
+    var rest = text
+    while rest.len > 0 {
+        let width = utf8.decode_slice(rest).width
+        if width <= 0 || width > rest.len { error(p, "invalid script character") }
+        let small = symbols.script(str(rest[..width]), high)
+        if small == "" {
+            let prefix: str = if high { "^" } else { "_" }
+            return format(p.a, f"{prefix}{grouped(p, text)}")
+        }
+        write(b, small)
+        rest = str(rest[width..])
+    }
+    str(view(b))
+}
+
+fn scripts(p: *Parser, depth: i64, base: Atom) -> Atom {
+    var sub = atom("", "")
+    var sup = atom("", "")
     skip(p)
     while p.pos < p.size {
         if take(p, '_') {
-            if sub != "" { error(p, "duplicate subscript") }
+            if sub.xml != "" { error(p, "duplicate subscript") }
             sub = argument(p, depth)
         } else if take(p, '^') {
-            if sup != "" { error(p, "duplicate superscript") }
+            if sup.xml != "" { error(p, "duplicate superscript") }
             sup = argument(p, depth)
         } else if take(p, '\'') {
-            if sup != "" { error(p, "duplicate superscript") }
+            if sup.xml != "" { error(p, "duplicate superscript") }
             let primes = buffer(p.a)
             add(primes, "′")
             while take(p, '\'') { add(primes, "′") }
             let text = str(view(primes))
-            sup = format(p.a, f"<mo>{text}</mo>")
+            sup = atom(format(p.a, f"<mo>{text}</mo>"), text)
         } else { break }
         skip(p)
     }
-    if sub == "" && sup == "" { return base.xml }
+    if sub.xml == "" && sup.xml == "" { return base }
     let tag: str = if base.kind == Limits {
-        if sup == "" { "munder" } else if sub == "" { "mover" } else { "munderover" }
+        if sup.xml == "" { "munder" } else if sub.xml == "" { "mover" } else { "munderover" }
     } else {
-        if sup == "" { "msub" } else if sub == "" { "msup" } else { "msubsup" }
+        if sup.xml == "" { "msub" } else if sub.xml == "" { "msup" } else { "msubsup" }
     }
-    format(p.a, f"<{tag}>{base.xml}{sub}{sup}</{tag}>")
+    let low = script_label(p, sub.text, false)
+    let high = script_label(p, sup.text, true)
+    atom(format(p.a, f"<{tag}>{base.xml}{sub.xml}{sup.xml}</{tag}>"), format(p.a, f"{base.text}{low}{high}"))
 }
 
 // The paired columns of aligned meet at the relation sign.
@@ -219,14 +258,21 @@ fn alignment(p: *Parser, depth: i64) -> Atom {
     let env = plain_group(p)
     if env != "aligned" { error(p, format(p.a, f"unsupported environment {env}")) }
     let b = buffer(p.a)
+    let label = buffer(p.a)
     add(b, `<mtable columnalign="right left" columnspacing="0em" rowspacing="0.25em">`)
     skip(p)
     while !here(p, "\\end") {
         add(b, "<mtr><mtd>")
-        write(b, row(p, depth + 1, false))
+        let left = row(p, depth + 1, false)
+        write(b, left.xml)
         require(p, '&', "expected & between aligned columns")
         add(b, "</mtd><mtd>")
-        write(b, row(p, depth + 1, false))
+        let right = row(p, depth + 1, false)
+        write(b, right.xml)
+        if label.len != 0 { add(label, " · ") }
+        write(label, left.text)
+        push(label, ' ')
+        write(label, right.text)
         add(b, "</mtd></mtr>")
         if here(p, "\\end") { break }
         if !take(p, '\\') || !take(p, '\\') { error(p, "expected a row break or end of aligned") }
@@ -235,7 +281,7 @@ fn alignment(p: *Parser, depth: i64) -> Atom {
     p.pos += 4
     if plain_group(p) != env { error(p, "expected end of aligned") }
     add(b, "</mtable>")
-    atom(str(view(b)))
+    atom(str(view(b)), str(view(label)))
 }
 
 fn control(p: *Parser, depth: i64, name: str) -> Atom {
@@ -243,7 +289,8 @@ fn control(p: *Parser, depth: i64, name: str) -> Atom {
     if name == "frac" {
         let num = argument(p, depth)
         let den = argument(p, depth)
-        return atom(format(a, f"<mfrac>{num}{den}</mfrac>"))
+        return atom(format(a, f"<mfrac>{num.xml}{den.xml}</mfrac>"),
+                    format(a, f"{grouped(p, num.text)}/{grouped(p, den.text)}"))
     }
     if name == "sqrt" {
         skip(p)
@@ -251,10 +298,11 @@ fn control(p: *Parser, depth: i64, name: str) -> Atom {
             let degree = row(p, depth + 1, true)
             require(p, ']', "unclosed root degree")
             let body = argument(p, depth)
-            return atom(format(a, f"<mroot>{body}{degree}</mroot>"))
+            return atom(format(a, f"<mroot>{body.xml}{degree.xml}</mroot>"),
+                        format(a, f"{script_label(p, degree.text, true)}√{grouped(p, body.text)}"))
         }
         let body = argument(p, depth)
-        return atom(format(a, f"<msqrt>{body}</msqrt>"))
+        return atom(format(a, f"<msqrt>{body.xml}</msqrt>"), format(a, f"√{grouped(p, body.text)}"))
     }
     if name == "begin" { return alignment(p, depth) }
     if name == "left" {
@@ -263,57 +311,61 @@ fn control(p: *Parser, depth: i64, name: str) -> Atom {
         if !here(p, "\\right") { error(p, "missing \\right delimiter") }
         p.pos += 6
         let close = delimiter(p, false)
-        return atom(format(a, f"<mrow>{open}{body}{close}</mrow>"))
+        return atom(format(a, f"<mrow>{open.xml}{body.xml}{close.xml}</mrow>"),
+                    format(a, f"{open.text}{body.text}{close.text}"))
     }
-    if name == "bigl" || name == "bigr" { return atom(delimiter(p, true)) }
+    if name == "bigl" || name == "bigr" { return delimiter(p, true) }
     if name == "overset" {
         let label = argument(p, depth)
         let base = argument(p, depth)
-        return atom(format(a, f"<mover accent=\"false\">{base}{label}</mover>"))
+        return atom(format(a, f"<mover accent=\"false\">{base.xml}{label.xml}</mover>"),
+                    format(a, f"{base.text}[{label.text}]"))
     }
     if name == "xrightarrow" {
         let label = argument(p, depth)
         // The arrow stretches to the width of the label and its shoulders.
         let gap: str = `<mspace width="1.4em"></mspace>`
         let arrow: str = `<mo stretchy="true" lspace="0.28em" rspace="0.28em" minsize="3em">→</mo>`
-        return atom(format(a, f"<mover accent=\"false\">{arrow}<mrow>{gap}{label}{gap}</mrow></mover>"))
+        return atom(format(a, f"<mover accent=\"false\">{arrow}<mrow>{gap}{label.xml}{gap}</mrow></mover>"),
+                    format(a, f"→[{label.text}]"))
     }
     if in_list(name, ["widehat", "hat", "widetilde", "tilde", "overline"]) {
         let body = argument(p, depth)
         let mark: str = if name == "overline" { "¯" } else if name == "hat" || name == "widehat" { "ˆ" } else { "˜" }
-        return atom(format(a, f"<mover accent=\"true\">{body}<mo stretchy=\"true\">{mark}</mo></mover>"))
+        return atom(format(a, f"<mover accent=\"true\">{body.xml}<mo stretchy=\"true\">{mark}</mo></mover>"),
+                    format(a, f"{mark}{grouped(p, body.text)}"))
     }
     if in_list(name, ["mathsf", "mathfrak", "mathbb", "mathcal", "mathbf", "mathrm"]) {
         let old = p.style
         p.style = name
         let text = argument(p, depth)
         p.style = old
-        return atom(text)
+        return atom(text.xml, text.text)
     }
     if name == "text" || name == "operatorname" {
-        let value = escaped(p, plain_group(p))
-        if name == "text" { return atom(format(a, f"<mtext>{value}</mtext>")) }
+        let value = plain_group(p)
+        if name == "text" { return atom(format(a, f"<mtext>{escaped(p, value)}</mtext>"), value) }
         return function(p, value)
     }
     if in_list(name, ["max", "min", "lim"]) {
-        return Atom { xml: format(a, f"<mo movablelimits=\"true\">{name}</mo>"), kind: Limits }
+        return Atom { xml: format(a, f"<mo movablelimits=\"true\">{name}</mo>"), text: name, kind: Limits }
     }
     if in_list(name, ["ker", "log", "ln", "sin", "cos", "tan", "exp", "det", "dim"]) {
         return function(p, name)
     }
     let gap = symbols.spacing(name)
-    if gap != "" { return atom(format(a, f"<mspace width=\"{gap}\"></mspace>")) }
+    if gap != "" { return atom(format(a, f"<mspace width=\"{gap}\"></mspace>"), if name == "!" { "" } else { " " }) }
     let bracket = symbols.fence(name)
-    if bracket != "" { return atom(format(a, f"<mo fence=\"true\" stretchy=\"false\">{bracket}</mo>")) }
+    if bracket != "" { return atom(format(a, f"<mo fence=\"true\" stretchy=\"false\">{bracket}</mo>"), bracket) }
     let letter = symbols.letter(name)
     if letter != "" { return identifier_atom(p, letter) }
     let op = symbols.operator(name)
     if op == "" { error(p, format(a, f"unknown command \\{name}")) }
     if in_list(name, ["sum", "prod", "coprod", "bigcap", "bigcup", "bigvee", "bigwedge"]) {
-        return Atom { xml: format(a, f"<mo largeop=\"true\" movablelimits=\"true\">{op}</mo>"), kind: Limits }
+        return Atom { xml: format(a, f"<mo largeop=\"true\" movablelimits=\"true\">{op}</mo>"), text: op, kind: Limits }
     }
     let value = escaped(p, op)
-    atom(format(a, f"<mo>{value}</mo>"))
+    atom(format(a, f"<mo>{value}</mo>"), op)
 }
 
 fn primary(p: *Parser, depth: i64, single: bool) -> Atom {
@@ -321,7 +373,7 @@ fn primary(p: *Parser, depth: i64, single: bool) -> Atom {
     if take(p, '{') {
         let body = row(p, depth + 1, false)
         require(p, '}', "unclosed group")
-        return atom(body)
+        return body
     }
     if take(p, '\\') { return control(p, depth, command(p)) }
     let c = p.s[p.pos]
@@ -332,13 +384,13 @@ fn primary(p: *Parser, depth: i64, single: bool) -> Atom {
     if alpha(c) || (cp >= 0x391 && cp <= 0x3ff) { return identifier_atom(p, text) }
     // Only explicit \left and \right delimiters stretch to the entire row.
     if in_list(text, ["(", ")", "[", "]", "|"]) {
-        return atom(format(p.a, f"<mo stretchy=\"false\">{text}</mo>"))
+        return atom(format(p.a, f"<mo stretchy=\"false\">{text}</mo>"), text)
     }
-    let op: str = if c == '-' { "−" } else if c == '*' { "∗" } else { escaped(p, text) }
-    atom(format(p.a, f"<mo>{op}</mo>"))
+    let op: str = if c == '-' { "−" } else if c == '*' { "∗" } else { text }
+    atom(format(p.a, f"<mo>{escaped(p, op)}</mo>"), op)
 }
 
-fn render_math(b: *Buffer, formula: *u8, display: bool, path: *u8, line: i64) {
+fn render_math(b: *Buffer, formula: *u8, display: bool, path: *u8, line: i64) -> *u8 {
     let a = arena()
     defer release(a)
     var p = Parser { a, s: formula, size: length(formula), pos: 0, path, line, style: "" }
@@ -347,8 +399,9 @@ fn render_math(b: *Buffer, formula: *u8, display: bool, path: *u8, line: i64) {
     add(b, `<math xmlns="http://www.w3.org/1998/Math/MathML"`)
     if display { add(b, ` display="block"`) }
     add(b, "><semantics>")
-    write(b, body)
+    write(b, body.xml)
     add(b, `<annotation encoding="application/x-tex">`)
     html(b, formula)
     add(b, "</annotation></semantics></math>")
+    to_c(b.arena, body.text)
 }

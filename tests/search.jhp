@@ -14,9 +14,8 @@ fn result(ctx: *Context, folder: str, url: str) -> *json.Value {
 }
 
 // Reconstruct a snippet from the public UTF-8 text and byte counts.
-fn snippet(ctx: *Context, row: *json.Value) -> str {
-    var source = field(row, "text")
-    let ranges = json.field(row, "markup")
+fn apply_ranges(ctx: *Context, text: str, ranges: *json.Value, math: bool) -> str {
+    var source = text
     if ranges == null { return source }
     expect(ranges.kind == json.ARRAY)
     let b = buffer(ctx.mem)
@@ -30,9 +29,18 @@ fn snippet(ctx: *Context, row: *json.Value) -> str {
         append(b, source[..keep])
         source = str(source[keep + skip..])
         pair = pair.next.next
+        if math {
+            expect(pair != null && pair.kind == json.STRING)
+            append(b, value_or(json.as_string(pair), ""))
+            pair = pair.next
+        }
     }
     append(b, source)
     str(view(b))
+}
+
+fn snippet(ctx: *Context, row: *json.Value) -> str {
+    apply_ranges(ctx, field(row, "text"), json.field(row, "markup"), false)
 }
 
 // Preserve source Markdown in the index and display literal code in both languages.
@@ -48,6 +56,24 @@ pub fn test_syntax(ctx: *Context) {
     }
     let api = result(ctx, "web/book", "api/core/util/item/#yes")
     expect(json.field(api, "markup") == null)
+    expect(json.field(api, "math") == null)
+}
+
+// Show plain math in navigation and snippets while preserving queries by TeX.
+pub fn test_math(ctx: *Context) {
+    search_sample(ctx)
+    for folder in ["web/book", "web/book/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/formulas/index.html"))
+        has(page, ["<title>𝒪 · A &amp; B</title>", `>π₁</a>`, `aria-current="page">𝒪</a>`, "<mroot>",
+                   `<annotation encoding="application/x-tex">\pi_1</annotation>`])
+        let row = result(ctx, str(folder), "formulas/#pi_1httpsexampleorgunlisted")
+        expect_equal(field(row, "heading"), "π₁")
+        expect_equal(field(row, "headingSource"), "\\pi_1")
+        has(field(row, "text"), ["**$\\Omega^2$**", "\\frac{x+1}{2}"])
+        has(snippet(ctx, row), ["한글 \\Omega^2", "\\varepsilon^2", "\\sqrt[3]{a}"])
+        let preview = apply_ranges(ctx, snippet(ctx, row), json.field(row, "math"), true)
+        expect_equal(preview, "한글 Ω² k[ε]/(ε²) → k <b> & x (x+1)/2 = ³√a $\\alpha$")
+    }
 }
 
 // Invalid byte counts must not cause a published snippet to split a character or lose text.
@@ -61,6 +87,12 @@ pub fn test_validation(ctx: *Context) {
     for invalid in ["null", "[0]", "[-1,3]", "[0,0]", "[0,1]", "[1,2]", "[3,4]", "[0,3,3,9223372036854775807]"] {
         let hint = str(invalid)
         let record = format(ctx.mem, f"\"text\":\"한글\",\"markup\":{hint}")
+        replace_file(ctx, path, replace(ctx.mem, data, `"text":"한글"`, record))
+        expect_command(ctx, [binary(ctx), "verify"], 1, AnyOutput, includes("invalid search markup"))
+    }
+    for invalid in ["\"math\":false", "\"math\":[0,3]", "\"math\":[0,3,42]", "\"math\":[0,1,\"x\"]",
+                    "\"markup\":[0,3],\"math\":[3,3,\"x\"]", "\"headingSource\":false"] {
+        let record = format(ctx.mem, f"\"text\":\"한글\",{invalid}")
         replace_file(ctx, path, replace(ctx.mem, data, `"text":"한글"`, record))
         expect_command(ctx, [binary(ctx), "verify"], 1, AnyOutput, includes("invalid search markup"))
     }

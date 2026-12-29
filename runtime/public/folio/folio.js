@@ -176,14 +176,17 @@
   // examples should not add redundant tab stops.
   const scrollAreas = new ResizeObserver(records => {
     for (const {target} of records) {
-      if (target.scrollWidth > target.clientWidth || target.scrollHeight > target.clientHeight) {
+      // MathML line boxes can extend vertically past the ink. Only the
+      // horizontal direction is scrollable on a formula.
+      const vertical = !target.classList.contains('folio-math') && target.scrollHeight > target.clientHeight
+      if (target.scrollWidth > target.clientWidth || vertical) {
         target.tabIndex = 0
       } else {
         target.removeAttribute('tabindex')
       }
     }
   })
-  for (const area of document.querySelectorAll('div.folio-math, .folio-block>pre, .folio-table')) {
+  for (const area of document.querySelectorAll('.folio-math, .folio-block>pre, .folio-table')) {
     scrollAreas.observe(area)
   }
   const translations = [...document.querySelectorAll('a.folio-locale[data-sections]')]
@@ -267,7 +270,7 @@
     }
   }
   let graphemes
-  function excerpt(text, query, terms) {
+  function excerpt(text, query, terms, formulas) {
     if (text.length <= 150) return text
     const body = text.toLowerCase()
     let at = body.indexOf(query)
@@ -285,6 +288,11 @@
         original += ch.length
       }
       at = original
+    }
+    // A TeX command can match a formula far beyond the initial excerpt.
+    // Its offset is already in the displayed text, before case folding.
+    if (at < 0 && formulas) {
+      at = formulas.find(({tex}) => terms.some(term => tex.includes(term)))?.start ?? -1
     }
     let start = Math.max(0, at - 45)
     let end = Math.min(text.length, start + 150)
@@ -330,7 +338,7 @@
       a.onclick = () => dialog.close()
       if (e.heading !== e.page) a.append(element('small', '', e.page))
       a.append(element('strong', '', e.heading))
-      a.append(element('span', '', excerpt(e.clean, query, terms)))
+      a.append(element('span', '', excerpt(e.clean, query, terms, e.formulas)))
       results.append(a)
     }
     results.scrollTop = 0
@@ -348,7 +356,8 @@
         if (!response.ok) throw Error()
         const encoder = new TextEncoder()
         const decoder = new TextDecoder('utf-8', {ignoreBOM: true})
-        entries = (await response.json()).map(({page, heading, url, text, markup}) => {
+        const compact = value => value.normalize().replace(/\s+/g, ' ')
+        entries = (await response.json()).map(({page, heading, url, text, markup, math, headingSource}) => {
           // Only the Markdown parser knows whether a star is emphasis,
           // multiplication or part of a pointer type. Keep, then skip UTF-8 bytes.
           if (markup?.length) {
@@ -362,10 +371,36 @@
             bytes.copyWithin(to, from)
             text = decoder.decode(bytes.subarray(0, to + bytes.length - from))
           }
-          const clean = text.normalize().replace(/\s+/g, ' ').trim()
+          const source = compact(text).trim()
+          let clean = source, formulas
+          if (math?.length) {
+            // Replace only the byte ranges identified by the parser. The
+            // same command in a code sample should keep its spelling.
+            const bytes = encoder.encode(text)
+            let from = 0
+            clean = ''
+            formulas = []
+            const append = value => {
+              const part = compact(value)
+              clean += !clean || clean.endsWith(' ') ? part.trimStart() : part
+            }
+            for (let i = 0; i < math.length; i += 3) {
+              const at = from + math[i]
+              append(decoder.decode(bytes.subarray(from, at)))
+              from = at + math[i + 1]
+              const tex = compact(decoder.decode(bytes.subarray(at, from))).toLowerCase()
+              formulas.push({tex, start: clean.length})
+              append(math[i + 2])
+            }
+            append(decoder.decode(bytes.subarray(from)))
+            clean = clean.trimEnd()
+          }
+          const fields = [page, heading, clean]
+          if (formulas) fields.push(source)
+          if (headingSource) fields.push(headingSource)
           return {
-            page: page.normalize(), heading: heading.normalize(), url, clean,
-            content: [page, heading, clean].join(' ').normalize().toLowerCase()
+            page: page.normalize(), heading: heading.normalize(), url, clean, formulas,
+            content: fields.join(' ').normalize().toLowerCase()
           }
         })
       } catch {

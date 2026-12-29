@@ -86,6 +86,29 @@ pub fn test_table_code(ctx: *Context) {
             "<td>``unclosed</td><td>separate</td>"])
 }
 
+// Keep stars, unmatched brackets and vertical bars inside inline math.
+pub fn test_inline_math(ctx: *Context) {
+    init(ctx);
+    replace_file(ctx, "docs/boolean.md", `# Formulas
+
+*Multiply $a*b$* and [read $[0,1)$](README.md).
+
+| Norm | Cost |
+| --- | --- |
+| $\left| x \right|$ | $5 or $10 |
+| $|a|$ | \$1 |
+
+An unmatched $x and a literal \$y.
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    let page = read(ctx, "dist/boolean/index.html")
+    expect_equal(count(page, "<math "), 4)
+    has(page, ["<em>Multiply <span", "<mo>∗</mo>", "</span></em>", `<a href="../">read <span`,
+               `<mo fence="true" stretchy="true">|</mo>`, "<td>$5 or $10</td>", "<td>$1</td>",
+               "An unmatched $x and a literal $y."])
+}
+
 // A longer closing fence resumes both overview navigation and normal rendering.
 pub fn test_fence_width(ctx: *Context) {
     book(ctx)

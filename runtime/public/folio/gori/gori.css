@@ -40,7 +40,8 @@
   font-family: "Jihoop Gori Emoji";
   src: url(JihoopGoriEmoji-Regular.woff2) format("woff2");
   font-display: swap;
-  unicode-range: U+200D, U+2615, U+2695, U+2728, U+2764, U+FE0E-FE0F, U+1F000-1FAFF;
+  unicode-range: U+200D, U+2615, U+2695, U+26A1, U+2705, U+270C,
+                 U+2728, U+274C, U+2764, U+2B50, U+FE0E-FE0F, U+1F000-1FAFF;
 }
 /* One emoji spans two 580-unit cells in Gori Mono. */
 @font-face {
@@ -48,9 +49,31 @@
   src: url(JihoopGoriEmoji-Regular.woff2) format("woff2");
   font-display: swap;
   size-adjust: 116%;
-  unicode-range: U+200D, U+2615, U+2695, U+2728, U+2764, U+FE0E-FE0F, U+1F000-1FAFF;
+  unicode-range: U+200D, U+2615, U+2695, U+26A1, U+2705, U+270C,
+                 U+2728, U+274C, U+2764, U+2B50, U+FE0E-FE0F, U+1F000-1FAFF;
+}
+/* Search results can contain mathematical alphabets on any page. */
+@font-face {
+  font-family: "Jihoop Gori Math";
+  src: url(JihoopGoriMath-Regular.woff2) format("woff2");
+  font-display: swap;
+}
+/* Try the text face first for weather and warning symbols. Plain ☀ has
+   a one-cell outline. Its VS16 form needs the color face at two cells. */
+@font-face {
+  font-family: "Jihoop Gori Symbols";
+  src: url(JihoopGoriEmoji-Regular.woff2) format("woff2");
+  font-display: swap;
+  unicode-range: U+2600-2602, U+26A0, U+2744, U+FE0E-FE0F;
+}
+@font-face {
+  font-family: "Jihoop Gori Mono Symbols";
+  src: url(JihoopGoriEmoji-Regular.woff2) format("woff2");
+  font-display: swap;
+  size-adjust: 116%;
+  unicode-range: U+2600-2602, U+26A0, U+2744, U+FE0E-FE0F;
 }
 :root {
-  --gori: "Jihoop Gori Emoji", "Jihoop Gori", sans-serif;
-  --gori-mono: "Jihoop Gori Mono Emoji", "Jihoop Gori Mono", monospace;
+  --gori: "Jihoop Gori Emoji", "Jihoop Gori", "Jihoop Gori Symbols", "Jihoop Gori Math", sans-serif;
+  --gori-mono: "Jihoop Gori Mono Emoji", "Jihoop Gori Mono", "Jihoop Gori Mono Symbols", monospace;
 }

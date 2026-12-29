@@ -185,6 +185,30 @@ fn expand(b: *Buffer, layout: *u8, file: *u8, page: *Page, depth: i64) {
     }
 }
 
+// Omit Markdown syntax with pairs of UTF-8 byte counts (keep, skip).
+// On the resulting text, each math triple keeps bytes, then replaces
+// a span of TeX with a label. Older readers still have the original text.
+fn search_ranges(b: *Buffer, marks: *Markup, math: bool) {
+    var part = marks.first
+    var offset = 0
+    var first = true
+    while part != null {
+        let size = part.end - part.start
+        if (part.label != null) == math {
+            if first { add(b, if math { ",\"math\":[" } else { ",\"markup\":[" }) }
+            else { push(b, ',') }
+            append_int(b, part.start - offset)
+            push(b, ',')
+            append_int(b, size)
+            if math { push(b, ','); json(b, part.label) }
+            offset = part.end
+            first = false
+        } else if math { offset += size }
+        part = part.next
+    }
+    if !first { push(b, ']') }
+}
+
 fn search_index(book: *Book) -> *u8 {
     let b = buffer(book.site.a)
     add(b, "[\n")
@@ -197,26 +221,16 @@ fn search_index(book: *Book) -> *u8 {
             json(b, p.title)
             add(b, ",\"heading\":")
             json(b, h.title)
+            if h.source_title != null {
+                add(b, ",\"headingSource\":")
+                json(b, h.source_title)
+            }
             add(b, ",\"url\":")
             json(b, join(b.arena, p.url, join(b.arena, "#", h.id)))
             add(b, ",\"text\":")
             json(b, finish(h.text))
-            var part = h.markup.first
-            if part != null {
-                // Keep the index compact with alternating counts of bytes
-                // to show and to skip. The remaining suffix stays visible.
-                add(b, ",\"markup\":[")
-                var offset = 0
-                while part != null {
-                    if part != h.markup.first { push(b, ',') }
-                    append_int(b, part.start - offset)
-                    push(b, ',')
-                    append_int(b, part.end - part.start)
-                    offset = part.end
-                    part = part.next
-                }
-                push(b, ']')
-            }
+            search_ranges(b, &h.markup, false)
+            if h.markup.math { search_ranges(b, &h.markup, true) }
             push(b, '}')
             h = h.next
         }

@@ -1,8 +1,3 @@
-@font-face {
-  font-family: "Jihoop Gori Math";
-  src: url(gori/JihoopGoriMath-Regular.woff2) format("woff2");
-  font-display: swap;
-}
 .folio-math math {
   font-family: "Jihoop Gori Math", var(--gori);
   font-size: 1.06em;
@@ -15,12 +10,18 @@
 /* Reserve the full painted width of stretched symbols in Chromium. */
 .folio-math mover > mo[minsize="3em"] { min-inline-size: max(3em, 100%) }
 .folio-math mover[accent="true"] > mo:last-child { min-inline-size: 100%; padding-block-end: .06em }
+/* Firefox lays out MathML without accepting the CSS display: math value.
+   Always leave the presentation tree visible and keep TeX as metadata. */
 .folio-math annotation { display: none }
-span.folio-math math {
+/* The HTML wrapper scrolls even in engines that treat math as inline.
+   Inline flex keeps the formula's baseline aligned with the sentence. */
+span.folio-math {
+  display: inline-flex;
   max-inline-size: 100%;
   overflow: auto hidden;
   scrollbar-width: thin;
 }
+span.folio-math math { flex: none }
 @media (max-width: 360px) {
   span.folio-math math { font-size: .98em }
 }
@@ -35,9 +36,3 @@ div.folio-math math { width: max-content; margin-inline: auto; padding: .15em }
 /* Chromium wraps the contents of a cell in a block-level math row. */
 .folio-math mtd:nth-child(odd) { text-align: right; text-align: -webkit-right }
 .folio-math mtd:nth-child(even) { text-align: left }
-
-/* Readers without MathML layout can still read the source. */
-@supports not (display: math) {
-  .folio-math semantics > :not(annotation) { display: none }
-  .folio-math annotation { display: inline; font-family: var(--gori-mono) }
-}

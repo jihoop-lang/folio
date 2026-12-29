@@ -37,6 +37,19 @@ async function run() {
         '👩🏽‍🔬' + 'a'.repeat(44) + 'joint' + 'b'.repeat(98) + '🏳️‍🌈…')
       await input.fill('dotcase')
       assert.equal(await result.locator('span').textContent(), '…' + 'İ'.repeat(45) + 'dotcase')
+      for (const query of ['π₁', '\\pi_1', 'Ω²', '\\varepsilon', '³√a', '\\sqrt', '\\frac']) {
+        await input.fill(query)
+        assert.equal(await result.locator('strong').textContent(), 'π₁')
+        assert.equal(await result.locator('small').textContent(), '𝒪')
+        assert.equal(await result.locator('span').textContent(), '한글 Ω² k[ε]/(ε²) → k <b> & x (x+1)/2 = ³√a $\\alpha$')
+        assert.equal(await result.locator('b').count(), 0)
+      }
+      for (const query of ['\\beta', 'β₂']) {
+        await input.fill(query)
+        assert.equal(await result.locator('span').textContent(), '…' + 'İ'.repeat(44) + ' β₂.')
+      }
+      await input.fill('unlisted')
+      assert.equal(await page.locator('.folio-results a').count(), 0)
       await input.fill(heading.normalize('NFD'))
       assert.equal(await result.locator('strong').textContent(), heading)
       await input.press('Enter')

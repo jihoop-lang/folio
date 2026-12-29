@@ -29,7 +29,9 @@ $$
 \operatorname{Spec}(\mathbb{Z}) &\xrightarrow{d} \mathcal{O},\\
 \alpha &\xrightarrow{\operatorname{transport}} \omega.
 \end{aligned}
-$$`)
+$$
+
+A short map $G:D\to C$.`)
     cli(ctx, ["build"]);
     set_env(ctx, "FOLIO_PORT", "0")
     ctx.timeout_ms = 30000

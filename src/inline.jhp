@@ -99,12 +99,13 @@ fn resolve_url(page: *Page, url: *u8, line: i64) -> *u8 {
     return join(a, page.up, start)
 }
 
-fn math_span(page: *Page, b: *Buffer, formula: *u8, display: bool, line: i64) {
+fn math_span(page: *Page, b: *Buffer, formula: *u8, display: bool, line: i64) -> *u8 {
     page.math = true
     if display { add(b, "<div class=\"folio-math\">") }
     else { add(b, "<span class=\"folio-math\">") }
-    render_math(b, formula, display, page.path, line)
+    let label = render_math(b, formula, display, page.path, line)
     if display { add(b, "</div>") } else { add(b, "</span>") }
+    label
 }
 
 struct CodeSpan { content: i64, end: i64, after: i64 }
@@ -123,12 +124,32 @@ fn code_span(s: *u8, start: i64) -> CodeSpan {
     return CodeSpan { content: content, end: -1, after: content }
 }
 
+// The same dollar rules apply inside emphasis, a link or a table cell.
+// Skip a complete formula before looking for the enclosing delimiter.
+fn inline_math_end(s: *u8, start: i64) -> i64 {
+    if s[start+1] == '$' || space(s[start+1]) { return -1 }
+    var i = start + 1
+    while s[i] != 0 {
+        if s[i] == '\\' && s[i+1] != 0 { i += 2; continue }
+        if s[i] == '$' {
+            if space(s[i-1]) || digit(s[i+1]) { return -1 }
+            return i
+        }
+        i += 1
+    }
+    -1
+}
+
 fn delimiter_end(s: *u8, start: i64, token: *u8) -> i64 {
     var i = start
     var nested = 0
     while s[i] != 0 {
         if s[i] == '\\' && s[i + 1] != 0 { i += 2; continue }
-        if s[i] == 96 && token[0] != '$' { i = code_span(s, i).after; continue }
+        if s[i] == 96 { i = code_span(s, i).after; continue }
+        if s[i] == '$' {
+            let end = inline_math_end(s, i)
+            if end >= 0 { i = end + 1; continue }
+        }
         if token[0] == ']' && s[i] == '[' { nested += 1 }
         if starts(s + i, token) {
             if nested == 0 { return i }
@@ -155,35 +176,51 @@ fn link_end(s: *u8, start: i64) -> i64 {
 
 struct Inline { page: *Page, out: *Buffer, line: i64, markup: *Markup, label_only: bool }
 
-fn omit(ctx: *Inline, start: i64, end: i64) {
-    let list = ctx.markup
-    if list.last != null && list.last.end == start { list.last.end = end; return }
-    let part = alloc_one(Range, ctx.page.book.site.a)
+fn mark_text(a: *Arena, list: *Markup, start: i64, end: i64, label: *u8) {
+    if label == null && list.last != null && list.last.label == null && list.last.end == start {
+        list.last.end = end
+        return
+    }
+    let part = alloc_one(Range, a)
     part.start = start
     part.end = end
+    part.label = label
+    if label != null { list.math = true }
     if list.last == null { list.first = part } else { list.last.next = part }
     list.last = part
 }
 
-// The heading itself can contain links and code. Its other uses (for
-// example an HTML title or a table label) need the same text without tags.
-fn inline_label(page: *Page, out: *Buffer, source: *u8, line: i64, links: bool) -> *u8 {
-    let a = page.book.site.a
-    var marks = zeroed(Markup)
-    var ctx = Inline { page: page, out: if out == null { buffer(a) } else { out },
-        line: line, markup: &marks, label_only: out == null }
-    inline_text(&ctx, source, 0, 0, links)
+fn omit(ctx: *Inline, start: i64, end: i64) {
+    mark_text(ctx.page.book.site.a, ctx.markup, start, end, null)
+}
+
+// A range hides Markdown syntax or gives the one-line label for a formula.
+fn plain_text(a: *Arena, source: *u8, marks: *Markup, use_labels: bool) -> *u8 {
     if marks.first == null { return source }
     let plain = buffer(a)
     var offset = 0
     var part = marks.first
     while part != null {
+        if part.label != null && !use_labels { part = part.next; continue }
         append(plain, source + offset, part.start - offset)
+        if part.label != null { add(plain, part.label) }
         offset = part.end
         part = part.next
     }
     add(plain, source + offset)
     return trim(a, finish(plain))
+}
+
+// The heading itself can contain links and code. Its other uses (for
+// example an HTML title or a table label) need the same text without tags.
+fn inline_label(page: *Page, h: *Heading, source: *u8, line: i64, links: bool) -> *u8 {
+    let a = page.book.site.a
+    var marks = zeroed(Markup)
+    var ctx = Inline { page: page, out: if h == null { buffer(a) } else { page.body },
+        line: line, markup: &marks, label_only: h == null }
+    inline_text(&ctx, source, 0, 0, links)
+    if h != null && marks.math { h.source_title = plain_text(a, source, &marks, false) }
+    plain_text(a, source, &marks, true)
 }
 
 fn link_at(ctx: *Inline, s: *u8, offset: i64, image: bool, depth: i64) -> i64 {
@@ -248,12 +285,14 @@ fn inline_text(ctx: *Inline, s: *u8, offset: i64, depth: i64, links: bool) {
             let n = link_at(ctx, s + i, offset + i, c == '!', depth)
             if n != 0 { i += n; continue }
         }
-        if c == '$' && s[i + 1] != '$' && !space(s[i + 1]) {
-            let end = delimiter_end(s, i + 1, "$")
-            if end > i + 1 && !space(s[end - 1]) && !digit(s[end + 1]) {
+        if c == '$' {
+            let end = inline_math_end(s, i)
+            if end >= 0 {
                 omit(ctx, offset + i, offset + i + 1)
+                let formula = substring(a, s + i + 1, end - i - 1)
+                let label = math_span(ctx.page, b, formula, false, ctx.line)
+                if !equal(label, formula) { mark_text(a, ctx.markup, offset + i + 1, offset + end, label) }
                 omit(ctx, offset + end, offset + end + 1)
-                math_span(ctx.page, b, substring(a, s + i + 1, end - i - 1), false, ctx.line)
                 i = end + 1
                 continue
             }
