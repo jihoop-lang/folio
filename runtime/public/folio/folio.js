@@ -39,8 +39,10 @@
 
   // Embedded manuals can lack both clipboard access and native prompts.
   // Keep line breaks intact and let the reader use the device's Copy command.
-  function manualCopy(name, text) {
-    if (document.querySelector('dialog[open]')) return
+  function manualCopy(name, text, button) {
+    if (!button.isConnected || button.closest('dialog:not([open])')) return
+    const open = document.querySelector('dialog[open]')
+    if (open && !open.contains(button)) return
     const all = element('button', 'folio-select', t('Select all', '전체 선택'))
     const panel = titledDialog('folio-copy', name, all)
     const help = element('label', '', t('Press Ctrl+C or Cmd+C, or choose Copy from the selection menu.',
@@ -92,7 +94,7 @@
         revert = setTimeout(() => update(false), 1400)
       } catch {
         update(false)
-        manualCopy(name, value)
+        manualCopy(name, value, button)
       } finally {
         button.removeAttribute('aria-busy')
       }
@@ -595,17 +597,87 @@
   close.onclick = () => dialog.close()
   input.type = 'search'
   input.autocomplete = 'off'
-  input.placeholder = t('Search the manual', '문서 전체 검색')
-  input.setAttribute('aria-label', input.placeholder)
-  dialog.setAttribute('aria-label', input.placeholder)
   row.append(input, close)
   dialog.append(row, feedback, results)
   document.body.append(dialog)
   const pageSize = 50
   const queryLimit = 2048
   let entries, loading, found, returning, declarations, lastModule
-  const forwards = new Map(), foldedForwards = new Map()
+  const forwards = new Map(), foldedForwards = new Map(), bindings = new Map()
   const moduleFiles = new Map()
+
+  // Share the search index, paging and keyboard controls. The filter and
+  // checked names belong to this module, never to a Back history entry.
+  const moduleNav = document.querySelector('.folio-module[data-file]')
+  const picker = moduleNav && importPicker(moduleNav)
+  let picking = false, otherQuery = ''
+  function importPicker(nav) {
+    const file = nav.dataset.file
+    const choose = element('button', '', t('Choose imports', '가져올 이름 선택'))
+    choose.type = 'button'
+    choose.setAttribute('aria-haspopup', 'dialog')
+    choose.onclick = () => open(true)
+    nav.append(choose)
+    const panel = element('div', 'folio-selection')
+    const preview = element('pre')
+    const actions = element('div', 'folio-decl-actions')
+    const clear = element('button')
+    const selected = new Set()
+    panel.hidden = true
+    panel.append(preview, actions)
+    row.after(panel)
+    scrollAreas.observe(preview)
+    let copy
+    function update() {
+      const count = selected.size
+      const text = count ? 'import "' + file + '" { ' + [...selected].join(', ') + ' }' : file
+      preview.textContent = text
+      clear.textContent = t('Clear', '선택 해제') + ' (' + count + ')'
+      copy = copyButton(t('Copy import', 'import 복사'), () => text, file)
+      copy.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter')
+      clear.disabled = copy.disabled = !count
+      actions.replaceChildren(clear, copy)
+    }
+    clear.onclick = () => {
+      selected.clear()
+      for (const box of results.querySelectorAll('input')) box.checked = false
+      update()
+      if (found) select(found.active)
+      input.focus()
+    }
+    update()
+    function item(index, binding, source) {
+      const option = element('label')
+      const box = element('input')
+      box.type = 'checkbox'
+      box.checked = selected.has(binding)
+      box.onchange = () => {
+        if (box.checked) selected.add(binding)
+        else selected.delete(binding)
+        update()
+        select(index)
+      }
+      option.append(box, element('strong', '', binding))
+      if (source) option.append(element('small', '', source))
+      return option
+    }
+    function filter(names, query) {
+      if (!query) return names
+      // Enter should pick Ok ahead of is_ok. Preserve the source spelling
+      // even if two identifiers normalize to the same string.
+      const typed = input.value.trim()
+      const groups = [[], [], [], []]
+      for (const item of names) {
+        const name = item.binding.normalize().toLowerCase()
+        const at = name.indexOf(query)
+        if (at < 0) continue
+        const rank = item.binding === typed ? 0 : name === query ? 1 : at === 0 ? 2 : 3
+        groups[rank].push(item)
+      }
+      return groups.flat()
+    }
+    return {file, panel, item, filter, copy: () => copy.click()}
+  }
 
   // Keep the departing page's search with that history entry. Don't add
   // a Back step, put queries in links or open a dialog over a restored draft.
@@ -642,6 +714,7 @@
     selected.scrollIntoView({block: 'nearest'})
     const {e, binding} = found.matches[index]
     choice.textContent = ' ' + (index + 1) + '. ' + (binding || e.heading) + (e.heading === e.page && !binding ? '' : ' · ' + e.page)
+    if (picking) choice.append(selected.firstChild.checked ? t(' · checked', ' · 선택됨') : t(' · unchecked', ' · 선택 안 됨'))
   }
   function turnPage(delta) {
     const first = (Math.floor(found.active / pageSize) + delta) * pageSize
@@ -722,12 +795,12 @@
   }
   // A public alias need not share its target's spelling. Preserve both
   // graphs so even a chain of renamed imports can distinguish the two.
-  function addForwards(graph, module, edges, spell) {
+  function addForwards(graph, module, edges, spell, member = spell) {
     const path = spell(module)
     if (!graph.has(path)) graph.set(path, [])
     const rules = graph.get(path)
     for (const edge of edges) {
-      rules.push({module: spell(edge.module), name: spell(edge.name), alias: spell(edge.alias)})
+      rules.push({module: spell(edge.module), name: member(edge.name), alias: member(edge.alias)})
     }
   }
   // Accept one import copied from a declaration or a code block. Resolve
@@ -799,7 +872,7 @@
       for (const e of entries) {
         if (!e.module) continue
         if (!declarations.has(e.module)) declarations.set(e.module, new Map())
-        const name = e.heading === e.page ? '' : e.heading
+        const name = e.heading === e.page ? '' : e.spelling
         if (!name.includes('.')) declarations.get(e.module).set(name, e)
       }
     }
@@ -819,9 +892,9 @@
     const sources = new Set([path])
     for (const source of sources) {
       for (const [name, e] of declarations.get(source) || []) expose(name, e)
-      for (const {module, name, alias} of forwards.get(source) || []) {
+      for (const {module, name, alias} of bindings.get(source) || []) {
         if (!name && !alias) { sources.add(module); continue }
-        const targets = publicTargets('', forwards, {path: module, members: [name || '']})
+        const targets = publicTargets('', bindings, {path: module, members: [name || '']})
         for (const [target, members] of targets) {
           for (const member of members.keys()) expose(alias || name, declarations.get(target)?.get(member))
         }
@@ -833,9 +906,9 @@
   }
   function search() {
     if (!entries) return
-    const typed = input.value.normalize().trim()
+    const typed = (picking ? input.value : input.value.normalize()).trim()
     if (!returning && found?.typed === typed) return select(found.active)
-    const query = typed.toLowerCase()
+    const query = typed.normalize().toLowerCase()
     const target = returning?.query === input.value ? returning : null
     returning = null
     const terms = query.split(/\s+/)
@@ -845,6 +918,15 @@
     results.replaceChildren()
     found = null
     pages.hidden = true
+    if (picking) {
+      const path = moduleFiles.get(picker.file.normalize())
+      const names = path && moduleMembers(path)
+      if (!names?.length) {
+        message.textContent = t('No indexed names in this module.', '이 모듈의 색인에 이름이 없습니다.')
+        return
+      }
+      return showMatches(picker.filter(names, query), typed, null, query, terms)
+    }
     if (!query) {
       message.textContent = t('Search by topic, code or theorem name.', '주제, 코드 또는 정리 이름을 입력하세요.')
       return
@@ -859,9 +941,10 @@
       // it points to. Keep all names for the same declaration together.
       const folded = start.toLowerCase()
       for (const [order, item] of (members || []).entries()) {
-        if (!item.binding.toLowerCase().startsWith(folded)) continue
+        const name = item.binding.normalize()
+        if (!name.toLowerCase().startsWith(folded)) continue
         if (!prefixes.has(item.e)) prefixes.set(item.e, [])
-        prefixes.get(item.e).push({...item, order, score: item.binding.startsWith(start) ? 11 : 10})
+        prefixes.get(item.e).push({...item, order, score: name.startsWith(start) ? 11 : 10})
       }
     }
     const keys = terms.map(initialKey)
@@ -898,7 +981,7 @@
         : h.startsWith(query) ? 5 : h.includes(query) ? 4
         : e.page.toLowerCase().includes(query) ? 3 : e.content.includes(query) ? 2 : 1
       // Keep the declaration heading on exact lookup, including constructors.
-      const alias = viaImport && e.heading !== start && prefixes.get(e)?.some(item => item.binding === start)
+      const alias = viaImport && e.heading !== start && prefixes.get(e)?.some(item => item.binding.normalize() === start)
         ? start : undefined
       matches.push({e, score: Math.max(score, termScore), viaImport, alias})
     }
@@ -928,8 +1011,15 @@
     message.append(choice)
     results.replaceChildren()
     for (const {e, viaImport, binding, alias} of matches.slice(first, last)) {
-      const a = element('a')
       const index = first + results.children.length
+      const source = viaImport ? t('Re-exported from ', '원본 모듈 ') + e.page : e.page
+      const other = alias || (binding && binding !== e.spelling && e.heading !== e.page ? e.spelling : '')
+      const origin = other ? source + ' · ' + other : source
+      if (picking) {
+        results.append(picker.item(index, binding, viaImport && origin))
+        continue
+      }
+      const a = element('a')
       a.href = book + e.url
       a.onclick = event => {
         select(index)
@@ -937,19 +1027,28 @@
         remember(e.url, binding)
         dialog.close()
       }
-      if (e.heading !== e.page || binding) {
-        const source = viaImport ? t('Re-exported from ', '원본 모듈 ') + e.page : e.page
-        const other = alias || (binding && binding !== e.heading && e.heading !== e.page ? e.heading : '')
-        a.append(element('small', '', other ? source + ' · ' + other : source))
-      }
+      if (e.heading !== e.page || binding) a.append(element('small', '', origin))
       a.append(element('strong', '', binding || e.heading))
       a.append(element('span', '', excerpt(e.clean, query, terms, e.formulas)))
       results.append(a)
     }
     results.scrollTop = 0
   }
-  async function open() {
-    restore()
+  async function open(choose = false) {
+    if (picking !== choose) {
+      picking = choose
+      dialog.classList.toggle('folio-picker', picking)
+      picker.panel.hidden = !picking
+      const previous = input.value
+      input.value = otherQuery
+      otherQuery = previous
+      found = null
+      returning = null
+    }
+    if (!picking) restore()
+    input.placeholder = picking ? t('Filter names', '이름 검색') : t('Search the manual', '문서 전체 검색')
+    input.setAttribute('aria-label', input.placeholder)
+    dialog.setAttribute('aria-label', picking ? t('Choose imports', '가져올 이름 선택') + ' · ' + picker.file : input.placeholder)
     if (!dialog.open) dialog.showModal()
     input.focus()
     input.select()
@@ -966,11 +1065,14 @@
         const fold = name => normalize(name)?.toLowerCase()
         forwards.clear()
         foldedForwards.clear()
+        bindings.clear()
         moduleFiles.clear()
         entries = (await response.json()).map(({page, heading, url, text, markup, math, headingSource, module, reexports}) => {
           const path = normalize(module)
           if (path && page === heading) moduleFiles.set(page.normalize(), path)
           if (path && reexports) {
+            // Filter canonically, but keep exact identifiers for Jihoop imports.
+            addForwards(bindings, path, reexports, normalize, name => name)
             addForwards(forwards, path, reexports, normalize)
             addForwards(foldedForwards, path, reexports, fold)
           }
@@ -1018,7 +1120,7 @@
           if (formulas) fields.push(source)
           if (headingSource) fields.push(headingSource)
           return {
-            page: page.normalize(), heading: heading.normalize(), url, clean, formulas,
+            page: page.normalize(), heading: heading.normalize(), spelling: heading, url, clean, formulas,
             symbol, qualified, module: path, foldedModule: path?.toLowerCase(),
             content: fields.join(' ').normalize().toLowerCase()
           }
@@ -1039,12 +1141,18 @@
       dialog.close()
       return
     }
+    if (picking && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      picker.copy()
+      return
+    }
     if (!found) return
     const n = found.matches.length
     if (e.key === 'Enter') {
       e.preventDefault()
       const link = results.children[found.active % pageSize]
-      if (e.ctrlKey || e.metaKey) window.open(link.href, '_blank', 'noopener')
+      if (picking) link.querySelector('input').click()
+      else if (e.ctrlKey || e.metaKey) window.open(link.href, '_blank', 'noopener')
       else link.click()
       return
     }
@@ -1060,7 +1168,7 @@
   dialog.onclick = closeOnBackdrop
   for (const button of triggers) {
     button.hidden = false
-    button.onclick = open
+    button.onclick = () => open()
   }
   document.addEventListener('keydown', e => {
     // After Escape a browser may send the next key to the closed dialog

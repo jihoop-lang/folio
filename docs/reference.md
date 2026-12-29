@@ -16,6 +16,23 @@ println(trim("  hello  "))
 For a member such as `Choice.value`, the copied statement imports
 `Choice`. Keep the full name `Choice.value` when calling it.
 
+To copy several names from a module, click **Choose imports** next to
+**All modules**. Filter the list and check the names you want. In the
+filter, press Enter to select or deselect the highlighted name. You can
+change the filter and turn pages without losing your selections.
+
+For example, open `@std/prelude.jhp` and select `Result`, `Ok` and `is_ok`
+in that order. **Copy import** or Ctrl+Enter (Cmd+Enter on Mac) copies
+the first line below. It uses the module you opened, even when the
+definitions come from another file. If the module renames a declaration,
+the copied line uses its public alias.
+
+```jihoop run
+import "@std/prelude.jhp" { Result, Ok, is_ok }
+let outcome: Result(i64, str) = Ok(42)
+println(is_ok(outcome))
+```
+
 Paste an import line into search to find its definitions. For example,
 `import std.arena { release, arena }` lists `release` and `arena` in that
 order, followed by matching examples. For a local alias such as

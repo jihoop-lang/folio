@@ -231,6 +231,25 @@ import "util/item.jhp" { yes as hidden }
     run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/module-members.cjs")])
 }
 
+// Build a selective import using public names from the current module.
+pub fn test_import_picker(ctx: *Context) {
+    search_sample(ctx)
+    let declarations = buffer(ctx.mem)
+    for n in 1..65 { append(declarations, format(ctx.mem, f"pub const index{n} = {n}\n")) }
+    write(ctx, "lib/core/long.jhp", str(view(declarations)))
+    write(ctx, "lib/core/empty.jhp", "import \"bool.jhp\" { keep }\n")
+    // Jihoop distinguishes the decomposed alias from the composed name.
+    write(ctx, "lib/core/forms.jhp", `pub import "bool.jhp" { keep as 유지 }
+pub const 유지 = 1
+pub const is_ok = 2
+pub const Ok = 3
+`)
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/import-picker.cjs")])
+}
+
 // Prefer the typed spelling of a declaration, including forwarded names.
 pub fn test_symbol_case(ctx: *Context) {
     unicode_library(ctx)
