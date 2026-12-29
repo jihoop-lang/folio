@@ -225,7 +225,7 @@ pub fn head() -> Selector = Head`)
     jihoop(ctx, ["check", "--offline", "--lib", source])
     cli(ctx, ["build"]);
     let api = read(ctx, "dist/api/app/functions/index.html")
-    let signatures: [6]str = ["pub type Selector = Head | Other",
+    let signatures: [8]str = ["pub type Selector = Head | Other", "Head", "Other",
         "pub fn identity(comptime T: type = i64, x: T) -&gt; T", "pub fn plus(n)",
         "pub fn answer() /* = /* nested */ */ -&gt; i64", "pub theorem same : true == true",
         "pub fn head() -&gt; Selector"]

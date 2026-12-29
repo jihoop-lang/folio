@@ -60,8 +60,9 @@ println(Some(42))
 ```
 
 `type` 선언은 `|` 앞이나 뒤에서 줄을 바꿔도 됩니다. 다음 예에서
-`ReadFailed`를 검색하면 해당 생성자가 나옵니다. **InputError 생성자**를
-누르면 타입 전체를 볼 수 있습니다.
+검색 결과나 타입 아래의 목록에서 `ReadFailed`를 누르면 `ReadFailed(i64)`가
+표시됩니다. 해당 링크를 공유하면 이 생성자의 시그니처가 바로 열립니다.
+**InputError 생성자**를 누르면 타입 전체를 볼 수 있습니다.
 
 ```jihoop
 pub type InputError = EmptyLine | InvalidInteger
