@@ -152,6 +152,10 @@ pub fn sample(ctx: *Context) {
 
 pub fn search_sample(ctx: *Context) {
     book(ctx)
+    plus(ctx, "lib/core/mod.jhp", "\npub module Choice {\n    pub fn value() -> i64 { 42 }\n}\n")
+    write(ctx, "lib/core/util/mod.jhp", "pub const size = 3\n")
+    plus(ctx, "docs/api.md", "\nTry core.util.item.yes.\n")
+    plus(ctx, "docs/ko/api.md", "\ncore.util.item.yes를 찾아보세요.\n")
     let text = "🌱 [**guide**](https://example.org/hidden-path) ![](@/plot.png) `let p: *u8` and `6 * 7`.\n\n~~~jihoop\nlet raw = `![](literal) *keep*`\n~~~\n\n\\*star\\* ![green leaf](@/plot.png) $x + y$\n"
     let start = repeat(ctx.mem, "a", 44)
     let end = repeat(ctx.mem, "b", 98)

@@ -50,6 +50,16 @@ async function run() {
       }
       await input.fill('unlisted')
       assert.equal(await page.locator('.folio-results a').count(), 0)
+      for (const query of ['core.util.item.yes', 'item.yes', 'CORE.UTIL.ITEM YES']) {
+        await input.fill(query)
+        assert.equal(await result.getAttribute('href'), './api/core/util/item/#yes')
+        assert.equal(await result.locator('small').textContent(), '@core/util/item.jhp')
+        assert.equal(await result.locator('strong').textContent(), 'yes')
+      }
+      await input.fill('core.util.item')
+      assert.equal(await result.locator('strong').textContent(), '@core/util/item.jhp')
+      await input.fill('core.Choice.value')
+      assert.equal(await result.locator('strong').textContent(), 'Choice.value')
       await input.fill(heading.normalize('NFD'))
       assert.equal(await result.locator('strong').textContent(), heading)
       await input.press('Enter')

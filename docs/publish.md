@@ -30,6 +30,11 @@ removes the backticks around `*u8` and keeps all three characters.
 Keep any text after the last pair. `folio verify` checks these counts
 and reports any pair that splits a character.
 
+API records also include the dotted import path in `module`. For example,
+`@std/slice.jhp` has `module` set to `std.slice`. Append a dot and the
+`heading` to get a declaration's full name. When `heading` equals `page`,
+the record describes the module itself.
+
 ## Run the same job as CI
 
 From a Folio checkout, run `jihoop ci pages --offline` to build this

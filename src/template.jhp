@@ -221,6 +221,10 @@ fn search_index(book: *Book) -> *u8 {
             json(b, p.title)
             add(b, ",\"heading\":")
             json(b, h.title)
+            if p.module {
+                add(b, ",\"module\":")
+                json(b, p.module_name)
+            }
             if h.source_title != null {
                 add(b, ",\"headingSource\":")
                 json(b, h.source_title)

@@ -497,6 +497,12 @@ fn search_targets(m: *Manual, book: *Book) {
         if target == null || target.page == null || target.page.book != book || !recorded(target.headings, id) {
             fail_at(path, 0, join(a, "unknown search heading ", url))
         }
+        if document.field(item, "module") != null {
+            let name = document.get(item, "module")
+            if name == null || !target.page.module || !equal(name, target.page.module_name) {
+                fail_at(path, 0, join(a, "invalid search module for ", url))
+            }
+        }
         if !map.put(seen, join(a, route, join(a, "#", id)), true) {
             fail_at(path, 0, join(a, "duplicate search heading ", url))
         }

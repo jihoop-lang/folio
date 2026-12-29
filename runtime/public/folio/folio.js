@@ -314,6 +314,7 @@
     if (!entries) return
     const query = input.value.normalize().trim().toLowerCase()
     const terms = query.split(/\s+/)
+    const identifier = terms.join('.')
     results.replaceChildren()
     active = -1
     if (!query) {
@@ -324,7 +325,9 @@
     for (const e of entries) {
       if (!terms.every(term => e.content.includes(term))) continue
       const h = e.heading.toLowerCase()
-      const score = h === query ? 6 : h.startsWith(query) ? 5 : h.includes(query) ? 4
+      const score = e.qualified === identifier ? 8 : h === query ? 7
+        : identifier.includes('.') && e.qualified?.endsWith('.' + identifier) ? 6
+        : h.startsWith(query) ? 5 : h.includes(query) ? 4
         : e.page.toLowerCase().includes(query) ? 3 : e.content.includes(query) ? 2 : 1
       matches.push({e, score})
     }
@@ -357,7 +360,7 @@
         const encoder = new TextEncoder()
         const decoder = new TextDecoder('utf-8', {ignoreBOM: true})
         const compact = value => value.normalize().replace(/\s+/g, ' ')
-        entries = (await response.json()).map(({page, heading, url, text, markup, math, headingSource}) => {
+        entries = (await response.json()).map(({page, heading, url, text, markup, math, headingSource, module}) => {
           // Only the Markdown parser knows whether a star is emphasis,
           // multiplication or part of a pointer type. Keep, then skip UTF-8 bytes.
           if (markup?.length) {
@@ -396,10 +399,12 @@
             clean = clean.trimEnd()
           }
           const fields = [page, heading, clean]
+          const qualified = module && (heading === page ? module : module + '.' + heading).normalize().toLowerCase()
+          if (qualified) fields.push(qualified)
           if (formulas) fields.push(source)
           if (headingSource) fields.push(headingSource)
           return {
-            page: page.normalize(), heading: heading.normalize(), url, clean, formulas,
+            page: page.normalize(), heading: heading.normalize(), url, clean, formulas, qualified,
             content: fields.join(' ').normalize().toLowerCase()
           }
         })
