@@ -110,7 +110,7 @@
 .folio-bar button, .folio-dialog button { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; border-radius: .35rem }
 .folio-bar button:hover { background: #ffffff18 }
 .folio-bar button:disabled { opacity: .4; cursor: default }
-.folio-bar svg, .folio-search svg, .folio-dialog svg { flex-shrink: 0; width: 1.13rem; height: 1.13rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.folio-bar svg, .folio-search svg, .folio-dialog svg, .folio-decl-actions svg { flex-shrink: 0; width: 1.13rem; height: 1.13rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .folio-bar button.folio-go {
   width: auto; padding: 0 .82rem; gap: .25rem; margin-left: .35rem;
   color: #152735; font: 680 .94rem var(--folio-heading); background: #99edb1;
@@ -232,9 +232,19 @@ dialog.folio-dialog[open] { display: flex; flex-direction: column }
 }
 
 .folio article h1.folio-path { font: 650 clamp(1.4rem, 2vw, 2rem)/1.4 var(--folio-mono); letter-spacing: -.06em }
-.folio article .folio-decl { font: 650 1.2rem/1.4 var(--folio-mono); margin-top: 2rem; display: flex; align-items: baseline; gap: .8rem }
+.folio article .folio-decl { font: 650 1.2rem/1.4 var(--folio-mono); margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem }
 .folio article .folio-decl > a:first-child { text-decoration: none; letter-spacing: -.035em; color: var(--folio-ink); overflow-wrap: anywhere }
 .folio-decl a.folio-source { font: 500 .92rem var(--folio-ui); margin-left: auto; flex-shrink: 0 }
+.folio-decl-actions { display: flex; align-items: center; gap: .8rem; margin-left: auto }
+.folio-decl-actions button {
+  display: inline-grid; align-items: center; gap: .3rem; min-height: 2rem; padding: .2rem .5rem;
+  border-radius: .35rem; background: var(--folio-tint); color: var(--folio-accent);
+  font: 600 .9rem var(--folio-ui);
+}
+/* Reserve the label width so the heading stays in place after a copy. */
+.folio-decl-actions button span, .folio-decl-actions button::after { grid-area: 1 / 2 }
+.folio-decl-actions button::after { visibility: hidden; content: attr(data-label) }
+.folio-decl-actions button:hover { background: var(--folio-picked) }
 .folio article .folio-signature { white-space: pre-wrap; overflow-wrap: anywhere; font: .92rem/1.65 var(--folio-mono); background: var(--folio-tint); padding: 1rem 1.2rem; border-radius: .55rem; letter-spacing: normal; tab-size: 4 }
 .folio article .folio-signature code { font: inherit }
 .folio-signature .kw { color: var(--folio-accent) }

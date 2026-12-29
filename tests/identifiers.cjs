@@ -4,7 +4,7 @@ const { chromium } = require('playwright-core')
 async function run() {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || 'chromium' })
   try {
-    const page = await browser.newPage()
+    const page = await browser.newPage({viewport: {width: 320, height: 670}})
     page.setDefaultTimeout(5000)
     for (const folder of ['./', 'ko/']) {
       const root = new URL(folder, process.env.FOLIO_URL)
@@ -27,6 +27,28 @@ async function run() {
       const keywords = await signatures.locator('.kw').allTextContents()
       assert(keywords.includes('module'))
       assert(!keywords.includes('if'))
+
+      const action = folder === 'ko/' ? 'import 복사' : 'Copy import'
+      await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: {writeText: async text => { window.copied = text }}
+      }))
+      for (const [name, binding] of [['제곱', '제곱'], ['cafe\u0301', 'cafe\u0301'], ['연산.더하기', '연산']]) {
+        const heading = page.locator('h2').filter({has: page.getByRole('link', {name, exact: true})})
+        const button = heading.getByRole('button', {name: action + ' (' + name + ')'})
+        const statement = 'import "@example/계산.jhp" { ' + binding + ' }'
+        assert.equal(await button.getAttribute('title'), statement)
+        const width = (await button.boundingBox()).width
+        await button.click()
+        assert.equal(await page.evaluate(() => window.copied), statement)
+        assert.equal((await heading.getByRole('button').boundingBox()).width, width)
+        assert(await heading.locator('.folio-source').isVisible())
+      }
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {value: undefined}))
+      await page.locator('h2#π button').click()
+      const dialog = page.getByRole('dialog', {name: action})
+      assert.equal(await dialog.getByRole('textbox').inputValue(), 'import "@example/계산.jhp" { π }')
+      await dialog.getByRole('textbox').press('Escape')
     }
   } finally {
     await browser.close()
