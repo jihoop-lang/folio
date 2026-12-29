@@ -51,9 +51,13 @@ struct Page {
     math: bool
     module: bool
     module_name: *u8
+    reexports: *Reexport
     prev: *Page
     next: *Page
 }
+
+// A named selection, a namespace alias, or a wildcard when both are absent.
+struct Reexport { module: *u8, name: *u8, alias: *u8, next: *Reexport }
 
 struct Heading {
     id: *u8

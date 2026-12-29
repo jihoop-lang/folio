@@ -275,6 +275,7 @@
   document.body.append(dialog)
   const pageSize = 50
   let entries, loading, found
+  const forwards = new Map()
 
   // Keep the active index in the full ranked list. Only the visible page
   // needs snippets and DOM nodes, even for a library with thousands of hits.
@@ -366,6 +367,37 @@
     }
     return score
   }
+  // Follow a qualified public name back to its definition. A wildcard
+  // forwards every member, a selection can rename it, and a namespace
+  // alias consumes one component. Visit each module/member pair once.
+  function publicTargets(identifier) {
+    const targets = new Map()
+    const pending = []
+    function visit(path, member) {
+      if (!targets.has(path)) targets.set(path, new Set())
+      const members = targets.get(path)
+      if (members.has(member)) return
+      members.add(member)
+      const rules = forwards.get(path)
+      if (rules && member) pending.push({rules, member})
+    }
+    for (let i = identifier.indexOf('.'); i > 0 && i + 1 < identifier.length; i = identifier.indexOf('.', i + 1)) {
+      const path = identifier.slice(0, i)
+      if (forwards.has(path)) visit(path, identifier.slice(i + 1))
+    }
+    for (const {rules, member} of pending) {
+      const dot = member.indexOf('.')
+      const first = dot === -1 ? member : member.slice(0, dot)
+      const rest = member.slice(first.length)
+      for (const {module, name, alias} of rules) {
+        const exposed = alias || name
+        if (exposed && exposed !== first) continue
+        const original = !exposed ? member : name ? name + rest : rest.slice(1)
+        visit(module, original)
+      }
+    }
+    return targets
+  }
   function search() {
     if (!entries) return
     const query = input.value.normalize().trim().toLowerCase()
@@ -379,16 +411,20 @@
       return
     }
     const keys = terms.map(initialKey)
+    const targets = publicTargets(identifier)
     const matches = []
     for (const e of entries) {
-      const initialScore = matchTerms(e, terms, keys)
-      if (!initialScore) continue
+      // Forwarding a module's members does not forward every file below it.
+      const viaImport = e.qualified !== identifier &&
+        targets.get(e.module)?.has(e.heading === e.page ? '' : e.heading.toLowerCase())
+      const termScore = viaImport ? 8 : matchTerms(e, terms, keys)
+      if (!termScore) continue
       const h = e.heading.toLowerCase()
-      const score = e.qualified === identifier ? 8 : h === query ? 7
+      const score = e.qualified === identifier ? 9 : h === query ? 7
         : identifier.includes('.') && e.qualified?.endsWith('.' + identifier) ? 6
         : h.startsWith(query) ? 5 : h.includes(query) ? 4
         : e.page.toLowerCase().includes(query) ? 3 : e.content.includes(query) ? 2 : 1
-      matches.push({e, score: Math.max(score, initialScore)})
+      matches.push({e, score: Math.max(score, termScore), viaImport})
     }
     matches.sort((a, b) => b.score - a.score)
     if (!matches.length) {
@@ -410,11 +446,14 @@
       : t(range + ' of ' + total + ' results', total + '개 중 ' + range + '번째')
     message.append(choice)
     results.replaceChildren()
-    for (const {e} of matches.slice(first, last)) {
+    for (const {e, viaImport} of matches.slice(first, last)) {
       const a = element('a')
       a.href = book + e.url
       a.onclick = () => dialog.close()
-      if (e.heading !== e.page) a.append(element('small', '', e.page))
+      if (e.heading !== e.page) {
+        const source = viaImport ? t('Re-exported from ', '원본 모듈 ') + e.page : e.page
+        a.append(element('small', '', source))
+      }
       a.append(element('strong', '', e.heading))
       a.append(element('span', '', excerpt(e.clean, query, terms, e.formulas)))
       results.append(a)
@@ -434,7 +473,15 @@
         const encoder = new TextEncoder()
         const decoder = new TextDecoder('utf-8', {ignoreBOM: true})
         const compact = value => value.normalize().replace(/\s+/g, ' ')
-        entries = (await response.json()).map(({page, heading, url, text, markup, math, headingSource, module}) => {
+        const fold = name => name?.normalize().toLowerCase()
+        forwards.clear()
+        entries = (await response.json()).map(({page, heading, url, text, markup, math, headingSource, module, reexports}) => {
+          const path = fold(module)
+          if (path && reexports) {
+            forwards.set(path, reexports.map(edge => ({
+              module: fold(edge.module), name: fold(edge.name), alias: fold(edge.alias)
+            })))
+          }
           // Only the Markdown parser knows whether a star is emphasis,
           // multiplication or part of a pointer type. Keep, then skip UTF-8 bytes.
           if (markup?.length) {
@@ -473,12 +520,12 @@
             clean = clean.trimEnd()
           }
           const fields = [page, heading, clean]
-          const qualified = module && (heading === page ? module : module + '.' + heading).normalize().toLowerCase()
+          const qualified = path && (heading === page ? path : path + '.' + fold(heading))
           if (qualified) fields.push(qualified)
           if (formulas) fields.push(source)
           if (headingSource) fields.push(headingSource)
           return {
-            page: page.normalize(), heading: heading.normalize(), url, clean, formulas, qualified,
+            page: page.normalize(), heading: heading.normalize(), url, clean, formulas, qualified, module: path,
             content: fields.join(' ').normalize().toLowerCase()
           }
         })

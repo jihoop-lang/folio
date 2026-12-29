@@ -22,6 +22,11 @@ pub type InputError = EmptyLine | InvalidInteger
 
 Press `/` and search for `std.slice.sum`, `slice.sum` or `std.slice sum` to find `sum` in `lib/std/slice.jhp`. Search for `std.slice` to open the module itself. For a package entry point such as `lib/app/mod.jhp`, use `app.Choice.value`.
 
+Search also follows `pub import` between modules in the same manual. For
+example, `std.input.read_line` opens the original declaration in
+`@std/internal/line.jhp`. Use the full public path when a module renames
+a declaration or forwards it through another module.
+
 For functions, Folio shows the signature and leaves the implementation out of the page and search index. For example, `pub fn double(n) = n * 2` appears as `pub fn double(n)`. An explicit return type and a default such as `comptime T: type = i64` stay visible. The expression can continue on the next line.
 
 ## Show a function contract

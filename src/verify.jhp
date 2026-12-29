@@ -468,6 +468,26 @@ fn valid_markup(a: *Arena, item: *document.Value) -> bool {
     return math == null || valid_ranges(source, math, true, null)
 }
 
+fn valid_reexports(item: *document.Value, page: *Page, modules: *map.Map(*u8, bool)) -> bool {
+    let list = document.field(item, "reexports")
+    if list == null { return true }
+    if !page.module || document.get(item, "module") == null || !equal(document.get(item, "heading"), page.title) ||
+        list.kind != document.ARRAY || list.first == null { return false }
+    let fields: [2]*u8 = ["name", "alias"]
+    var entry = list.first
+    while entry != null {
+        let target = document.get(entry, "module")
+        if target == null || !value_or(map.get(modules, target), false) { return false }
+        for key in fields {
+            if document.field(entry, key) == null { continue }
+            let name = document.get(entry, key)
+            if name == null || !identifier(name) { return false }
+        }
+        entry = entry.next
+    }
+    true
+}
+
 fn search_targets(m: *Manual, book: *Book) {
     let a = arena()
     let path = at(a, at(a, m.site.output, book.route), "search.json")
@@ -475,6 +495,14 @@ fn search_targets(m: *Manual, book: *Book) {
     let root = document.parse(a, data, length(data))
     if root == null || root.kind != document.ARRAY { fail_at(path, 0, "expected a JSON array") }
     let seen = map.new(*u8, bool, a, route_hash, equal)
+    let modules = map.new(*u8, bool, a, route_hash, equal)
+    var expected = 0
+    var page = book.pages
+    while page != null {
+        expected += rendered(m, route_of(page)).index_count
+        if page.module { map.put(modules, page.module_name, true); }
+        page = page.next
+    }
     var item = root.first
     while item != null {
         let url = document.get(item, "url")
@@ -495,16 +523,13 @@ fn search_targets(m: *Manual, book: *Book) {
                 fail_at(path, 0, join(a, "invalid search module for ", url))
             }
         }
+        if !valid_reexports(item, target.page, modules) {
+            fail_at(path, 0, join(a, "invalid search re-export for ", url))
+        }
         if !map.put(seen, join(a, route, join(a, "#", id)), true) {
             fail_at(path, 0, join(a, "duplicate search heading ", url))
         }
         item = item.next
-    }
-    var expected = 0
-    var page = book.pages
-    while page != null {
-        expected += rendered(m, route_of(page)).index_count
-        page = page.next
     }
     if expected != seen.count { fail_at(path, 0, "search index is missing headings") }
     print(book.lang); print(" "); print_int(expected); println(" search targets passed")
