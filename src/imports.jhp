@@ -87,8 +87,6 @@ fn import_link(p: *Page, b: *Buffer, file: *u8, names: *u8, public: bool) {
     }
 }
 
-fn name_byte(c: u8) -> bool { return alpha(c) || digit(c) || c == '_' }
-
 fn import_entries(p: *Page, b: *Buffer, line: *Line, public: bool) {
     let a = p.book.site.a
     let text = import_text(a, line)

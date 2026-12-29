@@ -6,7 +6,7 @@ fn slug(a: *Arena, title: *u8) -> *u8 {
     var i = 0
     while title[i] != 0 {
         let c = lower(title[i])
-        if alpha(c) || digit(c) || c >= 128 || c == '-' || c == '_' { push(b, c) }
+        if name_byte(c) || c == '-' { push(b, c) }
         else if space(c) { push(b, '-') }
         i += 1
     }
