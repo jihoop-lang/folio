@@ -56,10 +56,14 @@ pub type Only = Last`)
         "<p>This function follows the last constructor.</p>", "pub fn first() -&gt; Kind</code>",
         "pub type Packet(A)\n    = | Value(\n        A,\n        i64\n    )", "| End</code>",
         "pub type Only = Last</code>"])
-    check_names(ctx, "@app/variants.jhp", ["@app/variants.jhp", "InputError", "Kind", "first", "Packet", "Group", "Only"])
+    check_names(ctx, "@app/variants.jhp", ["@app/variants.jhp", "InputError", "Empty", "Missing", "LineTooLong",
+        "ReadFailed", "Kind", "Row", "Column", "Space", "Picture", "Dialog", "Menu", "first", "Packet", "Value",
+        "End", "Group", "One", "Only", "Last"])
     indexed(ctx, "dist", "heading", "InputError", "ReadFailed(i64)")
     indexed(ctx, "dist", "heading", "Kind", "Dialog | Menu")
     indexed(ctx, "dist", "heading", "Packet", "| End")
+    indexed(ctx, "dist", "heading", "ReadFailed", "ReadFailed(i64)")
+    indexed(ctx, "dist", "heading", "Value", "Value(\n        A,\n        i64\n    )")
     let search = read(ctx, "dist/search.json")
     for text in ["Unlisted", "| Skip", "nested | Foo"] {
         expect(!contains(api, str(text)) && !contains(search, str(text)))
@@ -183,7 +187,9 @@ pub fn head() -> Selector = Head`)
         expect_equal(next(&signature) |> value_or(""), expected)
     }
     expect_equal(count(api, `<pre class="folio-signature"><code>`), signatures.len)
-    check_names(ctx, "@app/functions.jhp", ["@app/functions.jhp", "Selector", "identity", "plus", "answer", "same", "head"])
+    check_names(ctx, "@app/functions.jhp", ["@app/functions.jhp", "Selector", "Head", "Other", "identity", "plus",
+        "answer", "same", "head"])
+    has(api, [`id="constructor-head"`, `id="head"`])
     expect(!contains(read(ctx, "dist/search.json"), "1234567") && contains(api, "functions.jhp#L7"))
 }
 
@@ -306,7 +312,9 @@ pub fn test_scope(ctx: *Context) {
 pub fn test_symbols(ctx: *Context) {
     let api = library(ctx)
     check_names(ctx, "@app/mod.jhp", ["@app/mod.jhp", "Choice", "Choice.value", "On", "Nested",
-            "Nested.More", "Nested.More.Box", "Nested.More.Tag", "Tree", "Forest", "final", "selectValue"])
+            "Nested.More", "Nested.More.Box", "Nested.More.Tag", "Nested.More.First", "Nested.More.Last",
+            "Tree", "Forest", "final", "selectValue"])
+    has(api, [`id="constructor-nestedmorefirst" data-import="import &quot;@app/mod.jhp&quot; { Nested }"`])
     indexed(ctx, "dist", "heading", "@app/mod.jhp", "lateName")
     indexed(ctx, "dist", "heading", "@app/mod.jhp", "as bits")
     indexed(ctx, "dist", "heading", "Choice.value", "A public member.")
