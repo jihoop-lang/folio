@@ -4,7 +4,15 @@ Set `library = "../lib"` and add `api.md` to each language. Place each package i
 
 ## Make an item searchable
 
-Place a `//` comment directly above a public declaration. Start each declaration on its own line with the name on that line. Keep `const` and `type` declarations on one line. Members of public modules use qualified names such as `Choice.value`.
+Place a `//` comment directly above a public declaration. Start each declaration on its own line with the name on that line. Keep `const` declarations on one line. Members of public modules use qualified names such as `Choice.value`.
+
+You can split a `type` declaration across lines before or after `|`.
+In this example, searching for `ReadFailed` finds the complete `InputError` type.
+
+```jihoop
+pub type InputError = EmptyLine | InvalidInteger
+    | LineTooLong | ReadFailed(i64)
+```
 
 For functions, Folio shows the signature and leaves the implementation out of the page and search index. For example, `pub fn double(n) = n * 2` appears as `pub fn double(n)`. An explicit return type and a default such as `comptime T: type = i64` stay visible. The expression can continue on the next line.
 
