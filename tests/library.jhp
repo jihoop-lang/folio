@@ -42,6 +42,40 @@ pub fn test_signatures(ctx: *Context) {
     fail("missing public value")
 }
 
+// A short proof or expression ends the current signature, even at end of file.
+pub fn test_proofs(ctx: *Context) {
+    library(ctx);
+    let path = "lib/app/proofs.jhp"
+    write(ctx, path, `// Short definition.
+pub def negate(x: Bool) -> Bool = if x { false } else { true }
+pub def seeded = true
+pub theorem same : true == true by refl
+def privateDetail : Bool { true }
+pub opaque fixed : Path(Bool, true, true) by refl
+pub def chosen : Path(Bool, true, true) by refl
+pub theorem by : true == true by refl
+pub theorem shared(by: Bool) : by == by by refl
+pub theorem nearby : true == true
+    by
+    cubical
+pub def resolve(by: Type, x: by) -> by { x }
+pub theorem final : Path(Bool, true, true) by cubical`)
+    jihoop(ctx, ["check", "--offline", "--lib", path])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    check_names(ctx, "@app/proofs.jhp", ["@app/proofs.jhp", "negate", "seeded", "same", "fixed",
+            "chosen", "by", "shared", "nearby", "resolve", "final"])
+    let api = read(ctx, "dist/api/app/proofs/index.html")
+    has(api, ["pub def negate(x: Bool) -&gt; Bool</code>", "pub def seeded</code>",
+            "pub theorem by : true == true</code>", "pub theorem shared(by: Bool) : by == by</code>",
+            "pub def resolve(by: Type, x: by) -&gt; by</code>", "pub theorem nearby : true == true</code>",
+            "pub theorem final : Path(Bool, true, true)</code>", "proofs.jhp#L14"])
+    let index = read(ctx, "dist/search.json")
+    for hidden in ["privateDetail", "by refl", "cubical", "if x { false }", "seeded = true"] {
+        expect(!contains(api, str(hidden)) && !contains(index, str(hidden)))
+    }
+}
+
 // Stop at an expression body while keeping parameter defaults, equalities and later declarations
 pub fn test_expressions(ctx: *Context) {
     library(ctx);

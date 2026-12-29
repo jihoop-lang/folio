@@ -2,6 +2,12 @@
 
 Set `library = "../lib"` and add `api.md` to each language. Place each package in a separate directory under the library root. A module such as `lib/std/io.jhp` gets a page at `api/std/io/`. Each page lists imports, aliases and selected names. A `pub` marks a re-export.
 
+The page and search index show the statement of a theorem. For example,
+`pub theorem same : true == true by refl` appears as
+`pub theorem same : true == true`. The same rule applies to proofs in
+`def` and `opaque` declarations. For a `def` written with `=`, Folio keeps
+the declaration up to the expression body.
+
 ## Make an item searchable
 
 Place a `//` comment directly above a public declaration. Start each declaration on its own line with the name on that line. Keep `const` and `type` declarations on one line. Members of public modules use qualified names such as `Choice.value`.
