@@ -128,6 +128,10 @@ and copyable. The compiler is fetched only when a reader requests a run or
 check. It uses an in-memory WASI filesystem, offline compilation, a ten-second
 timeout and a 64 KiB output limit. Only one job runs on a page at a time.
 
+You can look up an API and return to your [draft](docs/writing.md#read-or-run)
+in the same tab. Reset clears the saved code for that block. Program input
+and output stay out of drafts.
+
 Write `jihoop run stdin` on the opening fence to add a **Program input**
 box. Run reads the current text from the beginning. Reset clears the box.
 This also works with `project=demo`.
@@ -283,6 +287,8 @@ input, end of file and the UTF-8 byte limit.
 To check the theme and math layout in Chromium, install `playwright-core`
 under `out/browser` and run
 `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/sections browser/math`.
+With the playground built, add `browser/drafts` to check that the compiler
+runs the code you see after going back or reloading.
 
 Folio is distributed under [Apache-2.0](LICENSE). The browser WASI worker
 and highlighting code adapt the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4/site).

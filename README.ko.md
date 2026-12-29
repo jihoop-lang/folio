@@ -118,6 +118,10 @@ fn main() { io.println("Hello, Folio!") }
 Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 예제를
 읽고 복사할 수 있습니다. 실행기를 준비하지 않은 경우에도 코드는 보입니다.
 
+API를 찾아본 다음 같은 탭에서 [수정한 코드](docs/ko/writing.md#실습-실행하기)로
+돌아올 수 있습니다. 초기화하면 해당 블록의 수정본을 지웁니다. 프로그램
+입력과 출력은 저장하지 않습니다.
+
 컴파일러는 실행이나 검사를 요청할 때 브라우저가 불러옵니다. 워커 안의
 임시 파일 시스템에서 오프라인으로 동작하며 10초 또는 출력 64 KiB에서
 중지합니다. 여러 파일이 필요한 예제는 [프로젝트 설정](README.md#write-a-lesson)을
@@ -223,6 +227,9 @@ Folio는 빌드할 때 [Jihoop 수식 파서](src/math.jhp)로 수식을 MathML�
 `jihoop build playground -- ../jihoop`로 실행기를 준비한 뒤
 `jihoop test starter/stdin starter/stdin_limit`로 실제 WebAssembly 컴파일러를
 사용해 표준 입력과 파일 끝, UTF-8 바이트 제한을 검사할 수 있습니다.
+`out/browser`에 `playwright-core`를 설치한 뒤
+`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/drafts`로
+뒤로 가거나 새로고침했을 때 화면에 보이는 코드가 실행되는지 확인합니다.
 
 [설정과 템플릿 전체 목록](README.md#configure-a-book)과
 [jihoop 웹사이트의 실제 구성](https://github.com/jihoop-lang/jihoop/tree/main/site)을

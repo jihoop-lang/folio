@@ -19,6 +19,30 @@ pub fn test_identifiers(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/identifiers.cjs")])
 }
 
+// Keep edits visible and executable after a chapter visit, without storing program input.
+pub fn test_drafts(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\n")
+    remove(ctx, "docs/boolean.md")
+    mkdir(ctx, "docs/ko")
+    let examples = `~~~jihoop run stdin
+println(6 * 7)
+~~~
+
+~~~jihoop check
+theorem same : Path(Bool, true, true) by { refl }
+~~~
+`
+    replace_file(ctx, "docs/README.md", format(ctx.mem, f"# Lessons\n\n{examples}"))
+    write(ctx, "docs/ko/README.md", format(ctx.mem, f"# 실습\n\n{examples}"))
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 60000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/drafts.cjs")])
+}
+
 // Lay out fractions, scripts, delimiters and labeled arrows with JavaScript disabled.
 pub fn test_math(ctx: *Context) {
     init(ctx);
