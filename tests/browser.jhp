@@ -11,6 +11,31 @@ pub fn test_theme(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/theme.cjs"])
 }
 
+// Navigate long chapter and section lists on phones and after a resize.
+pub fn test_outline(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\nprefix = \"book\"\nplayground = \"off\"\n")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", "# 차례\n")
+    for folder in ["docs", "docs/ko"] {
+        for n in 1..35 {
+            write(ctx, format(ctx.mem, f"{folder}/guide{n}.md"), format(ctx.mem, f"# Guide {n}\n"))
+        }
+        let chapter = buffer(ctx.mem)
+        let title = if str(folder) == "docs" { "Section" } else { "항목" }
+        append(chapter, "# Reference\n")
+        for n in 1..61 {
+            let level = if n % 2 == 0 { "###" } else { "##" }
+            append(chapter, format(ctx.mem, f"\n{level} {title} {n}\n\nNotes {n}\n"))
+        }
+        write(ctx, format(ctx.mem, f"{folder}/reference.md"), str(view(chapter)))
+    }
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 45000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/outline.cjs")])
+}
+
 // Copy multiline examples from an embedded manual that cannot open native prompts.
 pub fn test_copy(ctx: *Context) {
     init(ctx);
