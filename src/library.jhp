@@ -1,5 +1,14 @@
 include "markdown.jhp"
 include "imports.jhp"
+import std.string { from_c, to_c }
+import std.text { replace }
+
+// A bare package import selects pkg/mod.jhp. A nested mod.jhp keeps its name.
+fn dotted_module(a: *Arena, stem: *u8) -> *u8 {
+    let slash = find(stem, 0, "/")
+    if slash > 0 && equal(stem + slash, "/mod") { return substring(a, stem, slash) }
+    return to_c(a, replace(a, str(from_c(stem)), "/", "."))
+}
 
 // Library pages share chapter templates, localization and search, but
 // stay out of the reading order.
@@ -21,6 +30,7 @@ fn register_modules(book: *Book, relative: *u8, level: i64) {
         let stem = substring(a, rel, length(rel) - 4)
         let p = alloc_one(Page, a)
         p.module = true
+        p.module_name = dotted_module(a, stem)
         p.book = book
         p.path = at(a, site.library, rel)
         p.filename = at(a, basename(a, site.library), rel)

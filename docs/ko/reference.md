@@ -6,6 +6,8 @@
 
 공개 선언 바로 위에 `//` 주석을 넣으세요. 선언마다 새 줄에서 시작하고 이름을 첫 줄에 씁니다. `const`와 `type`은 한 줄로 작성합니다. 공개 모듈의 멤버는 `Choice.value`처럼 모듈 이름과 함께 표시됩니다.
 
+`/`를 누르고 `std.slice.sum`, `slice.sum` 또는 `std.slice sum`을 입력하면 `lib/std/slice.jhp`의 `sum`을 찾을 수 있습니다. 모듈 자체를 찾으려면 `std.slice`를 입력하세요. `lib/app/mod.jhp`처럼 패키지 진입점에 있는 멤버는 `app.Choice.value`로 검색합니다.
+
 함수는 문서와 검색 색인에 시그니처만 표시합니다. 예를 들어 `pub fn double(n) = n * 2`는 `pub fn double(n)`으로 표시됩니다. 직접 적은 반환 타입과 `comptime T: type = i64` 같은 매개변수 기본값은 그대로 남습니다. `=` 뒤의 식은 다음 줄에 이어서 써도 됩니다.
 
 ## 소스 확인

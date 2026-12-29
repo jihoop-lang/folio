@@ -108,7 +108,8 @@ fn main() { io.println("Hello, Folio!") }
 
 `docs/README.md`의 `##` 제목 아래에 `- [논리](logic.md)`를 추가하면 목차에서
 순서를 정할 수 있습니다. `/`나 Ctrl+K로 이 책에서 내용을 검색합니다.
-`*u8` 같은 포인터 타입이나 정리 이름을 찾아보세요.
+`*u8` 같은 포인터 타입이나 정리 이름, `std.slice.sum`처럼
+[모듈을 포함한 이름](docs/ko/reference.md#검색할-항목-만들기)을 찾아보세요.
 [검색 결과](docs/ko/writing.md#마크다운-문법)에는 코드를 그대로 표시하고
 링크 주소는 생략합니다.
 

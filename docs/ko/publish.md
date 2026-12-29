@@ -28,6 +28,11 @@ MathML로 변환하고 수식이 있는 페이지에 Gori Math 글꼴의 스타�
 백틱을 빼고 세 글자를 모두 남깁니다. 마지막 쌍 뒤의 내용은 그대로 사용합니다.
 `folio verify`는 바이트 수를 검사하고 글자 중간에서 끊기는 경우를 알려 줍니다.
 
+API 항목의 `module` 필드에는 가져오기 경로가 점으로 구분되어 있습니다.
+예를 들어 `@std/slice.jhp`의 `module` 값은 `std.slice`입니다. 여기에 점과
+`heading` 값을 붙이면 선언의 전체 이름이 됩니다. `heading`과 `page`가 같은
+항목은 모듈 자체를 가리킵니다.
+
 ## CI와 같은 작업 실행하기
 
 Folio 저장소에서 `jihoop ci pages --offline`을 실행하면 이 설명서를 만들고

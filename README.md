@@ -90,7 +90,8 @@ is resolved in the current language. Use `@/logo.svg` for a file at the
 site root.
 
 Press `/` or Ctrl+K to search this language's chapters. Try a pointer
-type such as `*u8` or a theorem name. [Search snippets](docs/writing.md#markdown)
+type such as `*u8`, a theorem name or a [qualified name](docs/reference.md#make-an-item-searchable)
+such as `std.slice.sum`. [Search snippets](docs/writing.md#markdown)
 keep literal code and omit link destinations.
 
 ````md

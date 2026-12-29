@@ -50,6 +50,7 @@ struct Page {
     tables: i64
     math: bool
     module: bool
+    module_name: *u8
     prev: *Page
     next: *Page
 }

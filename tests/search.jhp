@@ -59,6 +59,32 @@ pub fn test_syntax(ctx: *Context) {
     expect(json.field(api, "math") == null)
 }
 
+// API records carry their import path separately from the visible title and snippet.
+pub fn test_modules(ctx: *Context) {
+    search_sample(ctx)
+    for folder in ["web/book", "web/book/ko"] {
+        let item = result(ctx, str(folder), "api/core/util/item/#yes")
+        expect_equal(field(item, "module"), "core.util.item")
+        expect_equal(field(item, "page"), "@core/util/item.jhp")
+        expect_equal(field(item, "heading"), "yes")
+        expect_equal(field(result(ctx, str(folder), "api/core/mod/#choicevalue"), "module"), "core")
+        expect_equal(field(result(ctx, str(folder), "api/core/util/mod/#size"), "module"), "core.util.mod")
+        expect(json.field(result(ctx, str(folder), "snippet/#index"), "module") == null)
+    }
+}
+
+// Reject malformed module names or names that refer to a different API page.
+pub fn test_module_targets(ctx: *Context) {
+    library(ctx);
+    cli(ctx, ["verify"]);
+    let path: str = "dist/search.json"
+    let data = read(ctx, path)
+    for invalid in [`"module":"other"`, `"module":42`] {
+        replace_file(ctx, path, replace(ctx.mem, data, `"module":"base.data.bit"`, str(invalid)))
+        expect_command(ctx, [binary(ctx), "verify"], 1, AnyOutput, includes("invalid search module"))
+    }
+}
+
 // Show plain math in navigation and snippets while preserving queries by TeX.
 pub fn test_math(ctx: *Context) {
     search_sample(ctx)
