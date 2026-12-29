@@ -138,3 +138,9 @@ pub fn test_data(ctx: *Context) {
     invalid(ctx, `# Title
 ![image](data:text/html,html)`, "unsupported link")
 }
+
+// Report a missing translated chapter in the file that links to it.
+pub fn test_missing_translation(ctx: *Context) {
+    invalid(ctx, `# Title
+[한국어](ko/tables.md#표)`, "tables.md:2: unknown page ko/tables.md")
+}
