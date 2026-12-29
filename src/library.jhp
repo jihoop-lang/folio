@@ -563,20 +563,26 @@ fn render_module(p: *Page) {
     let a = p.book.site.a
     let b = p.body
     let h = heading(p, p.title, 1)
+    let imports = buffer(a)
+    let body = buffer(a)
+    read_api(p, imports, body)
     add(b, "<h1 class=\"folio-path\" id=\"")
     html(b, h.id)
     add(b, "\">")
     display_path(b, p.title)
-    add(b, "</h1>\n<p><a href=\"")
+    add(b, "</h1>\n<p")
+    if h.next != null || p.reexports != null {
+        add(b, " class=\"folio-module\" data-file=\"")
+        html(b, p.title)
+        push(b, '"')
+    }
+    add(b, "><a href=\"")
     html(b, p.up)
     add(b, "api/\">")
     add(b, localize(p.book, "All modules", "전체 모듈"))
     add(b, "</a></p>\n<div class=\"folio-block\" data-lang=\"jihoop\"><pre><code>")
     example_import(p, b, null)
     add(b, "\n</code></pre></div>\n")
-    let imports = buffer(a)
-    let body = buffer(a)
-    read_api(p, imports, body)
     if imports.len != 0 {
         add(b, "<details class=\"folio-imports\"")
         if h.next == null { add(b, " open") }

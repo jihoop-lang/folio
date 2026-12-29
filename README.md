@@ -267,8 +267,9 @@ at `api/std/io/` with a copyable `import "@std/io.jhp" *`. Each page lists
 direct imports, including aliases and selected names. A `pub` marks a
 re-export. Links to other files stay in the reader's language. Choose
 **Copy import** beside a declaration to [import only that name](docs/reference.md)
-or its enclosing namespace. Paste the statement into search to find
-the declaration again.
+or its enclosing namespace. For several names, use **Choose imports** at
+the top of the module page. The copied line uses that module's public
+names, including aliases. Paste it into search to find the declarations.
 
 To browse public names, search for a module path with a trailing dot,
 such as `std.prelude.`. Keep typing to find a name by prefix. The list

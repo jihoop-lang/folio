@@ -16,6 +16,22 @@ println(trim("  hello  "))
 `Choice.value`처럼 모듈에 속한 멤버의 경우 `Choice`를 가져오는 코드를
 복사합니다. 호출할 때는 `Choice.value`처럼 전체 이름을 쓰세요.
 
+여러 이름을 한꺼번에 가져오려면 **전체 모듈** 옆의 **가져올 이름 선택**을
+누르세요. 목록에서 원하는 이름을 체크하거나, 입력창에 이름의 일부를
+입력한 뒤 Enter로 강조된 항목을 선택하거나 해제하세요. 다른 이름을
+찾거나 다음 페이지로 넘어가도 선택은 유지됩니다.
+
+예를 들어 `@std/prelude.jhp`에서 `Result`, `Ok`, `is_ok`를 차례로
+선택하세요. **import 복사** 또는 Ctrl+Enter(Mac에서는 Cmd+Enter)를 누르면
+아래 첫 줄을 복사합니다. 다른 파일에 정의된 이름도 지금 연 모듈에서
+가져옵니다. 이 모듈이 별칭으로 공개한 이름은 그 별칭을 사용합니다.
+
+```jihoop run
+import "@std/prelude.jhp" { Result, Ok, is_ok }
+let outcome: Result(i64, str) = Ok(42)
+println(is_ok(outcome))
+```
+
 검색창에 가져오기 문장 한 줄을 붙여 넣으면 선언을 찾을 수 있습니다.
 예를 들어 `import std.arena { release, arena }`를 검색하면 `release`와
 `arena`가 그 순서로 나오고 관련 예제가 뒤따릅니다. `trim as clean`처럼
