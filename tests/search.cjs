@@ -32,6 +32,22 @@ async function run() {
       assert.equal(await result.locator('span').textContent(), '🌱' + 'a'.repeat(44) + 'needle' + 'b'.repeat(98) + '🌙…')
       await input.fill('emoji bodyword')
       assert.match(await result.locator('span').textContent(), /bodyword$/)
+      for (const initials of ['ㅈㄹㄱㅈ', 'ᄌᄅᄀᄌ']) {
+        await input.fill(initials)
+        assert.equal(await result.locator('strong').textContent(), '자료 구조')
+        await input.fill(initials + ' rebuild')
+        assert.equal(await result.locator('strong').textContent(), '구조 바꾸기')
+      }
+      await input.fill('ㄱㅈ')
+      assert.equal(await result.locator('strong').textContent(), '구조')
+      await input.fill('ㅂㄲㄱ')
+      assert.equal(await result.getAttribute('href'), './titles/#구조-바꾸기')
+      await input.fill('ㅅㄹ')
+      assert.equal(await result.locator('strong').textContent(), 'ㅅㄹ')
+      for (const query of ['ㅂ', 'ㅆㄲㅍ', 'ㅈㄹㄱㅈ absentword']) {
+        await input.fill(query)
+        assert.equal(await page.locator('.folio-results a').count(), 0)
+      }
       await input.fill('joint')
       assert.equal(await result.locator('span').textContent(),
         '👩🏽‍🔬' + 'a'.repeat(44) + 'joint' + 'b'.repeat(98) + '🏳️‍🌈…')
