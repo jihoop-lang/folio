@@ -7,8 +7,8 @@
   --folio-accent: #006651;
   --folio-picked: #e0f3eb;
   --folio-code: #182532;
-  --folio-ui: system-ui, sans-serif;
-  --folio-mono: ui-monospace, 'DejaVu Sans Mono', monospace;
+  --folio-ui: var(--gori);
+  --folio-mono: var(--gori-mono);
   --folio-heading: var(--folio-ui);
   --folio-top: 4.25rem;
 }
@@ -84,9 +84,6 @@
 .folio-table .center { text-align: center }
 .folio-table .right { text-align: right; font-variant-numeric: tabular-nums }
 .folio-table code { overflow-wrap: normal }
-div.folio-math { overflow: auto hidden; scrollbar-width: thin; padding: .25rem 0; margin: 1.5rem 0; text-align: center }
-.folio-math .katex-display { width: max-content; margin: .4rem auto; padding: .25em .1em }
-.folio-math .katex { font-size: 1.16em }
 .folio-turn {
   display: flex; align-items: start; justify-content: space-between; gap: 1.5rem; font-weight: 650;
   margin-top: 3.5rem; padding-top: 1.6rem; border-top: 1px solid var(--folio-line);

@@ -26,7 +26,7 @@ fn main(argc: i64, argv: **u8) -> i64 {
     expect_equal(capture(ctx, ["curl", "--noproxy", "*", "-fsS", url]), html)
     let lesson = capture(ctx, ["curl", "--noproxy", "*", "-fsS", format(ctx.mem, f"{url}boolean/?lang=en")])
     expect_equal(lesson, read(ctx, format(ctx.mem, f"{dir}/dist/boolean/index.html")))
-    let font: str = "folio/katex/fonts/KaTeX_Main-Regular.woff2"
+    let font: str = "folio/gori/JihoopGoriMath-Regular.woff2"
     let bytes = capture(ctx, ["curl", "--noproxy", "*", "-fsS", format(ctx.mem, f"{url}{font}")])
     expect_equal(bytes, read(ctx, format(ctx.mem, f"{dir}/dist/{font}")))
     0

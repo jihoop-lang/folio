@@ -71,9 +71,9 @@ FOLIO_PORT=0 folio serve out/notes/dist -- sh -c 'curl -fsS "$FOLIO_URL"'
 한국어 파일을 `docs/ko/`에 두세요. 장별로 언어를 전환할 수 있습니다.
 각 언어의 목차는 해당 디렉터리의 `README.md`에서 가져옵니다.
 
-완성한 설명서는 `out/folio verify notes/folio.toml`로 검사하세요.
+완성한 설명서는 `out/folio verify out/notes/folio.toml`로 검사하세요.
 빌드할 때 `--out DIR`을 썼다면 같은 값을 지정합니다. 번역본의 문단 구성이 같으면
-수식을 미리 조판한 뒤 `--strict`를 추가하세요. [배포 안내](docs/ko/publish.md)에서
+`--strict`를 추가해 수식도 비교하세요. [배포 안내](docs/ko/publish.md)에서
 자세히 설명합니다.
 
 ## 수식과 실습 넣기
@@ -173,9 +173,19 @@ Folio 0.4.2에는 [이 설정](folio.toml)에서 쓰는 테마가 포함됩니�
 첫 화면에 있는 2단계 제목으로 연결됩니다. [레이아웃 안내](docs/ko/layout.md)를 참고하세요.
 
 테마는 Apache-2.0으로 공개한 [프로젝트 홈페이지](https://github.com/jihoop-lang/jihoop-lang.github.io)의
-토끼, 호수, 픽셀 아이콘과 글자 디자인을 사용합니다. 글꼴 라이선스는 테마의
-`public/jihoop/`에 있습니다. Chromium으로 확인하려면 `out/browser` 아래에
-`playwright-core`를 설치하고 `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme`을 실행하세요.
+토끼, 호수, 픽셀 아이콘과 글자 디자인을 사용합니다.
+
+기본 레이아웃과 Jihoop 테마는 영어와 한국어 본문에 [Jihoop 고리](https://github.com/jihoop-lang/fonts)를,
+코드에 고리 모노를 씁니다. 고리 이모지로 그린 컬러 이모지는 코드에서 두 칸을 차지합니다.
+수식이 있는 페이지에서는 고리 수학 글꼴로 연산자, 악센트, 크기가 변하는 괄호를 표시합니다.
+Folio는 WOFF2 파일과 [라이선스](runtime/public/folio/gori/OFL.txt)를
+`folio/gori/`에 복사합니다. `{{head}}` 슬롯은 [gori.css](runtime/public/folio/gori/gori.css)를 불러옵니다.
+별도의 첫 화면은 `folio/gori/gori.css`를 연결한 뒤 스타일시트에서 `var(--gori)`와
+`var(--gori-mono)`를 쓸 수 있습니다.
+
+Chromium에서 테마와 수식 배치를 확인하려면 `out/browser` 아래에
+`playwright-core`를 설치하고
+`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/math`을 실행하세요.
 
 ## 배포하기
 
@@ -183,18 +193,20 @@ Ctrl+C로 미리보기를 종료하고 다음을 실행합니다.
 
 ```sh
 out/folio build out/notes/folio.toml
-node runtime/typeset.cjs out/notes/dist
+out/folio verify out/notes/folio.toml
 ```
 
 `out/notes/dist/`의 내용을 정적 웹 서버에 올리면 됩니다. 상대 경로를
 사용하므로 하위 경로에서도 동작합니다. 배포할 때는 이전 빌드에만 있던
 파일이 남지 않도록 `--out DIR`로 새 출력 디렉터리를 지정하세요.
 
-두 번째 명령은 선택 사항입니다. 빌드할 때 KaTeX 수식을 HTML과 MathML로
-변환하면 자바스크립트를 끈 독자도 수식을 볼 수 있습니다. 생략하면 해당
-페이지에서 사이트에 포함된 KaTeX로 수식을 표시합니다. 지원하는 범위는
-Markdown의 일부 구문과 KaTeX 수식입니다. 본문 안의 HTML은 문자 그대로
-표시하며 레이아웃과 부분 템플릿에는 HTML을 쓸 수 있습니다.
+Folio는 빌드할 때 [Jihoop 수식 파서](src/math.jhp)로 수식을 MathML로 바꾸고
+원래 TeX 표기도 함께 저장합니다. 자바스크립트를 꺼도 수식을 볼 수 있습니다.
+기존 빌드 스크립트에서 수식을 따로 변환했다면 그 단계를 빼세요.
+[수식 작성법](docs/ko/writing.md#수식)에서 지원하는 TeX 문법을 확인할 수 있습니다.
+모르는 명령이나 닫지 않은 그룹이 있으면 파일 이름과 줄 번호를 표시하고
+빌드를 중단합니다. 본문 안의 HTML은 문자 그대로 표시하며 레이아웃과
+부분 템플릿에는 HTML을 쓸 수 있습니다.
 
 [테스트 계획](tests/main.jhp)에 등록된 검사와 파일 위치는 `jihoop test --list`로 확인합니다.
 `jihoop test --show starter/links`로 준비 과정과 기대 결과를 읽은 뒤

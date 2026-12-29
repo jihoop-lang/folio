@@ -26,7 +26,7 @@ pub fn test_markdown(ctx: *Context) {
         `href="../api/core/util/item/"`, `src="../../plot.png" alt="A &amp; B"`, `class="center"`,
         `class="right"`, "<strong>bold</strong>", "<em>italic</em>", "<code>$inline$</code> and $5",
         "<code>a | b</code>", ">a | b</td>", "<blockquote><p>&lt;unsafe&gt; &amp; stuff",
-        "<ol>", "<li>Example spread over lines.</li>", `data-display="true">x &lt; y`, "```\n$plain$",
+        "<ol>", "<li>Example spread over lines.</li>", `encoding="application/x-tex">x &lt; y`, "```\n$plain$",
         "Source https://example.org/blob/main/docs/tables.md v7.3",
         "<code class=\"language-diagram\">input --&gt; &lt;value&gt; &amp; name\n</code>",
         `aria-label="Heading · Table 1"`, `aria-label="Heading · Table 2"`])

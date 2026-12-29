@@ -37,11 +37,26 @@ pub fn test_links(ctx: *Context) {
     starter(ctx);
     let page = read(ctx, "dist/index.html")
     let lesson = read(ctx, "dist/boolean/index.html")
-    has(page, [`href="./boolean/"`, `data-display="false">6^2+6`])
-    has(lesson, [`href="../#compute-a-square"`, `data-display="true"`, `src="../folio/katex/katex.min.js"`])
-    expect(exists(ctx, "dist/folio/katex/fonts/KaTeX_Main-Regular.woff2"))
+    has(page, [`href="./boolean/"`, `<span class="folio-math"><math `, `encoding="application/x-tex">6^2+6`])
+    has(lesson, [`href="../#compute-a-square"`, `display="block"`, `href="../folio/math.css"`])
+    expect(starts_with(read(ctx, "dist/folio/gori/JihoopGoriMath-Regular.woff2"), "wOF2"))
     expect(!exists(ctx, "dist/jihoop/site.css"))
     indexed(ctx, "dist", "heading", "Double negation", "twice")
+}
+
+// Load the same local text and code fonts from root and nested pages
+pub fn test_fonts(ctx: *Context) {
+    starter(ctx);
+    expect(contains(read(ctx, "dist/index.html"), `href="./folio/gori/gori.css"`))
+    expect(contains(read(ctx, "dist/boolean/index.html"), `href="../folio/gori/gori.css"`))
+    let css = read(ctx, "dist/folio/gori/gori.css")
+    for name in ["JihoopGori-Regular.woff2", "JihoopGori-Bold.woff2", "JihoopGoriEmoji-Regular.woff2",
+                 "JihoopGoriMono-Regular.woff2", "JihoopGoriMono-Bold.woff2",
+                 "JihoopGoriMono-Italic.woff2", "JihoopGoriMono-BoldItalic.woff2"] {
+        expect(contains(css, format(ctx.mem, f"url({name})")))
+        expect(starts_with(read(ctx, format(ctx.mem, f"dist/folio/gori/{name}")), "wOF2"))
+    }
+    has(read(ctx, "dist/folio/gori/OFL.txt"), ["Jihoop Gori", "SIL Open Font License"])
 }
 
 // Rebuild byte-for-byte with an explicit runtime directory
@@ -92,14 +107,13 @@ pub fn test_stdin(ctx: *Context) {
     } else { expect(!exists(ctx, "dist/jihoop.wasm")) }
 }
 
-// Typeset KaTeX and MathML once and preserve the result on a second pass
+// Build accessible formulas directly and reproduce the same site on a second build.
 pub fn test_math(ctx: *Context) {
     let dist = starter(ctx)
-    cd(ctx, ctx.root)
-    node(ctx, ["runtime/typeset.cjs", dist])
     let html = read(ctx, format(ctx.mem, f"{dist}/boolean/index.html"))
-    expect(!contains(html, "katex.min.js") && count(html, `class="katex"`) == 2 && contains(html, "<math "))
+    expect(count(html, "<math ") == 2 && count(html, `<annotation encoding="application/x-tex">`) == 2)
+    has(html, ["<mi>x</mi>", "<mo>∀</mo>", "<mo>∈</mo>", "<mo>¬</mo>"])
     let before = inventory(ctx, dist)
-    node(ctx, ["runtime/typeset.cjs", dist])
+    cli(ctx, ["build"]);
     expect_equal(inventory(ctx, dist), before)
 }

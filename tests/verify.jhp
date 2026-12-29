@@ -54,13 +54,18 @@ pub fn test_prefix(ctx: *Context) {
     rejects(ctx, "library_strip needs directory components")
 }
 
-// Strict checks require pre-rendered math, including the original TeX annotation.
+// Every formula needs both the MathML presentation and the original TeX.
 pub fn test_math(ctx: *Context) {
     starter(ctx);
-    expect_command(ctx, [binary(ctx), "verify", "--strict"], 1, AnyOutput, includes("unfinished math"))
-    node(ctx, [format(ctx.mem, f"{ctx.root}/runtime/typeset.cjs"), "dist"])
     cli(ctx, ["verify", "--strict"]);
     let path: str = "dist/index.html"
-    replace_file(ctx, path, replace(ctx.mem, read(ctx, path), "application/x-tex", "text/plain"))
-    rejects(ctx, "formula missing")
+    let page = read(ctx, path)
+    replace_file(ctx, path, replace(ctx.mem, page, "<math ", "<span "))
+    rejects(ctx, "formula missing its MathML")
+    replace_file(ctx, path, replace(ctx.mem, page, "application/x-tex", "text/plain"))
+    rejects(ctx, "formula missing its TeX annotation")
+    replace_file(ctx, path, replace(ctx.mem, page, "<mn>6</mn>", "<mn>0</mn>"))
+    rejects(ctx, "MathML does not match its TeX annotation")
+    replace_file(ctx, path, replace(ctx.mem, page, "6^2+6", "6^3+6"))
+    rejects(ctx, "MathML does not match its TeX annotation")
 }

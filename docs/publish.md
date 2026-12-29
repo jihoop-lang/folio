@@ -17,7 +17,10 @@ Use an unused output directory. The CLI resolves `--out` from the working direct
 
 ## Publish the contents
 
-Upload the contents of `preview/` including fonts and search indexes. Relative links work at a project subdirectory. To pre-render math from the Folio checkout, run `node runtime/typeset.cjs preview` before uploading. Otherwise pages with math load their bundled KaTeX locally.
+Upload the contents of `preview/` including fonts and search indexes.
+Relative links work at a project subdirectory. Folio has already written
+the [formulas](writing.md#formulas) as MathML. Each page with math links
+the stylesheet for the local Gori Math font.
 
 Each language has a `search.json`. If you build a custom search tool,
 the `text` field keeps the original Markdown inside paragraphs and the
@@ -42,6 +45,7 @@ jihoop ci pages --offline -- "$PWD/../tui"
 
 Run `folio verify notes/folio.toml --out preview` after building. This command
 reads the generated pages, source links, assets, search records and languages
-without writing to the output directory. It checks local destinations without
-making network requests. For translations with matching outlines, typeset the
-site first, then add `--strict` to require matching formulas and section links.
+without writing to the output directory. It also checks each formula's
+MathML against its TeX annotation. It checks local destinations without
+making network requests. For translations with matching outlines, add
+`--strict` to require matching formulas and section links.

@@ -36,7 +36,26 @@ async function manual(browser, root) {
     assert.equal(await page.locator('h1').count(), 1)
     assert.equal(await page.locator('article > section:nth-child(2) li').count(), 3)
     await resources()
-    assert(await page.evaluate(() => [...document.fonts].some(f => f.family === 'Letters' && f.status === 'loaded')))
+    const loaded = await page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family))
+    for (const family of ['Letters', 'Jihoop Gori', 'Jihoop Gori Mono']) assert(loaded.includes(family), family)
+    const {faces, widths} = await page.evaluate(async () => {
+      const fonts = [...document.fonts].filter(font => /^Jihoop Gori( Mono)?( Emoji)?$/.test(font.family))
+      await Promise.all(fonts.map(font => font.load()))
+      const faces = fonts.map(font => [font.family, font.weight, font.style].join(' ')).sort()
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.font = '20px ' + getComputedStyle(document.body).getPropertyValue('--folio-mono')
+      const samples = ['AA', '한', 'e\u0301é', '❤', '❤\ufe0e', '❤️', '😁', '👍🏽', '🇰🇷', '👩‍⚕️', '❤️‍🔥']
+      const widths = samples.map(text => ctx.measureText(text).width)
+      return {faces, widths}
+    })
+    assert.deepEqual(faces, [
+      'Jihoop Gori 400 normal', 'Jihoop Gori 700 normal',
+      'Jihoop Gori Emoji normal normal',
+      'Jihoop Gori Mono 400 italic', 'Jihoop Gori Mono 400 normal',
+      'Jihoop Gori Mono 700 italic', 'Jihoop Gori Mono 700 normal',
+      'Jihoop Gori Mono Emoji normal normal'
+    ])
+    assert(Math.max(...widths) - Math.min(...widths) < 0.1, 'Two-cell widths ' + widths)
     for (const width of [1440, 1024, 881, 880, 681, 680, 390, 320]) {
       await page.setViewportSize({ width, height: 820 })
       assert.equal(await nav.isVisible(), width > 880)

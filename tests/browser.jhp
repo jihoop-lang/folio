@@ -9,6 +9,33 @@ pub fn test_theme(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/theme.cjs"])
 }
 
+// Lay out fractions, scripts, delimiters and labeled arrows with JavaScript disabled.
+pub fn test_math(ctx: *Context) {
+    init(ctx);
+    replace_file(ctx, "docs/boolean.md", `# Algebra
+
+A long inline expression $(0,0),(0,1),(1,0),(0,2),(1,1),(2,0),(0,3),(1,2),(2,1),(3,0),\ldots$.
+
+$$
+f(x) = \left(\frac{x_i^2}{\sqrt{3}}\right)
+$$
+
+$$
+\overline{a+b+c+d+e+f}
+$$
+
+$$
+\begin{aligned}
+\operatorname{Spec}(\mathbb{Z}) &\xrightarrow{d} \mathcal{O},\\
+\alpha &\xrightarrow{\operatorname{transport}} \omega.
+\end{aligned}
+$$`)
+    cli(ctx, ["build"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/math.cjs")])
+}
+
 // Search Korean and English pages by visible text, literal code and composed characters.
 pub fn test_search(ctx: *Context) {
     search_sample(ctx)

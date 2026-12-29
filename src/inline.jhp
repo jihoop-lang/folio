@@ -1,4 +1,5 @@
 include "project.jhp"
+include "math.jhp"
 
 fn slug(a: *Arena, title: *u8) -> *u8 {
     let b = buffer(a)
@@ -98,11 +99,11 @@ fn resolve_url(page: *Page, url: *u8, line: i64) -> *u8 {
     return join(a, page.up, start)
 }
 
-fn math_span(page: *Page, b: *Buffer, formula: *u8, display: bool) {
+fn math_span(page: *Page, b: *Buffer, formula: *u8, display: bool, line: i64) {
     page.math = true
-    if display { add(b, "<div class=\"folio-math\" data-display=\"true\">") }
-    else { add(b, "<span class=\"folio-math\" data-display=\"false\">") }
-    html(b, formula)
+    if display { add(b, "<div class=\"folio-math\">") }
+    else { add(b, "<span class=\"folio-math\">") }
+    render_math(b, formula, display, page.path, line)
     if display { add(b, "</div>") } else { add(b, "</span>") }
 }
 
@@ -252,7 +253,7 @@ fn inline_text(ctx: *Inline, s: *u8, offset: i64, depth: i64, links: bool) {
             if end > i + 1 && !space(s[end - 1]) && !digit(s[end + 1]) {
                 omit(ctx, offset + i, offset + i + 1)
                 omit(ctx, offset + end, offset + end + 1)
-                math_span(ctx.page, b, substring(a, s + i + 1, end - i - 1), false)
+                math_span(ctx.page, b, substring(a, s + i + 1, end - i - 1), false, ctx.line)
                 i = end + 1
                 continue
             }

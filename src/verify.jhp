@@ -273,22 +273,47 @@ fn attribute_link(a: *Arena, file: *Rendered, value: *u8) {
     if value != null { file.links = record(a, value, file.links) }
 }
 
+// Verify one generated formula at a time. The original source can contain
+// nested braces, which are literal text inside a MathML annotation.
+fn formula_end(a: *Arena, file: *Rendered, data: *u8, start: i64, display: bool) -> i64 {
+    if !starts(data + start, "<math ") { fail_at(file.path, 0, "formula missing its MathML") }
+    let close = find(data, start, "</math>")
+    if close < 0 { fail_at(file.path, 0, "unterminated formula") }
+    let annotation = "<annotation encoding=\"application/x-tex\">"
+    let at = find(data, start, annotation)
+    if at < 0 || at >= close { fail_at(file.path, 0, "formula missing its TeX annotation") }
+    let text = at + length(annotation)
+    let end = find(data, text, "<")
+    if end <= text || !starts(data + end, "</annotation></semantics></math>") {
+        fail_at(file.path, 0, "invalid formula annotation")
+    }
+    // Compare the visible math as well as the hidden source. A missing
+    // numerator or a stale inline/display layout must fail verification.
+    let source = unescape_html(a, substring(a, data + text, end - text))
+    let scratch = arena()
+    defer release(scratch)
+    let expected = buffer(scratch)
+    render_math(expected, source, display, file.path, 0)
+    if !starts(data + start, finish(expected)) {
+        fail_at(file.path, 0, "MathML does not match its TeX annotation")
+    }
+    file.formulas = record(a, source, file.formulas)
+    close + 7
+}
+
 fn scan_html(m: *Manual, file: *Rendered) {
     let a = m.site.a
     let scratch = arena()
     let data = read_text(scratch, file.path)
     let page = file.page
-    if (m.strict && find(data, 0, "katex.min.js") >= 0) || find(data, 0, "katex-error") >= 0 ||
-        find(data, 0, "class=\"folio-diagram\"") >= 0 || find(data, 0, "data-lang=\"diagram\"") >= 0 {
-        fail_at(file.path, 0, "unfinished math or diagram")
+    if find(data, 0, "class=\"folio-diagram\"") >= 0 || find(data, 0, "data-lang=\"diagram\"") >= 0 {
+        fail_at(file.path, 0, "unfinished diagram")
     }
     var i = 0
     var lang: *u8 = null
     var filename: *u8 = null
     var sources: *Entry = null
     var math = 0
-    var raw = 0
-    var annotations = 0
     var code = 0
     let sections = buffer(a)
     while data[i] != 0 {
@@ -305,12 +330,6 @@ fn scan_html(m: *Manual, file: *Rendered) {
         i = end + 1
         if equal(tag, "code") || starts(tag, "code ") || equal(tag, "pre") || starts(tag, "pre ") { code += 1 }
         if equal(tag, "/code") || equal(tag, "/pre") { code -= 1 }
-        if starts(tag, "annotation encoding=\"application/x-tex\"") {
-            let stop = find(data, i, "<")
-            if stop < 0 { fail_at(file.path, 0, "unterminated formula") }
-            annotations += 1
-            file.formulas = record(a, unescape_html(a, substring(a, data + i, stop - i)), file.formulas)
-        }
         if starts(tag, "script ") || equal(tag, "script") {
             let stop = find(data, i, "</script>")
             if stop < 0 { fail_at(file.path, 0, "unterminated script") }
@@ -340,8 +359,8 @@ fn scan_html(m: *Manual, file: *Rendered) {
             sources = record(a, href, sources)
         }
         if find(tag, 0, " class=\"folio-math\"") >= 0 {
+            i = formula_end(a, file, data, i, starts(tag, "div "))
             math += 1
-            if !m.strict && find(tag, 0, " data-display=") >= 0 { raw += 1 }
         }
         if find(tag, 0, " class=\"folio-locale\"") >= 0 {
             let locale = alloc_one(LocaleLink, a)
@@ -356,7 +375,6 @@ fn scan_html(m: *Manual, file: *Rendered) {
         if starts(tag, "option ") { example_link(m, file.path, attribute(a, tag, " value=\"")) }
     }
     file.sections = finish(sections)
-    if math != annotations + raw { fail_at(file.path, 0, "formula missing its typeset annotation") }
     m.formulas += math
     if page != null {
         if lang == null || !equal(lang, page.book.lang) { fail_at(file.path, 0, "incorrect page language") }

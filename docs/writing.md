@@ -99,3 +99,53 @@ image descriptions. Link destinations and decorative images are omitted.
 Korean text matches whether you type a syllable or its component jamo.
 Browsers with `Intl.Segmenter` keep joined emoji and letters with combining
 marks together at both ends of a snippet.
+
+## Formulas
+
+Use `$x_i^2$` for $x_i^2$ in a sentence. Put braces around a script that
+contains more than one character. A pair of `$$` lines starts and ends
+a centered formula. For example, the sum of the integers from 1 through
+$n$ fits on one line.
+
+```md
+$$
+\sum_{k=1}^{n} k = \frac{n(n+1)}{2}
+$$
+```
+
+$$
+\sum_{k=1}^{n} k = \frac{n(n+1)}{2}
+$$
+
+In an `aligned` block, separate the two columns with `&` and finish each
+row except the last with `\\`.
+
+```md
+$$
+\begin{aligned}
+f(x) &= x^2,\\
+f(3) &= 9.
+\end{aligned}
+$$
+```
+
+$$
+\begin{aligned}
+f(x) &= x^2,\\
+f(3) &= 9.
+\end{aligned}
+$$
+
+Folio reads a small TeX dialect during the build. It supports fractions,
+roots such as `\sqrt[3]{x}`, subscripts, superscripts, primes, Greek letters,
+limits on sums and products, `\left` and `\right` delimiters, `\widehat`,
+`\widetilde`, `\overline`, `\overset` and `\xrightarrow`. Use `\text{...}` for words,
+`\operatorname{...}` for a function and `\mathrm`, `\mathbf`, `\mathsf`,
+`\mathcal`, `\mathfrak` or `\mathbb` for letter styles. Double-struck
+letters use capitals, as in `\mathbb{Z}`.
+
+The [symbol list](https://github.com/jihoop-lang/folio/blob/main/src/math/symbols.jhp) defines the available names.
+Custom macros, packages and arbitrary TeX environments are unsupported.
+An unknown command stops the build at the source line. Use a code span
+to show a command literally. The HTML contains MathML and the original
+TeX annotation. The example works with JavaScript turned off.

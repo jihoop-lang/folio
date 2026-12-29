@@ -103,10 +103,12 @@ fn display_math(page: *Page, line: *Line) -> *Line {
     let b = buffer(a)
     var s = trim(a, line.text + 2)
     var cur = line
+    var start = line.index
     while true {
         let done = ends(s, "$$")
         if done { s = substring(a, s, length(s) - 2) }
-        if s[0] != 0 {
+        if s[0] != 0 || (b.len > 0 && !done) {
+            if b.len == 0 { start = cur.index }
             if b.len > 0 { push(b, '\n') }
             add(b, s)
         }
@@ -116,7 +118,7 @@ fn display_math(page: *Page, line: *Line) -> *Line {
         s = trim(a, cur.text)
     }
     if b.len == 0 { fail_at(page.path, line.index, "empty display math") }
-    math_span(page, page.body, finish(b), true)
+    math_span(page, page.body, finish(b), true, start)
     push(page.body, 10)
     index_text(page, finish(b))
     return cur

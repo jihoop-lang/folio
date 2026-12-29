@@ -1,0 +1,43 @@
+@font-face {
+  font-family: "Jihoop Gori Math";
+  src: url(gori/JihoopGoriMath-Regular.woff2) format("woff2");
+  font-display: swap;
+}
+.folio-math math {
+  font-family: "Jihoop Gori Math", var(--gori);
+  font-size: 1.06em;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.folio-math mtext { font-family: var(--gori) }
+/* Reserve the full painted width of stretched symbols in Chromium. */
+.folio-math mover > mo[minsize="3em"] { min-inline-size: max(3em, 100%) }
+.folio-math mover[accent="true"] > mo:last-child { min-inline-size: 100%; padding-block-end: .06em }
+.folio-math annotation { display: none }
+span.folio-math math {
+  max-inline-size: 100%;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+@media (max-width: 360px) {
+  span.folio-math math { font-size: .98em }
+}
+div.folio-math {
+  margin-block: 1.5rem;
+  padding-block: .45rem;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+div.folio-math math { width: max-content; margin-inline: auto; padding: .15em }
+.folio-math mtd { padding: .125em 0 }
+/* Chromium wraps the contents of a cell in a block-level math row. */
+.folio-math mtd:nth-child(odd) { text-align: right; text-align: -webkit-right }
+.folio-math mtd:nth-child(even) { text-align: left }
+
+/* Readers without MathML layout can still read the source. */
+@supports not (display: math) {
+  .folio-math semantics > :not(annotation) { display: none }
+  .folio-math annotation { display: inline; font-family: var(--gori-mono) }
+}

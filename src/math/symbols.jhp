@@ -1,0 +1,118 @@
+// TeX names in the Folio dialect. These results are Unicode text,
+// including the different shapes of epsilon and phi.
+fn lookup(name: str, entries: [][2]str) -> str {
+    for pair in entries {
+        if pair[0] == name { return pair[1] }
+    }
+    ""
+}
+
+pub fn letter(name: str) -> str {
+    lookup(name, [
+        ["alpha","α"], ["beta","β"], ["gamma","γ"], ["delta","δ"], ["epsilon","ϵ"],
+        ["varepsilon","ε"], ["zeta","ζ"], ["eta","η"], ["theta","θ"], ["vartheta","ϑ"],
+        ["iota","ι"], ["kappa","κ"], ["varkappa","ϰ"], ["lambda","λ"], ["mu","μ"], ["nu","ν"], ["xi","ξ"],
+        ["omicron","ο"], ["pi","π"], ["varpi","ϖ"], ["rho","ρ"], ["varrho","ϱ"],
+        ["sigma","σ"], ["varsigma","ς"], ["tau","τ"], ["upsilon","υ"], ["phi","ϕ"],
+        ["varphi","φ"], ["chi","χ"], ["psi","ψ"], ["omega","ω"], ["Gamma","Γ"],
+        ["Delta","Δ"], ["Theta","Θ"], ["Lambda","Λ"], ["Xi","Ξ"], ["Pi","Π"],
+        ["Sigma","Σ"], ["Upsilon","Υ"], ["Phi","Φ"], ["Psi","Ψ"], ["Omega","Ω"],
+        ["aleph","ℵ"], ["beth","ℶ"], ["ell","ℓ"], ["partial","∂"], ["infty","∞"]
+    ])
+}
+
+pub fn operator(name: str) -> str {
+    lookup(name, [
+        ["to","→"], ["rightarrow","→"], ["leftarrow","←"], ["leftrightarrow","↔"],
+        ["Rightarrow","⇒"], ["Leftrightarrow","⇔"], ["longrightarrow","⟶"],
+        ["longleftarrow","⟵"], ["mapsto","↦"], ["longmapsto","⟼"], ["dashv","⊣"],
+        ["le","≤"], ["leq","≤"], ["ge","≥"], ["geq","≥"], ["ne","≠"], ["neq","≠"],
+        ["approx","≈"], ["simeq","≃"], ["cong","≅"], ["sim","∼"], ["in","∈"],
+        ["notin","∉"], ["subset","⊂"], ["subseteq","⊆"], ["emptyset","∅"],
+        ["cap","∩"], ["cup","∪"], ["setminus","∖"], ["otimes","⊗"], ["oplus","⊕"],
+        ["circ","∘"], ["cdot","⋅"], ["bullet","∙"], ["times","×"], ["div","÷"],
+        ["pm","±"], ["mp","∓"], ["mid","∣"], ["parallel","∥"], ["neg","¬"],
+        ["forall","∀"], ["exists","∃"], ["top","⊤"], ["bot","⊥"], ["nabla","∇"],
+        ["wedge","∧"], ["vee","∨"], ["ldots","…"], ["dots","…"], ["cdots","⋯"],
+        ["sum","∑"], ["prod","∏"], ["coprod","∐"], ["int","∫"], ["bigcap","⋂"],
+        ["bigcup","⋃"], ["bigwedge","⋀"], ["bigvee","⋁"], ["bmod","mod"],
+        ["prime","′"], ["ast","∗"], ["%","%"], ["_","_"], ["#","#"], ["$","$"], ["&","&"]
+    ])
+}
+
+pub fn fence(name: str) -> str {
+    lookup(name, [
+        ["{","{"], ["}","}"], ["lbrace","{"], ["rbrace","}"], ["langle","⟨"], ["rangle","⟩"],
+        ["lfloor","⌊"], ["rfloor","⌋"], ["lceil","⌈"], ["rceil","⌉"],
+        ["|","∥"], ["lVert","∥"], ["rVert","∥"], ["Vert","∥"],
+        ["vert","|"], ["lvert","|"], ["rvert","|"]
+    ])
+}
+
+pub fn spacing(name: str) -> str {
+    lookup(name, [
+        ["quad","1em"], ["qquad","2em"], [",","0.1667em"], [";","0.2778em"],
+        [":","0.2222em"], ["!","-0.1667em"], [" ","0.3333em"], ["\n","0.3333em"]
+    ])
+}
+
+// Use Unicode math letters for styles beyond MathML Core's upright mi.
+// Several alphabets have gaps assigned to older Letterlike Symbols.
+pub fn styled(cp: i64, style: str) -> i64 {
+    if style == "" || style == "mathrm" { return cp }
+    if style == "mathbf" {
+        if cp >= 0x391 && cp <= 0x3a9 { return 0x1d6a8 + cp - 0x391 }
+        if cp >= 0x3b1 && cp <= 0x3c9 { return 0x1d6c2 + cp - 0x3b1 }
+        // The variant Greek letters follow omega in the bold alphabet.
+        for i, base in [0x2202, 0x3f5, 0x3d1, 0x3f0, 0x3d5, 0x3f1, 0x3d6] {
+            if cp == base { return 0x1d6db + i }
+        }
+    }
+    if cp >= 128 { return cp }
+    let c = cp as u8
+    if c >= '0' && c <= '9' {
+        let i = (c - '0') as i64
+        if style == "mathbf" { return 0x1d7ce + i }
+        if style == "mathsf" { return 0x1d7e2 + i }
+        return cp
+    }
+    let upper = c >= 'A' && c <= 'Z'
+    if !upper && (c < 'a' || c > 'z') { return cp }
+    let i = if upper { (c - 'A') as i64 } else { (c - 'a') as i64 + 26 }
+    if style == "mathbf" { return 0x1d400 + i }
+    if style == "mathsf" { return 0x1d5a0 + i }
+    if style == "mathbb" {
+        if !upper { return 0 }
+        if c == 'C' { return 0x2102 } // ℂ
+        if c == 'H' { return 0x210d } // ℍ
+        if c == 'N' { return 0x2115 } // ℕ
+        if c == 'P' { return 0x2119 } // ℙ
+        if c == 'Q' { return 0x211a } // ℚ
+        if c == 'R' { return 0x211d } // ℝ
+        if c == 'Z' { return 0x2124 } // ℤ
+        return 0x1d538 + i
+    }
+    if style == "mathcal" {
+        if c == 'B' { return 0x212c }
+        if c == 'E' { return 0x2130 }
+        if c == 'F' { return 0x2131 }
+        if c == 'H' { return 0x210b }
+        if c == 'I' { return 0x2110 }
+        if c == 'L' { return 0x2112 }
+        if c == 'M' { return 0x2133 }
+        if c == 'R' { return 0x211b }
+        if c == 'e' { return 0x212f }
+        if c == 'g' { return 0x210a }
+        if c == 'o' { return 0x2134 }
+        return 0x1d49c + i
+    }
+    if style == "mathfrak" {
+        if c == 'C' { return 0x212d }
+        if c == 'H' { return 0x210c }
+        if c == 'I' { return 0x2111 }
+        if c == 'R' { return 0x211c }
+        if c == 'Z' { return 0x2128 }
+        return 0x1d504 + i
+    }
+    cp
+}

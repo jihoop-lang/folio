@@ -1,0 +1,83 @@
+import "../testing/sites.jhp" *
+import std.text { repeat }
+
+fn render(ctx: *Context, source: str) -> str {
+    init(ctx);
+    replace_file(ctx, "docs/boolean.md", format(ctx.mem, f"# Math\n\n{source}\n"))
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    read(ctx, "dist/boolean/index.html")
+}
+
+// Combine scripts in either order and consume one token in an unbraced argument.
+pub fn test_scripts(ctx: *Context) {
+    let page = render(ctx, `$x^2_i + x_i^2 + y^12 + f'' + a^{{23}}$`)
+    expect_equal(count(page, "<msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup>"), 2)
+    has(page, ["<msup><mi>y</mi><mn>1</mn></msup><mn>2</mn>", "<mo>′′</mo>",
+               "<msup><mi>a</mi><mn>23</mn></msup>", "f&#39;&#39;"])
+}
+
+// Place a fraction inside a root and give display operators real limits.
+pub fn test_structure(ctx: *Context) {
+    let page = render(ctx, `$$
+\left\| \sum_{n=1}^{N} \frac{\sqrt[3]{a_n}}{\sqrt I}\right\|
+$$`)
+    has(page, [`display="block"`, `<mo fence="true" stretchy="true">∥</mo>`,
+        `<munderover><mo largeop="true" movablelimits="true">∑</mo>`,
+        "<mfrac><mroot><msub><mi>a</mi><mi>n</mi></msub><mn>3</mn></mroot>",
+        "<msqrt><mi>I</mi></msqrt></mfrac>"])
+}
+
+// Align relations across rows and preserve operator and alphabet distinctions.
+pub fn test_aligned(ctx: *Context) {
+    let page = render(ctx, `$$
+\begin{aligned}
+\operatorname{Spec}(\mathbb Z) &\xrightarrow{f} \mathcal O,\\
+\mathfrak m &\overset{\cong}{\longrightarrow} \mathbf F_2
+\end{aligned}
+$$`)
+    expect_equal(count(page, "<mtr>"), 2)
+    expect_equal(count(page, "<mtd>"), 4)
+    has(page, [`<mi mathvariant="normal">Spec</mi>`, ">ℤ</mi>", ">𝒪</mi>", ">𝔪</mi>", ">𝐅</mi>",
+               `minsize="3em">→</mo>`, "<mi>f</mi>", "<mo>⟶</mo><mo>≅</mo>", "&amp;\\xrightarrow"])
+}
+
+// Keep both TeX and rendered text escaped, including HTML-looking text.
+pub fn test_escaping(ctx: *Context) {
+    let page = render(ctx, `A $\text{한글 <img> \& "x"} + a < b$ and $\epsilon\ne\varepsilon \& x$.`)
+    has(page, ["<mtext>한글 &lt;img&gt; &amp; &quot;x&quot;</mtext>", "<mo>&lt;</mo>",
+               "<mi>ϵ</mi><mo>≠</mo><mi>ε</mi>", `\text{한글 &lt;img&gt; \&amp; &quot;x&quot;}`])
+    expect(!contains(page, "<img>"))
+    expect(contains(page, "<mo>&amp;</mo>"))
+}
+
+// Map alphabet gaps, digits and the two different forms of bold epsilon.
+pub fn test_letters(ctx: *Context) {
+    let page = render(ctx, `$\mathbb C \mathcal B \mathfrak H \mathbf{\epsilon\varepsilon 42} \mathsf{Az} x$`)
+    has(page, [">ℂ</mi>", ">ℬ</mi>", ">ℌ</mi>", ">𝛜</mi>", ">𝛆</mi>", "<mn>𝟒𝟐</mn>",
+               ">𝖠</mi>", ">𝗓</mi>", "<mi>x</mi>"])
+}
+
+fn reject(ctx: *Context, source: str, diagnostic: str) {
+    replace_file(ctx, "docs/boolean.md", format(ctx.mem, f"# Math\n\n{source}\n"))
+    expect_command(ctx, [binary(ctx), "build"], 1, AnyOutput, includes(diagnostic))
+}
+
+// Report errors at the source line before publishing a partial formula.
+pub fn test_invalid(ctx: *Context) {
+    init(ctx);
+    reject(ctx, `$$
+x +
+
+\unknown{x}
+$$`, "boolean.md:6: math: unknown command \\unknown")
+    reject(ctx, `$\frac{1}$`, "boolean.md:3: math: missing argument")
+    reject(ctx, `$x_1_2$`, "duplicate subscript")
+    reject(ctx, `$\mathbb x$`, "double-struck letters must be uppercase")
+    reject(ctx, `$\sqrt{a$`, "unclosed group")
+    reject(ctx, `$\left(x$`, "missing \\right delimiter")
+    reject(ctx, `$\begin{aligned}a&b\end{matrix}$`, "expected end of aligned")
+    reject(ctx, `$\href{url}{text}$`, "unknown command \\href")
+    let nested = repeat(ctx.mem, "{", 80)
+    reject(ctx, format(ctx.mem, f"$$\n{nested}x\n$$"), "too many nested groups")
+}

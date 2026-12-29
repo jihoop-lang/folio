@@ -29,15 +29,6 @@
     if (show) button.append(text)
   }
 
-  // Static builds can typeset at build time. Other builds load local KaTeX
-  // only on pages with formulas. Shell examples and code are never scanned.
-  for (const math of document.querySelectorAll('.folio-math')) {
-    if (!window.katex || math.querySelector('.katex')) continue
-    katex.render(math.textContent, math, {
-      displayMode: math.dataset.display === 'true', throwOnError: false, trust: false
-    })
-  }
-
   for (const signature of document.querySelectorAll('.folio-signature code')) {
     FolioJihoop.highlight(signature.textContent, signature)
   }

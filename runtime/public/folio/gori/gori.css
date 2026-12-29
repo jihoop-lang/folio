@@ -1,0 +1,56 @@
+@font-face {
+  font-family: "Jihoop Gori";
+  src: url(JihoopGori-Regular.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jihoop Gori";
+  src: url(JihoopGori-Bold.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jihoop Gori Mono";
+  src: url(JihoopGoriMono-Regular.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jihoop Gori Mono";
+  src: url(JihoopGoriMono-Bold.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jihoop Gori Mono";
+  src: url(JihoopGoriMono-Italic.woff2) format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jihoop Gori Mono";
+  src: url(JihoopGoriMono-BoldItalic.woff2) format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jihoop Gori Emoji";
+  src: url(JihoopGoriEmoji-Regular.woff2) format("woff2");
+  font-display: swap;
+  unicode-range: U+200D, U+2615, U+2695, U+2728, U+2764, U+FE0E-FE0F, U+1F000-1FAFF;
+}
+/* One emoji spans two 580-unit cells in Gori Mono. */
+@font-face {
+  font-family: "Jihoop Gori Mono Emoji";
+  src: url(JihoopGoriEmoji-Regular.woff2) format("woff2");
+  font-display: swap;
+  size-adjust: 116%;
+  unicode-range: U+200D, U+2615, U+2695, U+2728, U+2764, U+FE0E-FE0F, U+1F000-1FAFF;
+}
+:root {
+  --gori: "Jihoop Gori Emoji", "Jihoop Gori", sans-serif;
+  --gori-mono: "Jihoop Gori Mono Emoji", "Jihoop Gori Mono", monospace;
+}

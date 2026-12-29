@@ -6,7 +6,7 @@
 
 Folio turns a directory of Markdown files into a static site. The parser,
 link resolver, template engine, search indexer and library reference generator
-are [written in jihoop](src/main.jhp). A page can include LaTeX math and
+are [written in Jihoop](src/main.jhp). A page can include TeX formulas and
 editable jihoop examples. Readers can **Run** a program or **Check** a proof
 using the compiler in a browser worker.
 
@@ -66,20 +66,19 @@ FOLIO_PORT=0 folio serve out/notes/dist -- sh -c 'curl -fsS "$FOLIO_URL"'
 
 ```sh
 out/folio build out/notes/folio.toml
-node runtime/typeset.cjs out/notes/dist
+out/folio verify out/notes/folio.toml
 ```
 
 Publish the contents of `out/notes/dist/` over HTTP. URLs are relative, so
 a project subdirectory works. Use a fresh `--out DIR` for a release. Builds
 overwrite generated paths and leave other files, including deleted pages
-from older builds, alone. The Node.js step is optional. It renders formulas
-into HTML and MathML at build time, reports invalid math and removes the
-browser math script. Without that step, pages containing math load the
-bundled KaTeX locally. No npm install or CDN is needed.
+from older builds, alone. Folio's [Jihoop math parser](src/math.jhp)
+writes MathML directly into each page and preserves the TeX annotation.
+Readers can see formulas with JavaScript disabled. If your build script
+ran a separate math pass, remove that step.
 
-Check a finished manual with `out/folio verify notes/folio.toml`. Use the same
-`--out DIR` you passed to `build`. Add `--strict` after typesetting a manual
-whose translations share an outline. See [publication](docs/publish.md).
+Use the same `--out DIR` for `build` and `verify`. Add `--strict` to `verify`
+when translations share an outline. See [publication](docs/publish.md).
 
 ## Write a lesson
 
@@ -162,8 +161,9 @@ unordered lists, emphasis with asterisks, links, images, quotes, pipe
 tables, horizontal rules, code spans, backtick and tilde fences, inline
 `$…$` and display `$$…$$` math. Start display math on its own line. Escape
 a literal dollar with `\$`. Code is kept literal. Raw HTML in Markdown
-is escaped. This is a subset of Markdown. Use trusted layouts for HTML
-and KaTeX-supported math commands for formulas.
+is escaped. Use trusted layouts for HTML. The [formula guide](docs/writing.md#formulas)
+shows the supported TeX subset. An unknown command or an unbalanced group
+stops the build with a file name and line number.
 
 ## Configure a book
 
@@ -216,7 +216,16 @@ reader and output assets stay unchanged.
 
 The bundled theme adapts the [organization website](https://github.com/jihoop-lang/jihoop-lang.github.io)
 under Apache-2.0. The rabbit, lake, pixel icons and lettering are based on
-its assets. Font licenses travel with the theme under `public/jihoop/`.
+its assets.
+
+The default reader and the Jihoop theme use [Jihoop Gori](https://github.com/jihoop-lang/fonts)
+for English and Korean text and Gori Mono for code. Gori Emoji supplies
+color emoji that occupy two cells in code. Pages with formulas use Gori Math
+for operators, accents and scalable delimiters. Folio copies the WOFF2 files
+and [their license](runtime/public/folio/gori/OFL.txt) to
+`folio/gori/`. The `{{head}}` slot loads [gori.css](runtime/public/folio/gori/gori.css).
+A standalone home page can link `folio/gori/gori.css` and use `var(--gori)` and
+`var(--gori-mono)` in its stylesheet.
 
 ### Templates
 
@@ -268,10 +277,10 @@ the two starter blocks with the real WebAssembly compiler.
 Use `jihoop test starter/stdin starter/stdin_limit` to check standard
 input, end of file and the UTF-8 byte limit.
 
-To check the Jihoop theme in Chromium, install `playwright-core` under
-`out/browser` and run `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme`.
+To check the theme and math layout in Chromium, install `playwright-core`
+under `out/browser` and run
+`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/math`.
 
 Folio is distributed under [Apache-2.0](LICENSE). The browser WASI worker
 and highlighting code adapt the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4/site).
-The bundled KaTeX 0.19.1 files and fonts retain their [MIT license](runtime/public/folio/katex/LICENSE.txt).
-The stylesheet uses the swap variant with WOFF2 font URLs.
+The bundled Gori fonts include the [SIL Open Font License 1.1](runtime/public/folio/gori/OFL.txt).
