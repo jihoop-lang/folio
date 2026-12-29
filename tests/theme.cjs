@@ -5,6 +5,7 @@ const { chromium } = require('playwright-core')
 
 async function manual(browser, root) {
   const page = await browser.newPage()
+  const plain = await browser.newPage({javaScriptEnabled:false, viewport:{width:375,height:820}})
   page.setDefaultTimeout(5000)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
@@ -27,14 +28,26 @@ async function manual(browser, root) {
 
   for (const lang of ['en', 'ko']) {
     const home = new URL(lang === 'ko' ? 'ko/' : './', root).href
+    // Manuals have different numbers of guides and examples. Compare the
+    // enhanced controls to the links and headings available without scripts.
+    await plain.goto(home)
+    assert(await plain.locator('#site-nav').isVisible())
+    const examples = 'article > section:nth-child(3) > section'
+    const guides = 'article > section:nth-child(2) > ul > li > a'
+    const ids = await plain.locator(examples + ' > h3').evaluateAll(list => list.map(h => h.id))
+    const hrefs = await plain.locator(guides).evaluateAll(list => list.map(a => a.href))
+    assert(ids.length && hrefs.length, home)
+    assert.equal(await plain.locator(examples + ':visible').count(), ids.length)
     await page.goto(home)
     const tabs = page.getByRole('tab')
     const toggle = page.locator('.toggle')
     const nav = page.locator('#site-nav')
-    assert.equal(await tabs.count(), 3)
+    assert.deepEqual(await tabs.evaluateAll(list => list.map(tab =>
+      document.getElementById(tab.getAttribute('aria-controls'))?.querySelector('h3')?.id
+    )), ids)
     assert.equal(await page.locator('html').getAttribute('lang'), lang)
     assert.equal(await page.locator('h1').count(), 1)
-    assert.equal(await page.locator('article > section:nth-child(2) li').count(), 3)
+    assert.deepEqual(await page.locator(guides).evaluateAll(list => list.map(a => a.href)), hrefs)
     await resources()
     const loaded = await page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family))
     for (const family of ['Letters', 'Jihoop Gori', 'Jihoop Gori Mono']) assert(loaded.includes(family), family)
@@ -81,7 +94,8 @@ async function manual(browser, root) {
     assert(!await nav.isVisible())
     assert(page.url().includes('#'))
     await tabs.first().focus()
-    for (const [key, i] of [['ArrowUp', 2], ['Home', 0], ['ArrowDown', 1], ['End', 2]]) {
+    const end = ids.length - 1
+    for (const [key, i] of [['ArrowUp', end], ['Home', 0], ['ArrowDown', 1 % ids.length], ['End', end]]) {
       await page.keyboard.press(key)
       assert.equal(await tabs.nth(i).getAttribute('aria-selected'), 'true')
       assert.equal(await page.getByRole('tabpanel').count(), 1)
@@ -125,10 +139,6 @@ async function manual(browser, root) {
   }
   assert.deepEqual(errors, [])
   await page.close()
-  const plain = await browser.newPage({javaScriptEnabled:false, viewport:{width:375,height:820}})
-  await plain.goto(root)
-  assert(await plain.locator('#site-nav').isVisible())
-  assert.equal(await plain.locator('article section section:visible').count(), 3)
   await plain.close()
   console.log('Checked', root)
 }
