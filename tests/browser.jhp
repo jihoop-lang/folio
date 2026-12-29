@@ -11,6 +11,20 @@ pub fn test_theme(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/theme.cjs"])
 }
 
+// Copy multiline examples from an embedded manual that cannot open native prompts.
+pub fn test_copy(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\n")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", "# 복사\n\n~~~jihoop\n// 예시\n\n\tprintln(\"<a> & 🌱\")\n~~~\n")
+    cli(ctx, ["build"]);
+    write(ctx, "dist/embed.html", `<iframe width="300" height="580" src="ko/"
+    sandbox="allow-scripts" allow="clipboard-write 'none'"></iframe>`)
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/copy.cjs")])
+}
+
 // Search decomposed identifiers and highlight whole function names in the API.
 pub fn test_identifiers(ctx: *Context) {
     unicode_library(ctx)
