@@ -74,6 +74,17 @@ bytes from standard input, including NUL and line breaks. The worker adds
 no newline and saves no input between runs. The compiler never receives the
 text and `mode: 'check'` ignores it. The 64 KiB output limit is separate.
 
+## Correct an error
+
+Try changing the call to `read_int()` above to `read_it()`. Run the program
+and select the underlined location at the start of the error message.
+You can also focus it with Tab and press Enter. The editor scrolls to the
+reported position and selects `read_it`. Type `read_int` and run again.
+
+This also works when checking a proof. The location refers to the current
+example, `demo.jhp`. The compiler counts columns in UTF-8 bytes, so a
+column number can differ from the number of characters you see.
+
 ## Markdown
 
 Use headings, flat lists, emphasis, links, images, quotes and pipe tables. Start display math on its own line between pairs of dollar signs. Raw HTML is escaped. Put trusted markup in a [layout](layout.md).

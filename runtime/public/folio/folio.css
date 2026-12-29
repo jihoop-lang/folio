@@ -142,6 +142,10 @@
 .folio-stdin textarea:focus-visible { outline: 2px solid #9bd4cc }
 .folio-block pre.folio-output { background: #0003; border-top: 1px solid #ffffff20; max-height: 14rem; padding-block: .86rem; color: #cdd8e1; white-space: pre-wrap; overflow-wrap: anywhere }
 .folio-output[data-state=error] { color: #ffad9f !important }
+.folio-output button.folio-location {
+  text-decoration: underline; text-underline-offset: .2em; min-height: 1.5rem;
+}
+.folio-output button.folio-location:focus-visible { outline-color: currentColor }
 .folio-output[data-state=success] { color: #a2e9b4 !important }
 .folio-block .kw { color: #ff9889 }
 .folio-block .num { color: #ffda8e }
