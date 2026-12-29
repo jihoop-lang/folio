@@ -175,6 +175,25 @@ pub fn test_search(ctx: *Context) {
     run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/search.cjs")])
 }
 
+// Find API entries by pasting an import, while retaining matching examples.
+pub fn test_import_lookup(ctx: *Context) {
+    search_sample(ctx)
+    mkdir(ctx, "lib/예제")
+    write(ctx, "lib/예제/계산.jhp", "pub fn 제곱(x: i64) -> i64 { x * x }\n")
+    for folder in ["docs", "docs/ko"] {
+        write(ctx, format(ctx.mem, f"{folder}/imported.md"), `# Import
+
+~~~jihoop
+import core.bool { keep }
+~~~
+`)
+    }
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/import-lookup.cjs")])
+}
+
 // Prefer the typed spelling of a declaration, including forwarded names.
 pub fn test_symbol_case(ctx: *Context) {
     unicode_library(ctx)

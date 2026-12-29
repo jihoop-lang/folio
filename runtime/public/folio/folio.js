@@ -605,6 +605,7 @@
   const queryLimit = 2048
   let entries, loading, found, returning
   const forwards = new Map(), foldedForwards = new Map()
+  const moduleFiles = new Map()
 
   // Keep the departing page's search with that history entry. Don't add
   // a Back step, put queries in links or open a dialog over a restored draft.
@@ -729,25 +730,52 @@
       rules.push({module: spell(edge.module), name: spell(edge.name), alias: spell(edge.alias)})
     }
   }
+  // Accept one import copied from a declaration or a code block. Resolve
+  // quoted paths through the index, including package and nested mod.jhp.
+  function pastedImport(text) {
+    if (text.length > queryLimit) return
+    const parts = /^(?:pub\s+)?import\s+(?:"(@[^"]+)"|([^\s"{}*]+))\s*(.*)$/.exec(text)
+    if (!parts) return
+    const [, file, name, selection] = parts
+    const path = file ? moduleFiles.get(file.includes('/') ? file : file + '/mod.jhp') : name
+    if (!path) return
+    if (!selection || selection === '*' || /^as\s+\S+$/.test(selection)) return {path, members: ['']}
+    if (!selection.startsWith('{') || !selection.endsWith('}')) return
+    const fields = selection.slice(1, -1).split(',')
+    if (!fields.at(-1).trim()) fields.pop()
+    const members = []
+    for (const field of fields) {
+      const words = field.trim().split(/\s+/)
+      if (!words[0]) return
+      if (words.length !== 1 && (words.length !== 3 || words[1] !== 'as')) return
+      members.push(words[0])
+    }
+    if (members.length) return {path, members}
+  }
   // Follow a qualified public name back to its definition. A wildcard
   // forwards every member, a selection can rename it, and a namespace
-  // alias consumes one component. Visit each module/member pair once.
-  function publicTargets(identifier, graph) {
+  // alias consumes one component. Keep the earliest selection for each
+  // module/member pair even if several public paths reach it.
+  function publicTargets(identifier, graph, selection) {
     const targets = new Map()
     const pending = []
-    function visit(path, member) {
-      if (!targets.has(path)) targets.set(path, new Set())
+    function visit(path, member, order = 0) {
+      if (!targets.has(path)) targets.set(path, new Map())
       const members = targets.get(path)
-      if (members.has(member)) return
-      members.add(member)
+      if (members.has(member) && members.get(member) <= order) return
+      members.set(member, order)
       const rules = graph.get(path)
-      if (rules && member) pending.push({rules, member})
+      if (rules && member) pending.push({rules, member, order})
     }
-    for (let i = identifier.indexOf('.'); i > 0 && i + 1 < identifier.length; i = identifier.indexOf('.', i + 1)) {
-      const path = identifier.slice(0, i)
-      if (graph.has(path)) visit(path, identifier.slice(i + 1))
+    if (selection) {
+      selection.members.forEach((name, index) => visit(selection.path, name, index))
+    } else {
+      for (let i = identifier.indexOf('.'); i > 0 && i + 1 < identifier.length; i = identifier.indexOf('.', i + 1)) {
+        const path = identifier.slice(0, i)
+        if (graph.has(path)) visit(path, identifier.slice(i + 1))
+      }
     }
-    for (const {rules, member} of pending) {
+    for (const {rules, member, order} of pending) {
       const dot = member.indexOf('.')
       const first = dot === -1 ? member : member.slice(0, dot)
       const rest = member.slice(first.length)
@@ -755,7 +783,7 @@
         const exposed = alias || name
         if (exposed && exposed !== first) continue
         const original = !exposed ? member : name ? name + rest : rest.slice(1)
-        visit(module, original)
+        visit(module, original, order)
       }
     }
     return targets
@@ -779,13 +807,20 @@
       return
     }
     const keys = terms.map(initialKey)
-    const exact = publicTargets(spelling, forwards)
+    const selection = pastedImport(typed)
+    const exact = publicTargets(spelling, forwards, selection)
     const targets = publicTargets(identifier, foldedForwards)
     const matches = []
     for (const e of entries) {
       // Forwarding a module's members does not forward every file below it.
       const member = e.heading === e.page ? '' : e.heading
-      const named = exact.get(e.module)?.has(member)
+      const order = exact.get(e.module)?.get(member)
+      const named = order !== undefined
+      if (selection && named) {
+        // Show the bindings in source order, then ordinary textual matches.
+        matches.push({e, score: 14, order, viaImport: selection.path !== e.module})
+        continue
+      }
       const viaImport = e.symbol !== spelling && (named || (e.qualified !== identifier &&
         targets.get(e.foldedModule)?.has(member.toLowerCase())))
       const termScore = viaImport ? 1 : matchTerms(e, terms, keys)
@@ -802,7 +837,7 @@
         : e.page.toLowerCase().includes(query) ? 3 : e.content.includes(query) ? 2 : 1
       matches.push({e, score: Math.max(score, termScore), viaImport})
     }
-    matches.sort((a, b) => b.score - a.score)
+    matches.sort((a, b) => b.score - a.score || (a.order ?? 0) - (b.order ?? 0))
     if (!matches.length) {
       message.textContent = t('No matches. Try a different phrase.', '검색 결과가 없습니다. 다른 표현을 입력해 보세요.')
       return
@@ -862,8 +897,10 @@
         const fold = name => normalize(name)?.toLowerCase()
         forwards.clear()
         foldedForwards.clear()
+        moduleFiles.clear()
         entries = (await response.json()).map(({page, heading, url, text, markup, math, headingSource, module, reexports}) => {
           const path = normalize(module)
+          if (path && page === heading) moduleFiles.set(page.normalize(), path)
           if (path && reexports) {
             addForwards(forwards, path, reexports, normalize)
             addForwards(foldedForwards, path, reexports, fold)

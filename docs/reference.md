@@ -16,6 +16,12 @@ println(trim("  hello  "))
 For a member such as `Choice.value`, the copied statement imports
 `Choice`. Keep the full name `Choice.value` when calling it.
 
+Paste an import line into search to find its definitions. For example,
+`import std.arena { release, arena }` lists `release` and `arena` in that
+order, followed by matching examples. For a local alias such as
+`trim as clean`, Folio looks up `trim`. A wildcard such as
+`import "@std/text.jhp" *` finds the module page.
+
 The page and search index show the statement of a theorem. For example,
 `pub theorem same : true == true by refl` appears as
 `pub theorem same : true == true`. The same rule applies to proofs in

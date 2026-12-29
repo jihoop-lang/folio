@@ -267,7 +267,8 @@ at `api/std/io/` with a copyable `import "@std/io.jhp" *`. Each page lists
 direct imports, including aliases and selected names. A `pub` marks a
 re-export. Links to other files stay in the reader's language. Choose
 **Copy import** beside a declaration to [import only that name](docs/reference.md)
-or its enclosing namespace.
+or its enclosing namespace. Paste the statement into search to find
+the declaration again.
 
 Write `// > ` before each [example line](docs/reference.md#add-an-example)
 above a public declaration. **Example** shows the code with its import.
