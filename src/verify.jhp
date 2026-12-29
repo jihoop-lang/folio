@@ -177,23 +177,7 @@ fn link_target(m: *Manual, path: *u8, origin: *u8, href: *u8) {
     }
 }
 
-fn scan_css(m: *Manual, path: *u8, origin: *u8) {
-    let a = m.site.a
-    let data = read_text(a, path)
-    var i = find(data, 0, "url(")
-    while i >= 0 {
-        i += 4
-        let end = find(data, i, ")")
-        if end < 0 { fail_at(path, 0, "unterminated CSS url()") }
-        var value = trim(a, substring(a, data + i, end - i))
-        let size = length(value)
-        if size > 1 && (value[0] == '"' || value[0] == 39) && value[0] == value[size - 1] {
-            value = substring(a, value + 1, size - 2)
-        }
-        if value[0] != '#' { link_target(m, path, origin, value) }
-        i = find(data, end + 1, "url(")
-    }
-}
+include "verify/css.jhp"
 
 fn route_of(page: *Page) -> *u8 {
     if page.prev == null { return page.book.route }

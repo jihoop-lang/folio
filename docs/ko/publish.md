@@ -21,6 +21,11 @@ folio serve preview
 하위 디렉터리에서도 링크가 동작합니다. 빌드할 때 [수식](writing.md#수식)을
 MathML로 변환하고 수식이 있는 페이지에 Gori Math 글꼴의 스타일시트를 연결합니다.
 
+테마를 추가할 때 `@import`와 `url()`의 경로는 해당 스타일시트를 기준으로
+작성하세요. 예를 들어 `theme/main.css`의 `url("images/Map (2).svg")`는
+`theme/images/Map (2).svg`를 가리킵니다. `folio verify`로 빠진 스타일시트나
+이미지, 글꼴이 있는지 확인하세요.
+
 언어별로 `search.json` 파일이 하나씩 생성됩니다. 검색 도구를 직접 만들 때
 `text` 필드에서 문단 안의 마크다운 원문과 코드 블록 내용을 읽을 수 있습니다.
 `markup` 배열이 있으면 숫자를 두 개씩 읽어 첫 번째 숫자만큼 UTF-8 바이트를
