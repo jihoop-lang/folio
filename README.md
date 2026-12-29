@@ -92,7 +92,8 @@ site root.
 Press `/` or Ctrl+K to search this language's chapters. Try a pointer
 type such as `*u8`, a theorem name or a [qualified name](docs/reference.md#make-an-item-searchable)
 such as `std.slice.sum`. [Search snippets](docs/writing.md#markdown)
-keep literal code and omit link destinations.
+keep literal code and omit link destinations. Press Ctrl+Enter or
+Cmd+Enter in the search field to compare results in separate tabs.
 
 ````md
 # Logic

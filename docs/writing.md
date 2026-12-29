@@ -145,6 +145,12 @@ Use the up and down arrows in the search field to select a result, then
 press Enter to open it. For more than 50 matches, use the buttons next to
 the result count or press Page Down and Page Up to move between pages.
 
+Press Ctrl+Enter or Cmd+Enter to open the selection in a new tab and
+keep the list open. If you followed a result in the same tab, go back
+and press `/` to resume at that result. Folio keeps the query and
+destination in the departing page's browser history entry. The address
+you copy stays the same.
+
 Search accepts both `\pi_1` and `π₁` for $\pi_1$. Results and navigation
 use a single line of text for each formula. The chapter keeps its full
 math layout. A command inside a code span still appears literally.
