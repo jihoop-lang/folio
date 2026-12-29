@@ -13,6 +13,8 @@
     check: 'm4 12 5 5 11-11',
     run: 'M6 4v16l13-8z',
     stop: 'M5 5h14v14H5z',
+    previous: 'M15 5l-7 7 7 7',
+    next: 'M9 5l7 7-7 7',
     close: 'M5 5l14 14M19 5 5 19'
   }
   function label(button, icon, text, show = false) {
@@ -248,8 +250,20 @@
   const input = element('input')
   const results = element('div', 'folio-results')
   const message = element('p')
+  const choice = element('span', 'folio-choice')
+  const feedback = element('div', 'folio-feedback')
+  const pages = element('div', 'folio-pages')
+  const previous = element('button')
+  const next = element('button')
   const row = element('div', 'folio-query')
   message.setAttribute('role', 'status')
+  label(previous, 'previous', t('Previous results', '이전 검색 결과'))
+  label(next, 'next', t('Next results', '다음 검색 결과'))
+  previous.onclick = () => turnPage(-1)
+  next.onclick = () => turnPage(1)
+  pages.hidden = true
+  pages.append(previous, next)
+  feedback.append(message, pages)
   label(close, 'close', t('Close', '닫기'))
   close.onclick = () => dialog.close()
   input.type = 'search'
@@ -257,17 +271,30 @@
   input.setAttribute('aria-label', input.placeholder)
   dialog.setAttribute('aria-label', input.placeholder)
   row.append(input, close)
-  dialog.append(row, message, results)
+  dialog.append(row, feedback, results)
   document.body.append(dialog)
-  let entries, loading, active = -1
+  const pageSize = 50
+  let entries, loading, found
+
+  // Keep the active index in the full ranked list. Only the visible page
+  // needs snippets and DOM nodes, even for a library with thousands of hits.
   function select(index) {
-    const list = results.children
-    if (list[active]) list[active].classList.remove('selected')
-    active = index
-    if (list[active]) {
-      list[active].classList.add('selected')
-      list[active].scrollIntoView({block: 'nearest'})
-    }
+    const first = index - index % pageSize
+    if (found.active < first || found.active >= first + pageSize) showPage(first)
+    else results.children[found.active - first].classList.remove('selected')
+    found.active = index
+    const selected = results.children[index - first]
+    selected.classList.add('selected')
+    selected.scrollIntoView({block: 'nearest'})
+    const {e} = found.matches[index]
+    choice.textContent = ' ' + (index + 1) + '. ' + e.heading + (e.heading === e.page ? '' : ' · ' + e.page)
+  }
+  function turnPage(delta) {
+    const first = (Math.floor(found.active / pageSize) + delta) * pageSize
+    if (first < 0 || first >= found.matches.length) return
+    const button = document.activeElement
+    select(first)
+    if (pages.contains(button) && button.disabled) input.focus({preventScroll: true})
   }
   let graphemes
   function excerpt(text, query, terms, formulas) {
@@ -316,7 +343,8 @@
     const terms = query.split(/\s+/)
     const identifier = terms.join('.')
     results.replaceChildren()
-    active = -1
+    found = null
+    pages.hidden = true
     if (!query) {
       message.textContent = t('Search by topic, code or theorem name.', '주제, 코드 또는 정리 이름을 입력하세요.')
       return
@@ -332,10 +360,26 @@
       matches.push({e, score})
     }
     matches.sort((a, b) => b.score - a.score)
-    message.textContent = matches.length > 50 ? t('First 50 of ' + matches.length + ' results', matches.length + '개 중 처음 50개')
-      : matches.length ? t(matches.length + ' results', matches.length + '개 항목')
-      : t('No matches. Try a different phrase.', '검색 결과가 없습니다. 다른 표현을 입력해 보세요.')
-    for (const {e} of matches.slice(0, 50)) {
+    if (!matches.length) {
+      message.textContent = t('No matches. Try a different phrase.', '검색 결과가 없습니다. 다른 표현을 입력해 보세요.')
+      return
+    }
+    found = {matches, query, terms, active: -1}
+    select(0)
+  }
+  function showPage(first) {
+    const {matches, query, terms} = found
+    const total = matches.length
+    const last = Math.min(first + pageSize, total)
+    pages.hidden = total <= pageSize
+    previous.disabled = first === 0
+    next.disabled = last === total
+    const range = last === first + 1 ? last : (first + 1) + '–' + last
+    message.textContent = pages.hidden ? t(total === 1 ? '1 result' : total + ' results', total + '개 항목')
+      : t(range + ' of ' + total + ' results', total + '개 중 ' + range + '번째')
+    message.append(choice)
+    results.replaceChildren()
+    for (const {e} of matches.slice(first, last)) {
       const a = element('a')
       a.href = book + e.url
       a.onclick = () => dialog.close()
@@ -345,7 +389,6 @@
       results.append(a)
     }
     results.scrollTop = 0
-    select(0)
   }
   async function open() {
     if (!dialog.open) dialog.showModal()
@@ -424,12 +467,17 @@
       dialog.close()
       return
     }
-    const n = results.children.length
-    if (!n) return
-    if (e.key === 'Enter') results.children[active]?.click()
+    if (!found) return
+    const n = found.matches.length
+    if (e.key === 'Enter') results.children[found.active % pageSize].click()
+    if ((e.key === 'PageDown' || e.key === 'PageUp') && !pages.hidden && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault()
+      turnPage(e.key === 'PageDown' ? 1 : -1)
+      return
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
-    select((active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n)
+    select((found.active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n)
   }
   dialog.onclick = e => {
     if (e.target === dialog) {

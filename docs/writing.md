@@ -100,6 +100,10 @@ Korean text matches whether you type a syllable or its component jamo.
 Browsers with `Intl.Segmenter` keep joined emoji and letters with combining
 marks together at both ends of a snippet.
 
+Use the up and down arrows in the search field to select a result, then
+press Enter to open it. For more than 50 matches, use the buttons next to
+the result count or press Page Down and Page Up to move between pages.
+
 Search accepts both `\pi_1` and `π₁` for $\pi_1$. Results and navigation
 use a single line of text for each formula. The chapter keeps its full
 math layout. A command inside a code span still appears literally.
