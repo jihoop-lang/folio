@@ -185,7 +185,7 @@ Folio는 WOFF2 파일과 [라이선스](runtime/public/folio/gori/OFL.txt)를
 
 Chromium에서 테마와 수식 배치를 확인하려면 `out/browser` 아래에
 `playwright-core`를 설치하고
-`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/math`을 실행하세요.
+`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/sections browser/math`을 실행하세요.
 
 ## 배포하기
 

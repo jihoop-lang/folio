@@ -16,6 +16,7 @@ fn slug(a: *Arena, title: *u8) -> *u8 {
 
 fn anchor_taken(page: *Page, id: *u8) -> bool {
     if equal(id, "content") { return true }
+    if page.book.site.theme != null && equal(id, "site-nav") { return true }
     var h = page.first
     while h != null {
         if equal(h.id, id) { return true }

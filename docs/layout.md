@@ -37,7 +37,7 @@ Run `folio verify` after building to check that each section exists.
 Use this theme for Jihoop project manuals. Replace the starter’s `folio.toml` with the example above and point `repository` to your source tree ending in a slash. Each overview starts with the project name, a short paragraph and a list of two links to the first chapter and examples. Follow the [English overview](../docs/README.md) and [Korean overview](../docs/ko/README.md) for the required headings.
 
 - `## Guides` contains three linked summaries. Start with a chapter link, then add an optional icon like `![](@/jihoop/computer.svg)` and a plain text summary.
-- `## Examples` has a short introduction, then a `###` heading per example. Use an image or code block and a caption. Arrow keys move between examples. Without JavaScript all examples stay visible.
+- `## Examples` has a short introduction, then a `###` heading per example. Use an image or code block and a caption. Arrow keys move between examples. A link to a `####` heading inside an example opens that tab and scrolls to the section. Without JavaScript all examples stay visible.
 - `## Resources` lists additional chapters, related manuals and the repository.
 
 ## Custom templates
