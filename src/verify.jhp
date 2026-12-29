@@ -150,8 +150,11 @@ fn example_link(m: *Manual, path: *u8, value: *u8) {
 fn link_target(m: *Manual, path: *u8, origin: *u8, href: *u8) {
     let a = m.site.a
     m.links += 1
-    if starts(href, "https://") || starts(href, "http://") || starts(href, "mailto:") ||
-        starts(href, "data:") { return }
+    let scheme = link_scheme(a, href)
+    if scheme != null {
+        if equal(scheme, "mailto") || equal(scheme, "data") { return }
+        if (equal(scheme, "https") || equal(scheme, "http")) && starts(href + length(scheme), "://") { return }
+    }
     var i = 0
     while href[i] != 0 && href[i] != '#' && href[i] != '?' { i += 1 }
     let route = local_route(a, path, origin, substring(a, href, i))

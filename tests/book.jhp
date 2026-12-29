@@ -56,3 +56,60 @@ pub fn test_search(ctx: *Context) {
     indexed(ctx, "web/book", "page", "@core/mod.jhp", "keep as identity")
     indexed(ctx, "web/book", "url", "api/core/util/item/#yes", "A proof.")
 }
+
+// Preserve source-relative links between editions, including overview and sibling pages.
+pub fn test_chapter_links(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko fr\"\nprefix = \"book\"\nrepository = \"https://example.org/blob/main/\"\n")
+    mkdir(ctx, "docs/ko")
+    mkdir(ctx, "docs/fr")
+    write(ctx, "docs/ko/README.md", "# 시작\n\n[English](../README.md#lessons)\n")
+    write(ctx, "docs/ko/첫장.md", `# 첫 장
+
+## 이름 둘
+
+[English](../boolean.md#double-negation)
+[Français](../fr/README.md)
+[Source](../../README.md)
+`)
+    write(ctx, "docs/fr/README.md", "# Bienvenue\n")
+    plus(ctx, "docs/README.md", "\n[한국어](ko/README.md)\n")
+    plus(ctx, "docs/boolean.md", "\n[번역](./ko/첫장.md?mode=read&at=10:30#이름-둘)\n")
+    cli(ctx, ["build"]);
+    expect(contains(read(ctx, "dist/book/index.html"), `href="../book/ko/">한국어</a>`))
+    expect(contains(read(ctx, "dist/book/boolean/index.html"), `href="../../book/ko/첫장/?mode=read&amp;at=10:30#이름-둘">번역</a>`))
+    expect(contains(read(ctx, "dist/book/ko/index.html"), `href="../../book/#lessons">English</a>`))
+    has(read(ctx, "dist/book/ko/첫장/index.html"), [
+        `href="../../../book/boolean/#double-negation">English</a>`,
+        `href="../../../book/fr/">Français</a>`,
+        `href="https://example.org/blob/main/README.md">Source</a>`])
+    cli(ctx, ["verify"]);
+}
+
+// Keep colons in a query string distinct from the link's scheme.
+pub fn test_chapter_query(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "docs/README.md", "\n[Lesson](boolean.md?next=https://example.org/#double-negation)\n")
+    cli(ctx, ["build"]);
+    expect(contains(read(ctx, "dist/index.html"), `href="./boolean/?next=https://example.org/#double-negation"`))
+    cli(ctx, ["verify"]);
+}
+
+// Let overview links use the same explicit current directory as chapter links.
+pub fn test_chapter_order(ctx: *Context) {
+    init(ctx);
+    replace_file(ctx, "docs/README.md", `# Welcome
+
+## Lessons
+
+- [Start here](./boolean.md)
+- [Then read this](another.md)
+`)
+    replace_file(ctx, "docs/boolean.md", "# First\n")
+    write(ctx, "docs/another.md", "# Another\n")
+    cli(ctx, ["build"]);
+    has(read(ctx, "dist/boolean/index.html"), [
+        `aria-current="page">Start here</a>`,
+        `rel="next" href="../another/"><span>Next</span>Then read this</a>`])
+    cli(ctx, ["verify"]);
+}

@@ -69,3 +69,12 @@ pub fn test_math(ctx: *Context) {
     replace_file(ctx, path, replace(ctx.mem, page, "6^2+6", "6^3+6"))
     rejects(ctx, "MathML does not match its TeX annotation")
 }
+
+// Treat the same HTTP and mail links as external in the builder and verifier.
+pub fn test_schemes(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "docs/README.md", "\n[Web](Https://example.org/guide.md) [Mail](MAILTO:user@example.org)\n")
+    cli(ctx, ["build"]);
+    has(read(ctx, "dist/index.html"), [`href="Https://example.org/guide.md"`, `href="MAILTO:user@example.org"`])
+    cli(ctx, ["verify"]);
+}

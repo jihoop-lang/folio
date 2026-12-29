@@ -45,3 +45,45 @@ pub fn test_search(ctx: *Context) {
     ctx.timeout_ms = 30000
     run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/search.cjs")])
 }
+
+// Follow section links into hidden examples on load, on a language switch and from search.
+pub fn test_sections(ctx: *Context) {
+    init(ctx);
+    replace_file(ctx, "folio.toml", `title = "Notes"
+languages = "en ko"
+theme = "jihoop"
+repository = "https://example.org/blob/main/"
+playground = "off"
+`)
+    remove(ctx, "docs/boolean.md")
+    replace_file(ctx, "docs/README.md", `# Notes
+## Guides
+## Examples
+### First
+#### Site nav
+##### Choice 0
+First example.
+### Maps $\pi_1$
+#### Example 0
+Second example.
+## Resources
+`)
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", `# 노트
+## 가이드
+## 예제
+### 처음
+#### 사이트 탐색
+##### 선택 항목
+첫 번째 예제.
+### 사상 $\pi_1$
+#### 자세히
+두 번째 예제.
+## 참고 자료
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/sections.cjs")])
+}

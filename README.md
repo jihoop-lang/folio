@@ -279,7 +279,7 @@ input, end of file and the UTF-8 byte limit.
 
 To check the theme and math layout in Chromium, install `playwright-core`
 under `out/browser` and run
-`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/math`.
+`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/sections browser/math`.
 
 Folio is distributed under [Apache-2.0](LICENSE). The browser WASI worker
 and highlighting code adapt the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4/site).

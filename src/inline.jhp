@@ -16,6 +16,7 @@ fn slug(a: *Arena, title: *u8) -> *u8 {
 
 fn anchor_taken(page: *Page, id: *u8) -> bool {
     if equal(id, "content") { return true }
+    if page.book.site.theme != null && equal(id, "site-nav") { return true }
     var h = page.first
     while h != null {
         if equal(h.id, id) { return true }
@@ -43,29 +44,76 @@ fn heading(page: *Page, title: *u8, level: i64) -> *Heading {
     return item
 }
 
-fn safe_link(a: *Arena, url: *u8) -> bool {
+// Only the first path segment can introduce a scheme. A query may itself
+// contain a URL, and a fragment may contain punctuation.
+fn link_scheme(a: *Arena, url: *u8) -> *u8 {
     var i = 0
-    var scheme_possible = true
+    while url[i] != 0 && url[i] != '/' && url[i] != '#' && url[i] != '?' {
+        if url[i] == ':' { return ascii_lower(a, substring(a, url, i)) }
+        i += 1
+    }
+    return null
+}
+
+fn safe_link(url: *u8, scheme: *u8) -> bool {
+    if scheme != null && !equal(scheme, "https") && !equal(scheme, "http") && !equal(scheme, "mailto") {
+        return false
+    }
+    var i = 0
     while url[i] != 0 {
         let c = url[i]
         if c <= 32 || c == 127 || c == '\\' { return false }
-        if scheme_possible && c == ':' {
-            let scheme = ascii_lower(a, substring(a, url, i))
-            if !equal(scheme, "https") && !equal(scheme, "http") && !equal(scheme, "mailto") { return false }
-            scheme_possible = false
-        }
-        if c == '#' || c == '?' || c == '/' { scheme_possible = false }
         i += 1
     }
     return true
 }
 
+// Markdown paths refer to the source tree. The first book lives in the
+// content directory, and each translation occupies one subdirectory.
+fn chapter_target(page: *Page, path: *u8, line: i64) -> *Page {
+    var book = page.book
+    let first = book.site.books
+    var file = path
+    if book != first && starts(file, "../") {
+        book = first
+        file = file + 3
+    }
+    let slash = find(file, 0, "/")
+    if slash >= 0 {
+        if book != first || find(file, slash + 1, "/") >= 0 { return null }
+        let lang = substring(book.site.a, file, slash)
+        book = first.next
+        while book != null && !equal(book.lang, lang) { book = book.next }
+        if book == null { return null }
+        file = file + slash + 1
+    }
+    let target = lookup(book, file)
+    if target == null { fail_at(page.path, line, join(book.site.a, "unknown page ", path)) }
+    return target
+}
+
 fn resolve_url(page: *Page, url: *u8, line: i64) -> *u8 {
     let site = page.book.site
     let a = site.a
-    if !safe_link(a, url) { fail_at(page.path, line, "unsupported link destination") }
+    let scheme = link_scheme(a, url)
+    if !safe_link(url, scheme) { fail_at(page.path, line, "unsupported link destination") }
     if starts(url, "@/") { return join(a, page.root, url + 2) }
-    if url[0] == '#' || url[0] == '/' || find(url, 0, ":") >= 0 { return url }
+    if url[0] == '#' || url[0] == '/' || scheme != null { return url }
+    var start = url
+    if starts(start, "./") { start = start + 2 }
+    if start[0] == '?' { return start }
+    var i = 0
+    while start[i] != 0 && start[i] != '#' && start[i] != '?' { i += 1 }
+    let file = substring(a, start, i)
+    if ends(file, ".md") {
+        let target = chapter_target(page, file, line)
+        if target != null {
+            var base = page.up
+            if target.book != page.book { base = join(a, page.root, target.book.route) }
+            if target.prev != null { base = join(a, base, target.url) }
+            return join(a, base, start + i)
+        }
+    }
     if starts(url, "../") && (site.repository != null || site.library != null) {
         var name = url + 3
         if page.book != site.books && starts(name, "../") { name = name + 3 }
@@ -84,18 +132,6 @@ fn resolve_url(page: *Page, url: *u8, line: i64) -> *u8 {
         }
         return join(a, repo, name)
     }
-    var start = url
-    if starts(start, "./") { start = start + 2 }
-    var i = 0
-    while start[i] != 0 && start[i] != '#' && start[i] != '?' { i += 1 }
-    let file = substring(a, start, i)
-    if ends(file, ".md") && find(file, 0, "/") < 0 {
-        let target = lookup(page.book, file)
-        if target == null { fail_at(page.path, line, join(a, "unknown page ", file)) }
-        let base = if target.prev == null { page.up } else { join(a, page.up, target.url) }
-        return join(a, base, start + i)
-    }
-    if start[0] == '?' { return start }
     return join(a, page.up, start)
 }
 
