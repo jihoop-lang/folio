@@ -202,6 +202,7 @@
     const reset = element('button', 'folio-reset')
     const go = element('button', 'folio-go')
     const withInput = !check && block.hasAttribute('data-stdin')
+    const example = block.closest('details.folio-example')
     const draft = draftFor(examples.length, original, mode, project, withInput)
     let saved = true
     title.setAttribute('role', 'status')
@@ -251,8 +252,14 @@
     }
     let input
     if (withInput) {
-      const field = element('label', 'folio-stdin', t('Program input', '프로그램 입력'))
+      const name = t('Program input', '프로그램 입력')
+      const optional = block.dataset.stdin === 'optional'
+      const field = element(optional ? 'details' : 'label', 'folio-stdin')
       input = element('textarea')
+      if (optional) {
+        field.append(element('summary', '', name))
+        input.setAttribute('aria-label', name)
+      } else field.append(name)
       input.rows = 2
       input.spellcheck = false
       input.autocomplete = 'off'
@@ -357,6 +364,7 @@
     function paint() {
       edited()
       const value = editor.value
+      if (example && value !== original) example.open = true
       const name = value === original ? lang : saved ? t('Draft', '임시 저장') : t('Unsaved', '미저장')
       if (title.textContent !== name) {
         title.textContent = name

@@ -166,6 +166,11 @@ Ctrl+Shift+Enter나 Cmd+Shift+Enter도 쓸 수 있습니다. **검사**는 중�
 `pub`은 다시 공개한 항목을 나타냅니다. 선언 옆의 **import 복사**를 누르면
 [그 이름이나 소속 모듈만 가져오는 코드](docs/ko/reference.md)를 복사합니다.
 
+공개 선언 바로 위에 [예제](docs/ko/reference.md#예제-추가하기)를 넣으려면
+각 줄을 `// > `로 시작하세요. **예제**를 펼치면 `import`가 포함된 코드를
+볼 수 있습니다. 실행기에 해당 모듈이 있으면 그 자리에서 수정하고 실행할 수
+있습니다.
+
 공개 선언과 바로 앞의 `//` 주석, 다시 공개할 때 선택한 이름은 검색할 수
 있습니다. 함수의 `verified`, `pure`, `readonly`와
 [명세](docs/ko/reference.md#함수-명세-표시하기)도 표시합니다.
@@ -240,6 +245,7 @@ Folio는 빌드할 때 [Jihoop 수식 파서](src/math.jhp)로 수식을 MathML�
 `out/browser`에 `playwright-core`를 설치한 뒤
 `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/drafts`로
 뒤로 가거나 새로고침했을 때 화면에 보이는 코드가 실행되는지 확인합니다.
+`browser/api_examples`로 프로그램 입력을 받는 라이브러리 예제를 실행해 봅니다.
 
 [설정과 템플릿 전체 목록](README.md#configure-a-book)과
 [jihoop 웹사이트의 실제 구성](https://github.com/jihoop-lang/jihoop/tree/main/site)을

@@ -268,6 +268,10 @@ re-export. Links to other files stay in the reader's language. Choose
 **Copy import** beside a declaration to [import only that name](docs/reference.md)
 or its enclosing namespace.
 
+Write `// > ` before each [example line](docs/reference.md#add-an-example)
+above a public declaration. **Example** shows the code with its import.
+If the playground bundles the module, readers can edit and run it there.
+
 Folio indexes public signatures, preceding `//` comments and names selected
 by re-exports. Functions keep `verified`, `pure`, `readonly` and their
 [contracts](docs/reference.md#show-a-function-contract).
@@ -300,6 +304,7 @@ under `out/browser` and run
 `NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/sections browser/math`.
 With the playground built, add `browser/drafts` to check that the compiler
 runs the code you see after going back or reloading.
+Use `browser/api_examples` to run a library example with program input.
 
 Folio is distributed under [Apache-2.0](LICENSE). The browser WASI worker
 and highlighting code adapt the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4/site).

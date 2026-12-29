@@ -267,7 +267,9 @@ dialog.folio-dialog[open] { display: flex; flex-direction: column }
 .folio-signature .comment { color: var(--folio-muted) }
 .folio article .folio-modules { list-style: none; padding-left: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(12rem,100%),1fr)); gap: .75rem 1.25rem; font: .94rem/1.6 var(--folio-mono) }
 .folio article .folio-modules li { padding: 0; margin: 0 }
-.folio-imports summary { cursor: pointer; font-weight: 600 }
+.folio-imports summary, .folio-example summary { cursor: pointer; font-weight: 600 }
+.folio-example > summary { color: var(--folio-accent); font: 600 1rem/2 var(--folio-ui) }
+.folio-example .folio-block { margin-top: .5rem }
 .folio article .folio-imports ul { padding: 0; list-style: none }
 .folio article .folio-imports li {
   display: flex; align-items: baseline; gap: .45rem; padding: .5rem 0; margin: 0;
