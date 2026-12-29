@@ -31,6 +31,12 @@ fn main() { io.print_int(6 * 6) }
 
 $x=6$이면 결과는 $6^2=36$입니다. `jihoop` 블록은 코드만 보여 줍니다. 완전한 프로그램에는 `jihoop run`, 증명에는 `jihoop check`를 사용하세요. 컴파일러를 함께 배포하면 Ctrl+Enter 또는 Cmd+Enter로 실행할 수 있습니다. 워커는 요청이 있을 때 컴파일러를 불러오고 실행 시간은 10초, 출력은 64 KiB로 제한합니다.
 
+`by` 증명이 있는 `jihoop check` 블록에서 **모든 목표**를 누르면 각 전술을
+실행하기 전의 가정과 목표가 보입니다. 기본 예제의 불 대수 수업에서
+`refl`에 커서를 놓고 **커서 위치의 목표**를 누르세요. Ctrl+Shift+Enter나
+Cmd+Shift+Enter를 눌러도 됩니다. 앞서 `cases x`가 증명을 `true`와 `false`로
+나누었으므로 두 경우의 목표를 모두 볼 수 있습니다.
+
 [실습 예제](https://jihoop-lang.github.io/jihoop/docs/ko/start/)를 확인하세요. 정적 사이트라면 `playground = "off"`로 설정해도 코드를 읽고 복사할 수 있습니다.
 
 ## 표준 입력

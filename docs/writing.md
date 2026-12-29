@@ -32,6 +32,12 @@ Existing links to `#using-for` continue to work.
 
 For $x=6$, the result is $6^2=36$. A plain `jihoop` block displays code. Use `jihoop run` for a complete program or `jihoop check` for a proof. With a compiler bundle, press Ctrl+Enter or Cmd+Enter to run a block. The worker loads the compiler on demand and limits a run to ten seconds and 64 KiB of output.
 
+In a `jihoop check` block with a `by` proof, choose **All goals** to see
+the assumptions and target before each tactic. In the starter's Boolean
+lesson, put the cursor on `refl` and choose **Goal at cursor** or press
+Ctrl+Shift+Enter or Cmd+Shift+Enter. The checker shows two goals because
+`cases x` splits the proof into the `true` and `false` branches.
+
 Try the [interactive lesson](https://jihoop-lang.github.io/jihoop/docs/start/). For a static site, set `playground = "off"`. The code remains readable and copyable.
 
 ## Standard input

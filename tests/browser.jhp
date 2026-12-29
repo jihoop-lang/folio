@@ -48,6 +48,24 @@ A short map $G:D\to C$.`)
     run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/math.cjs")])
 }
 
+// Inspect a single proof step or all branches with the installed WebAssembly compiler.
+pub fn test_goals(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\n")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", `# 증명
+
+~~~jihoop check
+theorem 한글 : (x: Bool) -> Path(Bool, !(!x), x) by { intro x; cases x; refl }
+~~~
+`)
+    cli(ctx, ["build"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 90000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/goals.cjs")])
+}
+
 // Reach every search result, including a short final page and an exact multiple of 50.
 pub fn test_results(ctx: *Context) {
     book(ctx)
