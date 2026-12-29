@@ -78,6 +78,12 @@ text and `mode: 'check'` ignores it. The 64 KiB output limit is separate.
 
 Use headings, flat lists, emphasis, links, images, quotes and pipe tables. Start display math on its own line between pairs of dollar signs. Raw HTML is escaped. Put trusted markup in a [layout](layout.md).
 
+To link a picture to a chapter, write
+`[![Explore the area of a square](@/plot.svg)](area.md)`. Describe the
+link's purpose inside the inner brackets. Folio uses this description
+as the image's alternative text, in search results and as the chapter
+label in a navigation list.
+
 Open and close inline code with the same number of backticks. Use two
 around a Jihoop raw string. The pipe in this example stays inside its
 cell. A closing bracket in `items[i]` also stays inside the code when

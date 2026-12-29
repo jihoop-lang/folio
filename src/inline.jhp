@@ -223,6 +223,21 @@ fn inline_label(page: *Page, h: *Heading, source: *u8, line: i64, links: bool) -
     plain_text(a, source, &marks, true)
 }
 
+// The alt attribute needs plain text. Keep the same markup ranges in the
+// enclosing heading or paragraph so search displays that description too.
+fn image_label(ctx: *Inline, source: *u8, offset: i64, depth: i64) -> *u8 {
+    let a = ctx.page.book.site.a
+    var marks = zeroed(Markup)
+    var desc = Inline { page: ctx.page, out: buffer(a), line: ctx.line, markup: &marks, label_only: true }
+    inline_text(&desc, source, 0, depth + 1, true)
+    var part = marks.first
+    while part != null {
+        mark_text(a, ctx.markup, offset + part.start, offset + part.end, part.label)
+        part = part.next
+    }
+    plain_text(a, source, &marks, true)
+}
+
 fn link_at(ctx: *Inline, s: *u8, offset: i64, image: bool, depth: i64) -> i64 {
     let a = ctx.page.book.site.a
     let b = ctx.out
@@ -242,7 +257,7 @@ fn link_at(ctx: *Inline, s: *u8, offset: i64, image: bool, depth: i64) -> i64 {
         add(b, "<img loading=\"lazy\" src=\"")
         html(b, url)
         add(b, "\" alt=\"")
-        html(b, label)
+        html(b, image_label(ctx, label, offset + start, depth))
         add(b, "\">")
     } else {
         add(b, "<a href=\"")
@@ -281,7 +296,8 @@ fn inline_text(ctx: *Inline, s: *u8, offset: i64, depth: i64, links: bool) {
             i = span.after
             continue
         }
-        if links && (c == '[' || (c == '!' && s[i + 1] == '[')) {
+        // A link can wrap a thumbnail, but never a second link.
+        if (links && c == '[') || (c == '!' && s[i + 1] == '[') {
             let n = link_at(ctx, s + i, offset + i, c == '!', depth)
             if n != 0 { i += n; continue }
         }
@@ -290,7 +306,9 @@ fn inline_text(ctx: *Inline, s: *u8, offset: i64, depth: i64, links: bool) {
             if end >= 0 {
                 omit(ctx, offset + i, offset + i + 1)
                 let formula = substring(a, s + i + 1, end - i - 1)
-                let label = math_span(ctx.page, b, formula, false, ctx.line)
+                let label = if ctx.label_only {
+                    render_math(b, formula, false, ctx.page.path, ctx.line)
+                } else { math_span(ctx.page, b, formula, false, ctx.line) }
                 if !equal(label, formula) { mark_text(a, ctx.markup, offset + i + 1, offset + end, label) }
                 omit(ctx, offset + end, offset + end + 1)
                 i = end + 1
