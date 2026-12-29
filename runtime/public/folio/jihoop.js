@@ -60,5 +60,55 @@ window.FolioJihoop = (() => {
     }
     return {start, stop}
   }
-  return {highlight, runner}
+  // The compiler uses one-based UTF-8 byte columns. Textarea selection
+  // offsets count UTF-16 code units. Only the active file is editable.
+  function errorLocation(source, output, file = 'demo.jhp') {
+    const headers = /^(.+?):([1-9]\d*):([1-9]\d*)(?=: error: )/gm
+    let lines
+    for (const match of output.matchAll(headers)) {
+      if (match[1] !== file) continue
+      const line = Number(match[2])
+      const column = Number(match[3])
+      lines ??= source.split('\n')
+      if (line > lines.length) continue
+      const text = lines[line - 1]
+      const bytes = new TextEncoder().encode(text)
+      const offset = column - 1
+      if (offset > bytes.length || (bytes[offset] & 0xc0) === 0x80) continue
+      const prefix = new TextDecoder('utf-8', {ignoreBOM: true}).decode(bytes.subarray(0, offset))
+      const start = lines.slice(0, line - 1).reduce((at, s) => at + s.length + 1, prefix.length)
+      const name = /^[_\p{XID_Start}]\p{XID_Continue}*/u.exec(text.slice(prefix.length))
+      const end = start + (name ? name[0].length : 0)
+      return {index: match.index, label: match[0], line, column, start, end}
+    }
+  }
+
+  // Measure the same highlighted text that the reader sees. Counting
+  // characters can't locate a caret after tabs or mixed-width glyphs.
+  function revealError(editor, mirror, {start, end}) {
+    editor.focus({preventScroll: true})
+    editor.setSelectionRange(start, end)
+    const nodes = document.createTreeWalker(mirror, NodeFilter.SHOW_TEXT)
+    let offset = start
+    while (nodes.nextNode()) {
+      const node = nodes.currentNode
+      if (offset >= node.length) {
+        offset -= node.length
+        continue
+      }
+      const range = document.createRange()
+      range.setStart(node, offset)
+      range.collapse(true)
+      const caret = range.getBoundingClientRect()
+      const box = mirror.getBoundingClientRect()
+      editor.scrollTop = mirror.scrollTop + caret.top - box.top - editor.clientHeight / 2
+      editor.scrollLeft = mirror.scrollLeft + caret.left - box.left - editor.clientWidth / 3
+      mirror.scrollTop = editor.scrollTop
+      mirror.scrollLeft = editor.scrollLeft
+      window.scrollBy(0, range.getBoundingClientRect().top - innerHeight / 2)
+      return
+    }
+    editor.scrollIntoView({block: 'center'})
+  }
+  return {highlight, runner, errorLocation, revealError}
 })()

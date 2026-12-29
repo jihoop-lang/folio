@@ -138,6 +138,16 @@ Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 
 보내 프로그램이 실행된 뒤 실패했을 때 표준 오류를 `stderr`로 따로 받을 수
 있습니다. `output`에는 두 출력이 함께 들어갑니다.
 
+직접 만든 편집기에서 컴파일 오류의 위치를 찾으려면 `folio/jihoop.js`의
+`FolioJihoop.errorLocation(source, output, file)`을 호출하세요. 파일 이름은
+워커에 보낸 이름과 같아야 합니다. 기본값은 `demo.jhp`입니다. 현재 파일에
+해당하는 오류 위치가 없으면 `undefined`를 반환합니다. 결과의 `label`은
+출력의 `index`에서 시작합니다. 1부터 세는 행 번호 `line`과 바이트 단위
+열 번호 `column`을 텍스트 입력란의 `start`, `end`로 변환합니다. 사용자가
+위치 표시를 누르면 `FolioJihoop.revealError(editor, mirror, location)`에
+입력란과 그 아래 정렬된 구문 강조용 `pre`, 위치 정보를 넘기세요. 소스를
+수정하면 링크를 지우세요.
+
 동봉한 컴파일러가 증명 상태 조회를 지원하면 편집기에서 워커에
 `{mode: "check", source, goals: true}`를 보내 각 전술의 가정과 목표를
 확인할 수 있습니다. 특정 위치를 보려면 `goals`에 `{line: 6, column: 5}`를

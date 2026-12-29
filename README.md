@@ -143,6 +143,16 @@ program. For programs that start and then report an error, a custom editor
 can send `{mode: "run", source, runtimeErrors: true}` to receive a separate
 `stderr` field on failure. The combined `output` still has both streams.
 
+For a compiler error in a custom editor, call
+`FolioJihoop.errorLocation(source, output, file)` from `folio/jihoop.js`.
+Pass the same file name as the worker request (default `demo.jhp`). The
+result is `undefined` if no error points into that source. Otherwise,
+`label` begins at `index` in the output. The one-based `line` and byte
+`column` map to textarea offsets `start` and `end`. On activating the
+label, call `FolioJihoop.revealError(editor, mirror, location)` with the
+textarea and the aligned, highlighted `pre` beneath it. Remove the link
+when the reader edits the source.
+
 When the bundled compiler supports proof inspection, a custom editor can
 send the worker `{mode: "check", source, goals: true}` to show the context
 at each tactic. Set `goals` to `{line: 6, column: 5}` to focus on a source
