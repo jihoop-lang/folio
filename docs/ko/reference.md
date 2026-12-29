@@ -16,6 +16,12 @@ println(trim("  hello  "))
 `Choice.value`처럼 모듈에 속한 멤버의 경우 `Choice`를 가져오는 코드를
 복사합니다. 호출할 때는 `Choice.value`처럼 전체 이름을 쓰세요.
 
+검색창에 가져오기 문장 한 줄을 붙여 넣으면 선언을 찾을 수 있습니다.
+예를 들어 `import std.arena { release, arena }`를 검색하면 `release`와
+`arena`가 그 순서로 나오고 관련 예제가 뒤따릅니다. `trim as clean`처럼
+별칭을 붙여도 원래 이름인 `trim`을 찾습니다. `import "@std/text.jhp" *`처럼
+모듈 전체를 가져오는 문장은 모듈 페이지를 찾습니다.
+
 문서와 검색 색인에는 정리의 명제만 표시합니다. 예를 들어
 `pub theorem same : true == true by refl`은
 `pub theorem same : true == true`로 표시됩니다. `def`와 `opaque`의 증명도
