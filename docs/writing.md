@@ -34,6 +34,16 @@ For $x=6$, the result is $6^2=36$. A plain `jihoop` block displays code. Use `ji
 
 Try the [interactive lesson](https://jihoop-lang.github.io/jihoop/docs/start/). For a static site, set `playground = "off"`. The code remains readable and copyable.
 
+Edit a program or proof, look up a function in search, then go back.
+**Draft** means this tab keeps your code across visits and reloads.
+Each language has separate drafts. **Reset** restores the published example
+and removes its draft. Folio saves neither program input nor output, and
+restoring code never runs it.
+
+Drafts use the browser's session storage. If it is unavailable or the code
+exceeds 65,536 UTF-16 code units, the editor shows **Unsaved**. Copy the
+code before leaving. A changed example starts with its new source.
+
 ## Standard input
 
 Use `jihoop run stdin` to give readers an input box. This example uses

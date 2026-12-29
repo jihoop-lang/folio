@@ -35,6 +35,39 @@
     FolioJihoop.highlight(signature.textContent, signature)
   }
 
+  // Keep just the edited source in this tab. A rebuild can reorder the
+  // examples or change the project under an otherwise identical program.
+  const examples = []
+  function draftFor(index, original, mode, project, withInput) {
+    const key = 'folio:example:' + location.pathname + ':' + index
+    const limit = 65536
+    function clear() {
+      try { sessionStorage.removeItem(key) } catch {}
+    }
+    function read(fallback = original) {
+      try {
+        const draft = JSON.parse(sessionStorage.getItem(key))
+        if (draft && draft.original === original && draft.mode === mode &&
+            draft.project === project && draft.withInput === withInput &&
+            typeof draft.source === 'string' && draft.source.length <= limit) return draft.source
+        if (draft) clear()
+      } catch { return fallback }
+      return original
+    }
+    function save(source) {
+      if (source !== original && source.length <= limit) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify({original, mode, project, withInput, source}))
+          return true
+        } catch {}
+      }
+      // Don't silently restore an older draft after hitting a storage limit.
+      clear()
+      return source === original
+    }
+    return {read, save}
+  }
+
   const runner = FolioJihoop.runner(root + 'worker.js')
   for (const block of document.querySelectorAll('.folio-block')) {
     const {lang, mode, project} = block.dataset
@@ -70,6 +103,9 @@
     const reset = element('button', 'folio-reset')
     const go = element('button', 'folio-go')
     const withInput = !check && block.hasAttribute('data-stdin')
+    const draft = draftFor(examples.length, original, mode, project, withInput)
+    let saved = true
+    title.setAttribute('role', 'status')
     label(reset, 'reset', withInput ? t('Reset code and input', '코드와 입력 초기화') : t('Reset code', '코드 초기화'))
     bar.insertBefore(reset, copy)
     bar.append(go)
@@ -78,7 +114,10 @@
     numbers.setAttribute('aria-hidden', 'true')
     pre.setAttribute('aria-hidden', 'true')
     editor = element('textarea')
-    editor.value = original
+    // Native form restoration can replace the transparent textarea after
+    // the visible code has been painted, without sending an input event.
+    editor.autocomplete = 'off'
+    editor.value = draft.read()
     editor.wrap = 'off'
     editor.spellcheck = false
     editor.setAttribute('autocapitalize', 'off')
@@ -144,21 +183,33 @@
     function paint() {
       edited()
       const value = editor.value
+      const name = value === original ? lang : saved ? t('Draft', '임시 저장') : t('Unsaved', '미저장')
+      if (title.textContent !== name) {
+        title.textContent = name
+        title.title = value === original ? '' : saved
+          ? t('Code saved in this tab', '이 탭에 코드를 저장했습니다')
+          : t('Copy your code before leaving', '이 페이지를 떠나기 전에 코드를 복사하세요')
+      }
       const count = value.split('\n').length
       area.style.setProperty('--rows', Math.min(21, Math.max(3, count)))
       numbers.textContent = Array.from({length: count}, (_, i) => i + 1).join('\n')
       FolioJihoop.highlight(value + '\n', code)
       scroll()
     }
+    function change() {
+      saved = draft.save(editor.value)
+      paint()
+    }
     reset.onclick = () => {
       editor.value = original
       if (input) input.value = ''
       editor.scrollTop = editor.scrollLeft = 0
-      paint()
+      change()
       editor.focus({preventScroll: true})
     }
     go.onclick = execute
     editor.onkeydown = e => {
+      if (e.isComposing) return
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault()
         execute()
@@ -169,10 +220,22 @@
       input.oninput = edited
     }
     editor.onscroll = scroll
-    editor.oninput = paint
+    editor.oninput = change
+    examples.push(() => {
+      if (!saved) return
+      const latest = draft.read(editor.value)
+      if (latest === editor.value) return
+      editor.value = latest
+      paint()
+    })
     busy(false)
     paint()
   }
+
+  // A cached page can predate a later edit or reset in the same tab.
+  addEventListener('pageshow', event => {
+    if (event.persisted) for (const restore of examples) restore()
+  })
 
   // Long formulas and output need to be keyboard-scrollable, but short
   // examples should not add redundant tab stops.
