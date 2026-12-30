@@ -1,29 +1,35 @@
 include "inline.jhp"
+import std.text { split, words, next }
+import std.option { value_or }
+import std.string { from_c, to_c }
 
 // Read the spelling of an import, including a multi-line selection or
 // package group. The compiler still owns name resolution and type checking.
 fn import_text(a: *Arena, first: *Line) -> *u8 {
     let b = buffer(a)
+    var state = zeroed(ApiText)
     var line = first
     var depth = 0
     while line != null {
-        let s = trim(a, line.text)
+        let s = line.text
         var i = 0
+        var gap = true
         while s[i] != 0 {
-            if s[i] == '/' && s[i + 1] == '/' { break }
-            if s[i] == '"' {
-                let end = delimiter_end(s, i + 1, "\"")
-                if end < 0 { return "" }
-                i = end
-            } else if s[i] == '{' { depth += 1 }
+            let comment = state.comments != 0
+            let skip = literal_width(&state, s + i)
+            if skip < 0 { break }
+            // Commas, braces and words in comments cannot select names.
+            if comment || state.comments != 0 { gap = true; i += skip; continue }
+            if skip == 0 && space(s[i]) { gap = true; i += 1; continue }
+            if gap && b.len != 0 { push(b, ' ') }
+            gap = false
+            if skip > 0 { append(b, s + i, skip); i += skip; continue }
+            if s[i] == '{' { depth += 1 }
             else if s[i] == '}' { depth -= 1 }
+            push(b, s[i])
             i += 1
         }
-        while i > 0 && space(s[i - 1]) { i -= 1 }
-        if i > 0 {
-            if b.len != 0 { push(b, ' ') }
-            append(b, s, i)
-        }
+        if state.quote != 0 { return "" }
         if depth <= 0 { break }
         line = line.next
     }
@@ -57,7 +63,40 @@ fn display_path(b: *Buffer, path: *u8) {
     }
 }
 
-fn import_link(p: *Page, b: *Buffer, file: *u8, names: *u8, public: bool) {
+fn reexport(p: *Page, target: *Page, name: *u8, alias: *u8) {
+    let item = alloc_one(Reexport, p.book.site.a)
+    item.module = target.module_name
+    item.name = name
+    item.alias = alias
+    item.next = p.reexports
+    p.reexports = item
+}
+
+// Store the binding once on the exporting module. An import can precede
+// its target in the book, and the target can itself forward other names.
+fn public_bindings(p: *Page, target: *Page, names: *u8, binding: *u8) {
+    let a = p.book.site.a
+    if equal(names, "*") { reexport(p, target, null, null); return }
+    if names[0] == 0 && binding != null {
+        reexport(p, target, null, binding)
+    } else if starts(names, "as ") {
+        reexport(p, target, null, trim(a, names + 3))
+    } else if names[0] == '{' {
+        let list = str(from_c(names))
+        if list.len < 2 || list[list.len - 1] != '}' { return }
+        for field in split(list[1..list.len - 1], ",") {
+            var tokens = words(field)
+            let name = next(&tokens) |> value_or("")
+            if name == "" { continue }
+            let alias = if (next(&tokens) |> value_or("")) == "as" {
+                to_c(a, next(&tokens) |> value_or(""))
+            } else { null }
+            reexport(p, target, to_c(a, name), alias)
+        }
+    }
+}
+
+fn import_link(p: *Page, b: *Buffer, file: *u8, names: *u8, public: bool, binding: *u8) {
     let imported = imported_page(p, file)
     add(b, "<li>")
     if public { add(b, "<code>pub</code> ") }
@@ -82,12 +121,11 @@ fn import_link(p: *Page, b: *Buffer, file: *u8, names: *u8, public: bool) {
     }
     add(b, "</span></li>\n")
     if public {
+        if imported != null && imported.module { public_bindings(p, imported, names, binding) }
         index_heading(p.first, if imported != null && imported.module { imported.title } else { file })
         if names[0] != 0 && !equal(names, "*") { index_heading(p.first, names) }
     }
 }
-
-fn name_byte(c: u8) -> bool { return alpha(c) || digit(c) || c == '_' }
 
 fn import_entries(p: *Page, b: *Buffer, line: *Line, public: bool) {
     let a = p.book.site.a
@@ -98,7 +136,7 @@ fn import_entries(p: *Page, b: *Buffer, line: *Line, public: bool) {
     if s[0] == '"' {
         let end = delimiter_end(s, 1, "\"")
         if end > 1 {
-            import_link(p, b, substring(a, s + 1, end - 1), trim(a, s + end + 1), public)
+            import_link(p, b, substring(a, s + 1, end - 1), trim(a, s + end + 1), public, null)
         }
         return
     }
@@ -118,13 +156,21 @@ fn import_entries(p: *Page, b: *Buffer, line: *Line, public: bool) {
         if group && !name_byte(s[0]) { return }
         let file = buffer(a)
         add(file, root)
+        // Both 'core' and 'core.mod' import core/mod.jhp. They bind
+        // different names, taken from the last component as written.
+        var binding = root + 1
         if !group && s[0] != '.' { add(file, "/mod") }
         else {
             if group { push(file, '/') }
-            while name_byte(s[0]) || s[0] == '.' {
-                push(file, if s[0] == '.' { '/' } else { s[0] })
-                s = s + 1
+            var start = 0
+            var end = 0
+            while name_byte(s[end]) || s[end] == '.' {
+                if s[end] == '.' { start = end + 1 }
+                push(file, if s[end] == '.' { '/' } else { s[end] })
+                end += 1
             }
+            binding = substring(a, s + start, end - start)
+            s = s + end
         }
         add(file, ".jhp")
         while space(s[0]) { s = s + 1 }
@@ -138,7 +184,7 @@ fn import_entries(p: *Page, b: *Buffer, line: *Line, public: bool) {
             while space(s[n]) { n += 1 }
             while name_byte(s[n]) { n += 1 }
         }
-        import_link(p, b, finish(file), substring(a, s, n), public)
+        import_link(p, b, finish(file), substring(a, s, n), public, binding)
         if !group { return }
         s = s + n
     }

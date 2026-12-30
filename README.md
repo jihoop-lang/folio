@@ -90,8 +90,10 @@ is resolved in the current language. Use `@/logo.svg` for a file at the
 site root.
 
 Press `/` or Ctrl+K to search this language's chapters. Try a pointer
-type such as `*u8` or a theorem name. [Search snippets](docs/writing.md#markdown)
-keep literal code and omit link destinations.
+type such as `*u8`, a theorem name or a [qualified name](docs/reference.md#make-an-item-searchable)
+such as `std.slice.sum`. [Search snippets](docs/writing.md#markdown)
+keep literal code and omit link destinations. Press Ctrl+Enter or
+Cmd+Enter in the search field to compare results in separate tabs.
 
 ````md
 # Logic
@@ -127,6 +129,10 @@ and copyable. The compiler is fetched only when a reader requests a run or
 check. It uses an in-memory WASI filesystem, offline compilation, a ten-second
 timeout and a 64 KiB output limit. Only one job runs on a page at a time.
 
+You can look up an API and return to your [draft](docs/writing.md#read-or-run)
+in the same tab. Reset clears the saved code for that block. Program input
+and output stay out of drafts.
+
 Write `jihoop run stdin` on the opening fence to add a **Program input**
 box. Run reads the current text from the beginning. Reset clears the box.
 This also works with `project=demo`.
@@ -137,11 +143,30 @@ Only the program receives this text. The worker accepts up to 64 KiB of
 UTF-8 per run, adds no newline and discards unread input. Missing or empty
 input gives immediate end of file. Check requests ignore `stdin`.
 
+When a compiler error points into the example, select the underlined
+[source location](docs/writing.md#correct-an-error) to return to the editor.
+You can type over the selected name and run or check the block again.
+
 Both **Run** and **Check** use Jihoop 0.26.0's compile-time checks.
 An invalid index or division stops compilation before any output from the
 program. For programs that start and then report an error, a custom editor
 can send `{mode: "run", source, runtimeErrors: true}` to receive a separate
 `stderr` field on failure. The combined `output` still has both streams.
+
+For a compiler error in a custom editor, call
+`FolioJihoop.errorLocation(source, output, file)` from `folio/jihoop.js`.
+Pass the same file name as the worker request (default `demo.jhp`). The
+result is `undefined` if no error points into that source. Otherwise,
+`label` begins at `index` in the output. The one-based `line` and byte
+`column` map to textarea offsets `start` and `end`. On activating the
+label, call `FolioJihoop.revealError(editor, mirror, location)` with the
+textarea and the aligned, highlighted `pre` beneath it. Remove the link
+when the reader edits the source.
+
+In a proof written with `by`, choose **All goals** to follow each step.
+For a single tactic, place the cursor on it and choose **Goal at cursor**
+or press Ctrl+Shift+Enter or Cmd+Shift+Enter. **Check** still verifies
+the whole proof without showing the intermediate goals.
 
 When the bundled compiler supports proof inspection, a custom editor can
 send the worker `{mode: "check", source, goals: true}` to show the context
@@ -250,15 +275,29 @@ Set `library = "../lib"` and add `api.md` to each book. The library directory
 contains one folder per package. For example, `lib/std/io.jhp` gets a page
 at `api/std/io/` with a copyable `import "@std/io.jhp" *`. Each page lists
 direct imports, including aliases and selected names. A `pub` marks a
-re-export. Links to other files stay in the reader's language.
+re-export. Links to other files stay in the reader's language. Choose
+**Copy import** beside a declaration to [import only that name](docs/reference.md)
+or its enclosing namespace. For several names, use **Choose imports** at
+the top of the module page. The copied line uses that module's public
+names, including aliases. Paste it into search to find the declarations.
+
+To browse public names, search for a module path with a trailing dot,
+such as `std.prelude.`. Keep typing to find a name by prefix. The list
+also shows aliases and the modules they come from.
+
+Write `// > ` before each [example line](docs/reference.md#add-an-example)
+above a public declaration. **Example** shows the code with its import.
+If the playground bundles the module, readers can edit and run it there.
 
 Folio indexes public signatures, preceding `//` comments and names selected
-by re-exports. It includes the types in a `pub mutual` block and qualifies
+by re-exports. Functions keep `verified`, `pure`, `readonly` and their
+[contracts](docs/reference.md#show-a-function-contract).
+Folio includes the types in a `pub mutual` block and qualifies
 members of public modules, such as `Choice.value`. Set `repository` to link
 each declaration to its source line. The reader follows the layout of the
 jihoop libraries. Start each declaration on its own line, put the name on
-that line and write one-line `const` and `type` declarations. It reads the
-source as written. Use `jihoop check --lib` to check the types.
+that line and write one-line `const` declarations. A `type` can span several
+lines. Use `jihoop check --lib` to check the types.
 
 ## Develop
 
@@ -279,7 +318,10 @@ input, end of file and the UTF-8 byte limit.
 
 To check the theme and math layout in Chromium, install `playwright-core`
 under `out/browser` and run
-`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/math`.
+`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/sections browser/math`.
+With the playground built, add `browser/drafts` to check that the compiler
+runs the code you see after going back or reloading.
+Use `browser/api_examples` to run a library example with program input.
 
 Folio is distributed under [Apache-2.0](LICENSE). The browser WASI worker
 and highlighting code adapt the [jihoop website](https://github.com/jihoop-lang/jihoop/tree/db4ac4ec0adea5b9d5f4e9ebbbbaffca1cb554d4/site).

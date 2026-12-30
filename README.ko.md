@@ -108,14 +108,20 @@ fn main() { io.println("Hello, Folio!") }
 
 `docs/README.md`의 `##` 제목 아래에 `- [논리](logic.md)`를 추가하면 목차에서
 순서를 정할 수 있습니다. `/`나 Ctrl+K로 이 책에서 내용을 검색합니다.
-`*u8` 같은 포인터 타입이나 정리 이름을 찾아보세요.
+`*u8` 같은 포인터 타입이나 정리 이름, `std.slice.sum`처럼
+[모듈을 포함한 이름](docs/ko/reference.md#검색할-항목-만들기)을 찾아보세요.
 [검색 결과](docs/ko/writing.md#마크다운-문법)에는 코드를 그대로 표시하고
-링크 주소는 생략합니다.
+링크 주소는 생략합니다. 검색창에서 Ctrl+Enter나 Cmd+Enter를 누르면
+항목을 새 탭에서 열어 다른 결과와 비교할 수 있습니다.
 
 `jihoop run`은 프로그램을 컴파일해 실행하고 `jihoop check`는 소스를
 검사합니다. 각 블록은 독립된 파일입니다. `refl`을 지우고 Ctrl+Enter 또는
 Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 예제를
 읽고 복사할 수 있습니다. 실행기를 준비하지 않은 경우에도 코드는 보입니다.
+
+API를 찾아본 다음 같은 탭에서 [수정한 코드](docs/ko/writing.md#실습-실행하기)로
+돌아올 수 있습니다. 초기화하면 해당 블록의 수정본을 지웁니다. 프로그램
+입력과 출력은 저장하지 않습니다.
 
 컴파일러는 실행이나 검사를 요청할 때 브라우저가 불러옵니다. 워커 안의
 임시 파일 시스템에서 오프라인으로 동작하며 10초 또는 출력 64 KiB에서
@@ -132,11 +138,29 @@ Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 
 덧붙이지 않습니다. 읽지 않은 입력은 실행이 끝나면 사라집니다. 입력을 생략하거나
 빈 문자열을 보내면 바로 파일 끝에 도달합니다. 검사 요청은 `stdin`을 무시합니다.
 
+예제에서 컴파일 오류가 나면 밑줄 친 [오류 위치](docs/ko/writing.md#오류-고치기)를
+눌러 편집기로 돌아가세요. 선택된 이름을 고친 뒤 다시 실행하거나 검사할 수 있습니다.
+
 **실행**과 **검사** 모두 Jihoop 0.26.0의 컴파일 시점 검사를 사용합니다.
 잘못된 인덱스나 나눗셈이 있으면 프로그램이 출력을 내기 전에 컴파일이
 중단됩니다. 직접 만든 편집기에서는 `{mode: "run", source, runtimeErrors: true}`를
 보내 프로그램이 실행된 뒤 실패했을 때 표준 오류를 `stderr`로 따로 받을 수
 있습니다. `output`에는 두 출력이 함께 들어갑니다.
+
+직접 만든 편집기에서 컴파일 오류의 위치를 찾으려면 `folio/jihoop.js`의
+`FolioJihoop.errorLocation(source, output, file)`을 호출하세요. 파일 이름은
+워커에 보낸 이름과 같아야 합니다. 기본값은 `demo.jhp`입니다. 현재 파일에
+해당하는 오류 위치가 없으면 `undefined`를 반환합니다. 결과의 `label`은
+출력의 `index`에서 시작합니다. 1부터 세는 행 번호 `line`과 바이트 단위
+열 번호 `column`을 텍스트 입력란의 `start`, `end`로 변환합니다. 사용자가
+위치 표시를 누르면 `FolioJihoop.revealError(editor, mirror, location)`에
+입력란과 그 아래 정렬된 구문 강조용 `pre`, 위치 정보를 넘기세요. 소스를
+수정하면 링크를 지우세요.
+
+`by`로 쓴 증명에서는 **모든 목표**를 눌러 각 단계를 확인할 수 있습니다.
+한 전술만 보려면 거기에 커서를 놓고 **커서 위치의 목표**를 누르세요.
+Ctrl+Shift+Enter나 Cmd+Shift+Enter도 쓸 수 있습니다. **검사**는 중간
+목표를 표시하지 않고 증명 전체를 확인합니다.
 
 동봉한 컴파일러가 증명 상태 조회를 지원하면 편집기에서 워커에
 `{mode: "check", source, goals: true}`를 보내 각 전술의 가정과 목표를
@@ -150,13 +174,29 @@ Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 
 `lib/` 아래에 패키지별로 디렉터리를 둡니다. 예를 들어 `lib/std/io.jhp`의
 문서는 `api/std/io/`에 생깁니다. 이 페이지에서 `import "@std/io.jhp" *`를
 복사하고, 이 파일이 가져온 모듈과 선택한 이름, 별칭을 확인할 수 있습니다.
-`pub`은 다시 공개한 항목을 나타냅니다.
+`pub`은 다시 공개한 항목을 나타냅니다. 선언 옆의 **import 복사**를 누르면
+[그 이름이나 소속 모듈만 가져오는 코드](docs/ko/reference.md)를 복사합니다.
+여러 이름을 한꺼번에 가져오려면 모듈 페이지 위쪽의 **가져올 이름 선택**을
+누르세요. 별칭이 있으면 현재 모듈에서 공개한 별칭을 그대로 복사합니다.
+이 코드를 검색창에 붙여 넣으면 해당 선언을 다시 찾을 수 있습니다.
+
+`std.prelude.`처럼 모듈 경로 뒤에 점을 붙여 검색하면 공개된 이름이
+나옵니다. 글자를 더 입력해 그 글자로 시작하는 이름을 찾으세요.
+별칭과 원래 선언이 있는 모듈도 표시합니다.
+
+공개 선언 바로 위에 [예제](docs/ko/reference.md#예제-추가하기)를 넣으려면
+각 줄을 `// > `로 시작하세요. **예제**를 펼치면 `import`가 포함된 코드를
+볼 수 있습니다. 실행기에 해당 모듈이 있으면 그 자리에서 수정하고 실행할 수
+있습니다.
 
 공개 선언과 바로 앞의 `//` 주석, 다시 공개할 때 선택한 이름은 검색할 수
-있습니다. `pub mutual` 안의 타입도 포함하며 공개 모듈의 멤버는
+있습니다. 함수의 `verified`, `pure`, `readonly`와
+[명세](docs/ko/reference.md#함수-명세-표시하기)도 표시합니다.
+`pub mutual` 안의 타입도 포함하며 공개 모듈의 멤버는
 `Choice.value`처럼 모듈 이름과 함께 표시합니다. `repository`를 지정하면
 선언이 시작되는 소스 줄로 연결합니다. 각 선언은 새 줄에서 시작하고 이름을
-그 줄에 적으세요. `const`와 `type` 선언은 한 줄에 씁니다. 타입을 확인하려면
+그 줄에 적으세요. `const` 선언은 한 줄에 쓰고 `type` 선언은 여러 줄에
+나눠 쓸 수 있습니다. 타입을 확인하려면
 `jihoop check --lib`를 사용하세요.
 
 ## Jihoop 프로젝트 사이트
@@ -185,7 +225,7 @@ Folio는 WOFF2 파일과 [라이선스](runtime/public/folio/gori/OFL.txt)를
 
 Chromium에서 테마와 수식 배치를 확인하려면 `out/browser` 아래에
 `playwright-core`를 설치하고
-`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/math`을 실행하세요.
+`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/theme browser/sections browser/math`을 실행하세요.
 
 ## 배포하기
 
@@ -220,6 +260,10 @@ Folio는 빌드할 때 [Jihoop 수식 파서](src/math.jhp)로 수식을 MathML�
 `jihoop build playground -- ../jihoop`로 실행기를 준비한 뒤
 `jihoop test starter/stdin starter/stdin_limit`로 실제 WebAssembly 컴파일러를
 사용해 표준 입력과 파일 끝, UTF-8 바이트 제한을 검사할 수 있습니다.
+`out/browser`에 `playwright-core`를 설치한 뒤
+`NODE_PATH="$PWD/out/browser/node_modules" CHROME=/path/to/chrome jihoop test browser/drafts`로
+뒤로 가거나 새로고침했을 때 화면에 보이는 코드가 실행되는지 확인합니다.
+`browser/api_examples`로 프로그램 입력을 받는 라이브러리 예제를 실행해 봅니다.
 
 [설정과 템플릿 전체 목록](README.md#configure-a-book)과
 [jihoop 웹사이트의 실제 구성](https://github.com/jihoop-lang/jihoop/tree/main/site)을

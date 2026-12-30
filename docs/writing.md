@@ -30,9 +30,30 @@ Existing links to `#using-for` continue to work.
 
 ## Read or run
 
+**Copy code** uses the current text, including your edits. If the browser
+blocks clipboard access, Folio selects the full example in a read-only box.
+Use Ctrl+C, Cmd+C or your device's Copy command. **Select all** restores
+the selection without changing the example.
+
 For $x=6$, the result is $6^2=36$. A plain `jihoop` block displays code. Use `jihoop run` for a complete program or `jihoop check` for a proof. With a compiler bundle, press Ctrl+Enter or Cmd+Enter to run a block. The worker loads the compiler on demand and limits a run to ten seconds and 64 KiB of output.
 
+In a `jihoop check` block with a `by` proof, choose **All goals** to see
+the assumptions and target before each tactic. In the starter's Boolean
+lesson, put the cursor on `refl` and choose **Goal at cursor** or press
+Ctrl+Shift+Enter or Cmd+Shift+Enter. The checker shows two goals because
+`cases x` splits the proof into the `true` and `false` branches.
+
 Try the [interactive lesson](https://jihoop-lang.github.io/jihoop/docs/start/). For a static site, set `playground = "off"`. The code remains readable and copyable.
+
+Edit a program or proof, look up a function in search, then go back.
+**Draft** means this tab keeps your code across visits and reloads.
+Each language has separate drafts. **Reset** restores the published example
+and removes its draft. Folio saves neither program input nor output, and
+restoring code never runs it.
+
+Drafts use the browser's session storage. If it is unavailable or the code
+exceeds 65,536 UTF-16 code units, the editor shows **Unsaved**. Copy the
+code before leaving. A changed example starts with its new source.
 
 ## Standard input
 
@@ -74,9 +95,26 @@ bytes from standard input, including NUL and line breaks. The worker adds
 no newline and saves no input between runs. The compiler never receives the
 text and `mode: 'check'` ignores it. The 64 KiB output limit is separate.
 
+## Correct an error
+
+Try changing the call to `read_int()` above to `read_it()`. Run the program
+and select the underlined location at the start of the error message.
+You can also focus it with Tab and press Enter. The editor scrolls to the
+reported position and selects `read_it`. Type `read_int` and run again.
+
+This also works when checking a proof. The location refers to the current
+example, `demo.jhp`. The compiler counts columns in UTF-8 bytes, so a
+column number can differ from the number of characters you see.
+
 ## Markdown
 
 Use headings, flat lists, emphasis, links, images, quotes and pipe tables. Start display math on its own line between pairs of dollar signs. Raw HTML is escaped. Put trusted markup in a [layout](layout.md).
+
+To link a picture to a chapter, write
+`[![Explore the area of a square](@/plot.svg)](area.md)`. Describe the
+link's purpose inside the inner brackets. Folio uses this description
+as the image's alternative text, in search results and as the chapter
+label in a navigation list.
 
 Open and close inline code with the same number of backticks. Use two
 around a Jihoop raw string. The pipe in this example stays inside its
@@ -97,8 +135,21 @@ Search results keep operators and pointer types such as `*u8` intact in
 both inline code and code blocks. You can search for link labels and
 image descriptions. Link destinations and decorative images are omitted.
 Korean text matches whether you type a syllable or its component jamo.
+For a Korean chapter or section title, you can also type two or more
+initial consonants without spaces. For example, `ㅇㅇㄱㅇㄷ` finds
+`언어 가이드`. Add a word or a code fragment to narrow the results.
 Browsers with `Intl.Segmenter` keep joined emoji and letters with combining
 marks together at both ends of a snippet.
+
+Use the up and down arrows in the search field to select a result, then
+press Enter to open it. For more than 50 matches, use the buttons next to
+the result count or press Page Down and Page Up to move between pages.
+
+Press Ctrl+Enter or Cmd+Enter to open the selection in a new tab and
+keep the list open. If you followed a result in the same tab, go back
+and press `/` to resume at that result. Folio keeps the query and
+destination in the departing page's browser history entry. The address
+you copy stays the same.
 
 Search accepts both `\pi_1` and `π₁` for $\pi_1$. Results and navigation
 use a single line of text for each formula. The chapter keeps its full

@@ -6,7 +6,7 @@ fn prose(page: *Page, text: *u8, line: i64) {
     inline_text(&ctx, text, page.last.text.len - length(text), 0, true)
 }
 
-fn render_heading(page: *Page, line: *Line, level: i64) {
+fn render_heading(page: *Page, line: *Line, level: i64, tab: bool) {
     let a = page.book.site.a
     let b = page.body
     let text = trim(a, line.text + level + 1)
@@ -26,6 +26,11 @@ fn render_heading(page: *Page, line: *Line, level: i64) {
     if level > 1 {
         add(b, "<a class=\"folio-anchor\" href=\"#")
         html(b, h.id)
+        if tab {
+            // textContent would also include a formula's hidden TeX annotation.
+            add(b, "\" data-tab-label=\"")
+            html(b, h.title)
+        }
         add(b, "\" aria-label=\"")
         html(b, localize(page.book, "Link to ", "바로가기 "))
         html(b, h.title)
@@ -276,7 +281,7 @@ fn render_page(page: *Page) {
                 add(b, "<section>\n")
                 subsection = level == 3
             }
-            render_heading(page, cur, level)
+            render_heading(page, cur, level, overview && level == 3)
             cur = cur.next
         }
         else if starts(s, "\x60\x60\x60") || starts(s, "~~~") { cur = fenced(page, cur) }

@@ -221,6 +221,24 @@ fn search_index(book: *Book) -> *u8 {
             json(b, p.title)
             add(b, ",\"heading\":")
             json(b, h.title)
+            if p.module {
+                add(b, ",\"module\":")
+                json(b, p.module_name)
+            }
+            if h == p.first && p.reexports != null {
+                add(b, ",\"reexports\":[")
+                var item = p.reexports
+                while item != null {
+                    add(b, "{\"module\":")
+                    json(b, item.module)
+                    if item.name != null { add(b, ",\"name\":"); json(b, item.name) }
+                    if item.alias != null { add(b, ",\"alias\":"); json(b, item.alias) }
+                    push(b, '}')
+                    item = item.next
+                    if item != null { push(b, ',') }
+                }
+                push(b, ']')
+            }
             if h.source_title != null {
                 add(b, ",\"headingSource\":")
                 json(b, h.source_title)

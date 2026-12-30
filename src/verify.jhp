@@ -1,7 +1,6 @@
 // Verify the files a reader receives, after asset copying and typesetting.
 // The verifier reads the output in place and never writes to the site.
 import std.hashmap as map
-import std.json as document
 import std.string { hash as hash_bytes, from_c, to_c }
 import std.option { Some, None, value_or }
 import std.text as text
@@ -80,14 +79,7 @@ fn unescape_html(a: *Arena, s: *u8) -> *u8 {
     finish(b)
 }
 
-fn attribute(a: *Arena, tag: *u8, token: *u8) -> *u8 {
-    let start = find(tag, 0, token)
-    if start < 0 { return null }
-    let value = start + length(token)
-    let end = find(tag, value, "\"")
-    if end < 0 { return null }
-    unescape_html(a, substring(a, tag + value, end - value))
-}
+include "verify/html.jhp"
 
 fn decode_route(a: *Arena, path: *u8, s: *u8) -> *u8 {
     if find(s, 0, "%") < 0 { return s }
@@ -150,8 +142,11 @@ fn example_link(m: *Manual, path: *u8, value: *u8) {
 fn link_target(m: *Manual, path: *u8, origin: *u8, href: *u8) {
     let a = m.site.a
     m.links += 1
-    if starts(href, "https://") || starts(href, "http://") || starts(href, "mailto:") ||
-        starts(href, "data:") { return }
+    let scheme = link_scheme(a, href)
+    if scheme != null {
+        if equal(scheme, "mailto") || equal(scheme, "data") { return }
+        if (equal(scheme, "https") || equal(scheme, "http")) && starts(href + length(scheme), "://") { return }
+    }
     var i = 0
     while href[i] != 0 && href[i] != '#' && href[i] != '?' { i += 1 }
     let route = local_route(a, path, origin, substring(a, href, i))
@@ -177,23 +172,7 @@ fn link_target(m: *Manual, path: *u8, origin: *u8, href: *u8) {
     }
 }
 
-fn scan_css(m: *Manual, path: *u8, origin: *u8) {
-    let a = m.site.a
-    let data = read_text(a, path)
-    var i = find(data, 0, "url(")
-    while i >= 0 {
-        i += 4
-        let end = find(data, i, ")")
-        if end < 0 { fail_at(path, 0, "unterminated CSS url()") }
-        var value = trim(a, substring(a, data + i, end - i))
-        let size = length(value)
-        if size > 1 && (value[0] == '"' || value[0] == 39) && value[0] == value[size - 1] {
-            value = substring(a, value + 1, size - 2)
-        }
-        if value[0] != '#' { link_target(m, path, origin, value) }
-        i = find(data, end + 1, "url(")
-    }
-}
+include "verify/css.jhp"
 
 fn route_of(page: *Page) -> *u8 {
     if page.prev == null { return page.book.route }
@@ -306,9 +285,7 @@ fn scan_html(m: *Manual, file: *Rendered) {
     let scratch = arena()
     let data = read_text(scratch, file.path)
     let page = file.page
-    if find(data, 0, "class=\"folio-diagram\"") >= 0 || find(data, 0, "data-lang=\"diagram\"") >= 0 {
-        fail_at(file.path, 0, "unfinished diagram")
-    }
+    var noindex = false
     var i = 0
     var lang: *u8 = null
     var filename: *u8 = null
@@ -324,55 +301,72 @@ fn scan_html(m: *Manual, file: *Rendered) {
             i += 1
             continue
         }
-        let end = find(data, i + 1, ">")
-        if end < 0 { fail_at(file.path, 0, "incomplete HTML tag") }
-        let tag = substring(scratch, data + i + 1, end - i - 1)
-        i = end + 1
-        if equal(tag, "code") || starts(tag, "code ") || equal(tag, "pre") || starts(tag, "pre ") { code += 1 }
-        if equal(tag, "/code") || equal(tag, "/pre") { code -= 1 }
-        if starts(tag, "script ") || equal(tag, "script") {
-            let stop = find(data, i, "</script>")
-            if stop < 0 { fail_at(file.path, 0, "unterminated script") }
-            i = stop + 9
+        if starts(data + i, "<!--") {
+            let end = find(data, i + 4, "-->")
+            if end < 0 { fail_at(file.path, 0, "unterminated HTML comment") }
+            i = end + 3
+            continue
         }
-        if find(tag, 0, "=") < 0 { continue }
-        let id = attribute(a, tag, " id=\"")
+        let lead = data[i + 1]
+        if !alpha(lead) && lead != '/' && lead != '!' && lead != '?' { i += 1; continue }
+        let tag = read_tag(scratch, file.path, data, i + 1)
+        let name = tag.name
+        i = tag.end
+        if equal(name, "code") || equal(name, "pre") { code += 1 }
+        if equal(name, "/code") || equal(name, "/pre") { code -= 1 }
+        if equal(name, "script") || equal(name, "style") || equal(name, "textarea") || equal(name, "title") {
+            i = text_element_end(scratch, file.path, data, tag)
+        }
+        if tag.first == null { continue }
+        let id = attribute(a, tag, "id")
         if id != null {
             if recorded(file.ids, id) { fail_at(file.path, 0, join(a, "duplicate id ", id)) }
             file.ids = record(a, id, file.ids)
         }
-        if starts(tag, "html ") { lang = attribute(a, tag, " lang=\"") }
-        if starts(tag, "body ") { filename = attribute(a, tag, " data-page=\"") }
-        if page != null && tag[0] == 'h' && tag[1] >= '1' && tag[1] <= '6' && space(tag[2]) {
+        if equal(name, "html") { lang = attribute(scratch, tag, "lang") }
+        if equal(name, "body") { filename = attribute(scratch, tag, "data-page") }
+        if equal(name, "meta") {
+            let key = attribute(scratch, tag, "name")
+            let value = attribute(scratch, tag, "content")
+            if key != null && equal(key, "robots") && value != null && equal(value, "noindex") { noindex = true }
+        }
+        if page != null && name[0] == 'h' && name[1] >= '1' && name[1] <= '6' && name[2] == 0 {
             if id == null { fail_at(file.path, 0, "heading without an id") }
             file.headings = record(a, id, file.headings)
             file.index_count += 1
             if sections.len > 0 { push(sections, ' ') }
             add(sections, id)
         }
-        let href = attribute(a, tag, " href=\"")
+        let href = attribute(a, tag, "href")
         attribute_link(a, file, href)
-        attribute_link(a, file, attribute(a, tag, " src=\""))
-        attribute_link(a, file, attribute(a, tag, " data-ko-href=\""))
-        if find(tag, 0, " class=\"folio-source\"") >= 0 {
-            if href == null { fail_at(file.path, 0, "missing source link") }
-            sources = record(a, href, sources)
+        attribute_link(a, file, attribute(a, tag, "src"))
+        attribute_link(a, file, attribute(a, tag, "data-ko-href"))
+        if equal(name, "button") { example_link(m, file.path, attribute(scratch, tag, "data-file")) }
+        if equal(name, "option") { example_link(m, file.path, attribute(scratch, tag, "value")) }
+        let language = attribute(scratch, tag, "data-lang")
+        if language != null && equal(language, "diagram") { fail_at(file.path, 0, "unfinished diagram") }
+        let classes = attribute(scratch, tag, "class")
+        if classes == null { continue }
+        for item in text.words(str(from_c(classes))) {
+            if item == "folio-diagram" { fail_at(file.path, 0, "unfinished diagram") }
+            if item == "folio-source" {
+                if href == null { fail_at(file.path, 0, "missing source link") }
+                sources = record(a, href, sources)
+            }
+            if item == "folio-math" {
+                i = formula_end(a, file, data, i, equal(name, "div"))
+                math += 1
+            }
+            if item == "folio-locale" {
+                let locale = alloc_one(LocaleLink, a)
+                locale.lang = attribute(a, tag, "hreflang")
+                locale.sections = attribute(a, tag, "data-sections")
+                if href == null || locale.lang == null { fail_at(file.path, 0, "missing translation target") }
+                locale.route = local_route(a, file.path, file.route, href)
+                locale.next = file.locales
+                file.locales = locale
+            }
         }
-        if find(tag, 0, " class=\"folio-math\"") >= 0 {
-            i = formula_end(a, file, data, i, starts(tag, "div "))
-            math += 1
-        }
-        if find(tag, 0, " class=\"folio-locale\"") >= 0 {
-            let locale = alloc_one(LocaleLink, a)
-            locale.lang = attribute(a, tag, " hreflang=\"")
-            locale.sections = attribute(a, tag, " data-sections=\"")
-            if href == null || locale.lang == null { fail_at(file.path, 0, "missing translation target") }
-            locale.route = local_route(a, file.path, file.route, href)
-            locale.next = file.locales
-            file.locales = locale
-        }
-        if starts(tag, "button ") { example_link(m, file.path, attribute(a, tag, " data-file=\"")) }
-        if starts(tag, "option ") { example_link(m, file.path, attribute(a, tag, " value=\"")) }
     }
     file.sections = finish(sections)
     m.formulas += math
@@ -384,7 +378,7 @@ fn scan_html(m: *Manual, file: *Rendered) {
             if !recorded(file.links, source) { fail_at(file.path, 0, join(a, "missing source link ", source)) }
         }
         if page.module { inspect_module(m, page, file, data, sources) }
-    } else if find(data, 0, "name=\"robots\" content=\"noindex\"") >= 0 {
+    } else if noindex {
         let entry = file.links
         if entry == null { fail_at(file.path, 0, "redirect without destination") }
         var other = entry.next
@@ -473,6 +467,26 @@ fn valid_markup(a: *Arena, item: *document.Value) -> bool {
     return math == null || valid_ranges(source, math, true, null)
 }
 
+fn valid_reexports(item: *document.Value, page: *Page, modules: *map.Map(*u8, bool)) -> bool {
+    let list = document.field(item, "reexports")
+    if list == null { return true }
+    if !page.module || document.get(item, "module") == null || !equal(document.get(item, "heading"), page.title) ||
+        list.kind != document.ARRAY || list.first == null { return false }
+    let fields: [2]*u8 = ["name", "alias"]
+    var entry = list.first
+    while entry != null {
+        let target = document.get(entry, "module")
+        if target == null || !value_or(map.get(modules, target), false) { return false }
+        for key in fields {
+            if document.field(entry, key) == null { continue }
+            let name = document.get(entry, key)
+            if name == null || !identifier(name) { return false }
+        }
+        entry = entry.next
+    }
+    true
+}
+
 fn search_targets(m: *Manual, book: *Book) {
     let a = arena()
     let path = at(a, at(a, m.site.output, book.route), "search.json")
@@ -480,6 +494,14 @@ fn search_targets(m: *Manual, book: *Book) {
     let root = document.parse(a, data, length(data))
     if root == null || root.kind != document.ARRAY { fail_at(path, 0, "expected a JSON array") }
     let seen = map.new(*u8, bool, a, route_hash, equal)
+    let modules = map.new(*u8, bool, a, route_hash, equal)
+    var expected = 0
+    var page = book.pages
+    while page != null {
+        expected += rendered(m, route_of(page)).index_count
+        if page.module { map.put(modules, page.module_name, true); }
+        page = page.next
+    }
     var item = root.first
     while item != null {
         let url = document.get(item, "url")
@@ -494,16 +516,19 @@ fn search_targets(m: *Manual, book: *Book) {
         if target == null || target.page == null || target.page.book != book || !recorded(target.headings, id) {
             fail_at(path, 0, join(a, "unknown search heading ", url))
         }
+        if document.field(item, "module") != null {
+            let name = document.get(item, "module")
+            if name == null || !target.page.module || !equal(name, target.page.module_name) {
+                fail_at(path, 0, join(a, "invalid search module for ", url))
+            }
+        }
+        if !valid_reexports(item, target.page, modules) {
+            fail_at(path, 0, join(a, "invalid search re-export for ", url))
+        }
         if !map.put(seen, join(a, route, join(a, "#", id)), true) {
             fail_at(path, 0, join(a, "duplicate search heading ", url))
         }
         item = item.next
-    }
-    var expected = 0
-    var page = book.pages
-    while page != null {
-        expected += rendered(m, route_of(page)).index_count
-        page = page.next
     }
     if expected != seen.count { fail_at(path, 0, "search index is missing headings") }
     print(book.lang); print(" "); print_int(expected); println(" search targets passed")

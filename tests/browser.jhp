@@ -1,4 +1,6 @@
 import "../testing/sites.jhp" *
+import std.arena { buffer }
+import std.string { append, view }
 
 // Check responsive navigation, keyboard tabs, search and translated deep links
 pub fn test_theme(ctx: *Context) {
@@ -7,6 +9,126 @@ pub fn test_theme(ctx: *Context) {
     set_env(ctx, "FOLIO_PORT", "0")
     ctx.timeout_ms = 120000
     run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/theme.cjs"])
+}
+
+// Map compiler errors to the visible source in a custom browser editor.
+pub fn test_editor_diagnostics(ctx: *Context) {
+    let dir = format(ctx.mem, f"{ctx.tmp}/site")
+    cli(ctx, ["build", "--out", dir]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", dir, "--", "node", "tests/editor-diagnostics.cjs"])
+}
+
+// Navigate long chapter and section lists on phones and after a resize.
+pub fn test_outline(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\nprefix = \"book\"\nplayground = \"off\"\n")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", "# 차례\n")
+    for folder in ["docs", "docs/ko"] {
+        for n in 1..35 {
+            write(ctx, format(ctx.mem, f"{folder}/guide{n}.md"), format(ctx.mem, f"# Guide {n}\n"))
+        }
+        let chapter = buffer(ctx.mem)
+        let title = if str(folder) == "docs" { "Section" } else { "항목" }
+        append(chapter, "# Reference\n")
+        for n in 1..61 {
+            let level = if n % 2 == 0 { "###" } else { "##" }
+            append(chapter, format(ctx.mem, f"\n{level} {title} {n}\n\nNotes {n}\n"))
+        }
+        write(ctx, format(ctx.mem, f"{folder}/reference.md"), str(view(chapter)))
+    }
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 45000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/outline.cjs")])
+}
+
+// Copy multiline examples from an embedded manual that cannot open native prompts.
+pub fn test_copy(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\n")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", "# 복사\n\n~~~jihoop\n// 예시\n\n\tprintln(\"<a> & 🌱\")\n~~~\n")
+    cli(ctx, ["build"]);
+    write(ctx, "dist/embed.html", `<iframe width="300" height="580" src="ko/"
+    sandbox="allow-scripts" allow="clipboard-write 'none'"></iframe>`)
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/copy.cjs")])
+}
+
+// Search decomposed identifiers and highlight whole function names in the API.
+pub fn test_identifiers(ctx: *Context) {
+    unicode_library(ctx)
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/identifiers.cjs")])
+}
+
+// Find public constructors through re-exports, copy imports and return to the types.
+pub fn test_constructors(ctx: *Context) {
+    unicode_library(ctx)
+    write(ctx, "lib/example/values.jhp", `pub type Item(A) = | Wrapped(A)
+    | /* | Skipped */ 누락
+    | Pair(/* | Ignored */ A, A)
+pub fn wrapped() -> Item(i64) = Wrapped(0)
+pub module Box {
+    pub type Tag = Empty | Full(i64)
+}
+pub hit Circle { base: Circle, loop: Path(Circle, base, base) }
+`)
+    write(ctx, "lib/example/public.jhp", `pub import "values.jhp" { Wrapped as Value, 누락, Box, loop as Loop }
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", "lib/example/public.jhp"])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/constructors.cjs")])
+}
+
+// Edit and run a declaration's example with the bundled library and optional input.
+pub fn test_api_examples(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    unicode_library(ctx)
+    replace_file(ctx, "folio.toml", "languages = \"en ko\"\nlibrary = \"lib\"\n")
+    mkdir(ctx, "lib/std")
+    // A stable documentation fixture. The worker calls the bundled read_int.
+    write(ctx, "lib/std/input.jhp", `// Read a number.
+// > println(read_int())
+pub fn read_int() -> Result(i64, InputError) { Err(EndOfInput) }
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 60000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/api-examples.cjs")])
+}
+
+// Keep edits visible and executable after a chapter visit, without storing program input.
+pub fn test_drafts(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\n")
+    remove(ctx, "docs/boolean.md")
+    mkdir(ctx, "docs/ko")
+    let examples = `~~~jihoop run stdin
+println(6 * 7)
+~~~
+
+~~~jihoop check
+theorem same : Path(Bool, true, true) by { refl }
+~~~
+`
+    replace_file(ctx, "docs/README.md", format(ctx.mem, f"# Lessons\n\n{examples}"))
+    write(ctx, "docs/ko/README.md", format(ctx.mem, f"# 실습\n\n{examples}"))
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 60000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/drafts.cjs")])
 }
 
 // Lay out fractions, scripts, delimiters and labeled arrows with JavaScript disabled.
@@ -38,10 +160,180 @@ A short map $G:D\to C$.`)
     run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/math.cjs")])
 }
 
+// Inspect a single proof step or all branches with the installed WebAssembly compiler.
+pub fn test_goals(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\n")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", `# 증명
+
+~~~jihoop check
+theorem 한글 : (x: Bool) -> Path(Bool, !(!x), x) by { intro x; cases x; refl }
+~~~
+`)
+    cli(ctx, ["build"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 90000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/goals.cjs")])
+}
+
+// Reach every search result, including a short final page and an exact multiple of 50.
+pub fn test_results(ctx: *Context) {
+    book(ctx)
+    let body = buffer(ctx.mem)
+    append(body, "# Catalog\n")
+    for n in 1..104 {
+        append(body, format(ctx.mem, f"\n## Batch {n}\n\n"))
+        if n <= 50 { append(body, "onepage ") }
+        if n <= 100 { append(body, "twopages ") }
+        if n <= 101 { append(body, "shortlist") }
+        append(body, "\n")
+    }
+    write(ctx, "docs/catalog.md", str(view(body)))
+    write(ctx, "docs/ko/catalog.md", str(view(body)))
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/results.cjs")])
+}
+
 // Search Korean and English pages by visible text, literal code and composed characters.
 pub fn test_search(ctx: *Context) {
     search_sample(ctx)
     set_env(ctx, "FOLIO_PORT", "0")
     ctx.timeout_ms = 30000
     run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/search.cjs")])
+}
+
+// Find API entries by pasting an import, while retaining matching examples.
+pub fn test_import_lookup(ctx: *Context) {
+    search_sample(ctx)
+    mkdir(ctx, "lib/예제")
+    write(ctx, "lib/예제/계산.jhp", "pub fn 제곱(x: i64) -> i64 { x * x }\n")
+    for folder in ["docs", "docs/ko"] {
+        write(ctx, format(ctx.mem, f"{folder}/imported.md"), `# Import
+
+~~~jihoop
+import core.bool { keep }
+~~~
+`)
+    }
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/import-lookup.cjs")])
+}
+
+// Browse the importable names of a module, including re-exports and aliases.
+pub fn test_module_members(ctx: *Context) {
+    search_sample(ctx)
+    write(ctx, "lib/core/selected.jhp", `pub import "facade.jhp" { identity as same, 유지 as preserve }
+pub type Flag = On | Off
+import "util/item.jhp" { yes as hidden }
+`)
+    // The indexer also works while the author is resolving a circular import.
+    write(ctx, "lib/core/one.jhp", "pub import \"two.jhp\" *\npub const first = 1\n")
+    write(ctx, "lib/core/two.jhp", "pub import \"one.jhp\" *\npub const second = 2\n")
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/module-members.cjs")])
+}
+
+// Build a selective import using public names from the current module.
+pub fn test_import_picker(ctx: *Context) {
+    search_sample(ctx)
+    let declarations = buffer(ctx.mem)
+    for n in 1..65 { append(declarations, format(ctx.mem, f"pub const index{n} = {n}\n")) }
+    write(ctx, "lib/core/long.jhp", str(view(declarations)))
+    write(ctx, "lib/core/empty.jhp", "import \"bool.jhp\" { keep }\n")
+    // Jihoop distinguishes the decomposed alias from the composed name.
+    write(ctx, "lib/core/forms.jhp", `pub import "bool.jhp" { keep as 유지 }
+pub const 유지 = 1
+pub const is_ok = 2
+pub const Ok = 3
+`)
+    cli(ctx, ["build", "--out", "web"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "web", "--", "node", format(ctx.mem, f"{ctx.root}/tests/import-picker.cjs")])
+}
+
+// Prefer the typed spelling of a declaration, including forwarded names.
+pub fn test_symbol_case(ctx: *Context) {
+    unicode_library(ctx)
+    write(ctx, "lib/example/memory.jhp", `pub struct Arena { size: i64 }
+pub fn arena() -> Arena { Arena { size: 0 } }
+pub struct Buffer { size: i64 }
+pub fn buffer() -> Buffer { Buffer { size: 0 } }
+`)
+    write(ctx, "lib/example/names.jhp", `pub import "memory.jhp" { Buffer as make, buffer as Make, arena as place }
+pub const Place = 42
+`)
+    write(ctx, "lib/example/api.jhp", `pub import "names.jhp" *
+pub import "memory.jhp" as Memory
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", "lib/example/api.jhp"])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/symbol-case.cjs")])
+}
+
+// Follow section links into hidden examples on load, on a language switch and from search.
+pub fn test_sections(ctx: *Context) {
+    init(ctx);
+    replace_file(ctx, "folio.toml", `title = "Notes"
+languages = "en ko"
+theme = "jihoop"
+repository = "https://example.org/blob/main/"
+playground = "off"
+`)
+    remove(ctx, "docs/boolean.md")
+    replace_file(ctx, "docs/README.md", `# Notes
+## Guides
+## Examples
+### First
+#### Site nav
+##### Choice 0
+First example.
+### Maps $\pi_1$
+#### Example 0
+Second example.
+## Resources
+`)
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", `# 노트
+## 가이드
+## 예제
+### 처음
+#### 사이트 탐색
+##### 선택 항목
+첫 번째 예제.
+### 사상 $\pi_1$
+#### 자세히
+두 번째 예제.
+## 참고 자료
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 30000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/sections.cjs")])
+}
+
+// Jump from a compiler diagnostic to the reported column in a program or proof.
+pub fn test_locations(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground first") }
+    init(ctx);
+    plus(ctx, "folio.toml", "languages = \"en ko\"\n")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", read(ctx, "docs/README.md"))
+    write(ctx, "docs/ko/boolean.md", read(ctx, "docs/boolean.md"))
+    cli(ctx, ["build"]);
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 90000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/locations.cjs")])
 }

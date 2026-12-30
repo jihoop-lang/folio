@@ -59,6 +59,56 @@ pub fn test_syntax(ctx: *Context) {
     expect(json.field(api, "math") == null)
 }
 
+// API records carry their import path separately from the visible title and snippet.
+pub fn test_modules(ctx: *Context) {
+    search_sample(ctx)
+    for folder in ["web/book", "web/book/ko"] {
+        let item = result(ctx, str(folder), "api/core/util/item/#yes")
+        expect_equal(field(item, "module"), "core.util.item")
+        expect_equal(field(item, "page"), "@core/util/item.jhp")
+        expect_equal(field(item, "heading"), "yes")
+        expect_equal(field(result(ctx, str(folder), "api/core/mod/#choicevalue"), "module"), "core")
+        expect_equal(field(result(ctx, str(folder), "api/core/util/mod/#size"), "module"), "core.util.mod")
+        expect(json.field(result(ctx, str(folder), "snippet/#index"), "module") == null)
+    }
+}
+
+// Reject malformed module names or names that refer to a different API page.
+pub fn test_module_targets(ctx: *Context) {
+    library(ctx);
+    cli(ctx, ["verify"]);
+    let path: str = "dist/search.json"
+    let data = read(ctx, path)
+    for invalid in [`"module":"other","url"`, `"module":42,"url"`] {
+        replace_file(ctx, path, replace(ctx.mem, data, `"module":"base.data.bit","url"`, str(invalid)))
+        expect_command(ctx, [binary(ctx), "verify"], 1, AnyOutput, includes("invalid search module"))
+    }
+}
+
+// Index public aliases on their exporting module and reject broken references.
+pub fn test_reexports(ctx: *Context) {
+    library(ctx);
+    write(ctx, "lib/app/exports.jhp", `pub import "../base/id.jhp" {
+    /* ignore, /* } */ here */ id as /* exported name */ forward,
+}
+import "../base/mod.jhp" as hidden
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", "lib/app/exports.jhp"])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    let path: str = "dist/search.json"
+    let data = read(ctx, path)
+    let metadata = `"reexports":[{"module":"base.id","name":"id","alias":"forward"}]`
+    expect(contains(data, metadata))
+    expect(!contains(data, `"alias":"hidden"`))
+    for invalid in [`"reexports":false`, `"reexports":[{"module":"no.such.module"}]`,
+                    `"reexports":[{"module":"base.id","name":false}]`,
+                    `"reexports":[{"module":"base.id","alias":""}]`] {
+        replace_file(ctx, path, replace(ctx.mem, data, metadata, str(invalid)))
+        expect_command(ctx, [binary(ctx), "verify"], 1, AnyOutput, includes("invalid search re-export"))
+    }
+}
+
 // Show plain math in navigation and snippets while preserving queries by TeX.
 pub fn test_math(ctx: *Context) {
     search_sample(ctx)
@@ -119,4 +169,34 @@ pub fn test_labels(ctx: *Context) {
     has(ko, [`aria-current="page">*u8 안내</a>`, `aria-label="바로가기 for로 순회"`,
             `<a href="#for로-순회">for로 순회</a>`])
     expect_equal(field(result(ctx, "web/book/ko", "labels/#for로-순회"), "page"), "*u8 안내")
+}
+
+// A linked image contributes its description to navigation and search, never either URL.
+pub fn test_images(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "folio.toml", "\nlanguages = \"en ko\"\nprefix = \"book\"\npublic = \"images\"\n")
+    mkdir(ctx, "images")
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/ko/README.md", "# 시작\n")
+    write(ctx, "images/chart.svg", "<svg/>")
+    plus(ctx, "docs/README.md", "\n## Gallery\n\n- [![**Plot** `items[i]` & \"코드\"](@/chart.svg)](charts.md)\n")
+    write(ctx, "docs/charts.md", "# Charts\n\n[![**Graph** $\\pi_1$](@/chart.svg)](README.md#gallery) here.\n")
+    write(ctx, "docs/ko/charts.md", "# 그림\n\n한글 [![\\[도표\\] *설명*](@/chart.svg)](README.md) 끝.\n")
+    cli(ctx, ["build", "--out", "web"]);
+    let index = read(ctx, "web/book/index.html")
+    has(index, [`href="./charts/">Plot items[i] &amp; &quot;코드&quot;</a>`,
+        `<a href="./charts/"><img loading="lazy" src="../chart.svg" alt="Plot items[i] &amp; &quot;코드&quot;"></a>`])
+    expect_equal(snippet(ctx, result(ctx, "web/book", "./#gallery")), `Plot items[i] & "코드"`)
+    let row = result(ctx, "web/book", "charts/#charts")
+    expect(contains(field(row, "text"), "(@/chart.svg)](README.md#gallery)"))
+    expect_equal(apply_ranges(ctx, snippet(ctx, row), json.field(row, "math"), true), "Graph π₁ here.")
+    let chart = read(ctx, "web/book/charts/index.html")
+    expect(contains(chart, `alt="Graph π₁"></a>`))
+    expect(!contains(chart, "folio/math.css"))
+    expect(contains(read(ctx, "web/book/ko/charts/index.html"),
+        `<a href="../"><img loading="lazy" src="../../../chart.svg" alt="[도표] 설명"></a>`))
+    expect_equal(snippet(ctx, result(ctx, "web/book/ko", "charts/#그림")), "한글 [도표] 설명 끝.")
+    cli(ctx, ["verify", "--out", "web"]);
+    remove(ctx, "web/chart.svg")
+    expect_command(ctx, [binary(ctx), "verify", "--out", "web"], 1, AnyOutput, includes("missing local destination"))
 }

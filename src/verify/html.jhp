@@ -1,0 +1,77 @@
+// Layout authors can quote attributes either way and wrap a tag over several
+// lines. Keep the tokens in the page's scratch arena and copy only the values
+// the verifier needs after this page has been scanned.
+struct HtmlTag { name: *u8, first: *HtmlAttribute, end: i64 }
+struct HtmlAttribute { name: *u8, value: *u8, size: i64, next: *HtmlAttribute }
+
+fn html_space(c: u8) -> bool { space(c) || c == 12 }
+
+fn read_tag(a: *Arena, path: *u8, data: *u8, start: i64) -> HtmlTag {
+    var tag = zeroed(HtmlTag)
+    var i = start
+    if data[i] == '/' { i += 1 }
+    while data[i] != 0 && data[i] != '>' && data[i] != '/' && !html_space(data[i]) { i += 1 }
+    tag.name = lower_substring(a, data + start, i - start)
+    var tail: *HtmlAttribute = null
+    while data[i] != 0 {
+        if data[i] == '>' { tag.end = i + 1; return tag }
+        if html_space(data[i]) || data[i] == '/' { i += 1; continue }
+        let key = i
+        while data[i] != 0 && !html_space(data[i]) && data[i] != '=' && data[i] != '>' && data[i] != '/' {
+            i += 1
+        }
+        if key == i { fail_at(path, 0, "missing HTML attribute name") }
+        let size = i - key
+        while html_space(data[i]) { i += 1 }
+        if data[i] != '=' { continue }
+        i += 1
+        while html_space(data[i]) { i += 1 }
+        let quote = data[i]
+        let quoted = quote == '"' || quote == 39
+        if quoted { i += 1 }
+        let value = i
+        if quoted {
+            while data[i] != 0 && data[i] != quote { i += 1 }
+            if data[i] == 0 { fail_at(path, 0, "unterminated HTML attribute") }
+        } else {
+            // A trailing slash in href=chapter/ belongs to the value.
+            while data[i] != 0 && data[i] != '>' && !html_space(data[i]) { i += 1 }
+        }
+        let attr = alloc_one(HtmlAttribute, a)
+        attr.name = lower_substring(a, data + key, size)
+        attr.value = data + value
+        attr.size = i - value
+        if tag.first == null { tag.first = attr } else { tail.next = attr }
+        tail = attr
+        if quoted { i += 1 }
+    }
+    fail_at(path, 0, "incomplete HTML tag")
+    tag
+}
+
+fn attribute(a: *Arena, tag: HtmlTag, name: *u8) -> *u8 {
+    var item = tag.first
+    while item != null {
+        if equal(item.name, name) { return unescape_html(a, substring(a, item.value, item.size)) }
+        item = item.next
+    }
+    null
+}
+
+// Script, style, title and textarea contents do not create links or IDs.
+fn text_element_end(a: *Arena, path: *u8, data: *u8, tag: HtmlTag) -> i64 {
+    var close = find(data, tag.end, "</")
+    while close >= 0 {
+        let name = data + close + 2
+        var n = 0
+        while tag.name[n] != 0 && lower(name[n]) == tag.name[n] { n += 1 }
+        if tag.name[n] == 0 && (name[n] == '>' || html_space(name[n])) {
+            let end = find(data, close + 2 + n, ">")
+            if end >= 0 { return end + 1 }
+            break
+        }
+        close = find(data, close + 2, "</")
+    }
+    fail_at(path, 0, join(a, "unterminated ", tag.name))
+    -1
+}

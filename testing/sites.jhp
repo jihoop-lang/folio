@@ -152,6 +152,16 @@ pub fn sample(ctx: *Context) {
 
 pub fn search_sample(ctx: *Context) {
     book(ctx)
+    plus(ctx, "lib/core/mod.jhp", "\npub module Choice {\n    pub fn value() -> i64 { 42 }\n}\n")
+    write(ctx, "lib/core/util/mod.jhp", "pub const size = 3\n")
+    write(ctx, "lib/core/names.jhp", "pub import core\npub import core.mod\n")
+    write(ctx, "lib/core/facade.jhp", `pub import "mod.jhp" *
+pub import "bool.jhp" { keep as 유지 }
+pub import core { util.item as sample, util.mod }
+import "util/item.jhp" { yes as privateAnswer }
+`)
+    plus(ctx, "docs/api.md", "\nTry core.util.item.yes.\n")
+    plus(ctx, "docs/ko/api.md", "\ncore.util.item.yes를 찾아보세요.\n")
     let text = "🌱 [**guide**](https://example.org/hidden-path) ![](@/plot.png) `let p: *u8` and `6 * 7`.\n\n~~~jihoop\nlet raw = `![](literal) *keep*`\n~~~\n\n\\*star\\* ![green leaf](@/plot.png) $x + y$\n"
     let start = repeat(ctx.mem, "a", 44)
     let end = repeat(ctx.mem, "b", 98)
@@ -177,6 +187,9 @@ $\alpha$
     let long = format(ctx.mem, f"{math}\n## Long\n\n{dotted} $\\beta_2$.\n")
     write(ctx, "docs/formulas.md", long)
     write(ctx, "docs/ko/formulas.md", long)
+    let titles = "# 자료 구조\n\n## 구조 바꾸기\n\nrebuild\n\n## 구조\n\n쌍꺼풀 ㄱㅈ\n\n## 사례\n\n## ㅅㄹ\n"
+    write(ctx, "docs/titles.md", titles)
+    write(ctx, "docs/ko/titles.md", titles)
     cli(ctx, ["build", "--out", "web"]);
 }
 
@@ -196,4 +209,33 @@ pub fn library(ctx: *Context) -> str {
     write(ctx, "lib/app/mod.jhp", source)
     cli(ctx, ["build"]);
     read(ctx, "dist/api/app/mod/index.html")
+}
+
+// One compiled package with Hangul, mixed scripts and a combining accent.
+pub fn unicode_library(ctx: *Context) {
+    cd(ctx, ctx.tmp)
+    mkdir(ctx, "docs/ko")
+    write(ctx, "docs/README.md", "# Index\n")
+    write(ctx, "docs/api.md", "# API\n")
+    write(ctx, "docs/ko/README.md", "# 차례\n")
+    write(ctx, "docs/ko/api.md", "# API 문서\n")
+    write(ctx, "folio.toml", `languages = "en ko"
+library = "lib"
+repository = "https://example.org/main/"
+playground = "off"
+`)
+    mkdir(ctx, "lib/example")
+    write(ctx, "lib/example/mod.jhp", "pub import example.계산 as 계산기\n")
+    write(ctx, "lib/example/계산.jhp", `// Integer multiplication.
+pub fn 제곱(n: i64) -> i64 { n * n }
+pub fn to한글(n: i64) -> i64 { n }
+pub fn if문(n: i64) -> i64 { n }
+pub fn 값if(n: i64) -> i64 { n }
+pub fn café(n: i64) -> i64 { n }
+pub const π = 3
+pub module 연산 {
+    pub fn 더하기(n: i64) -> i64 { n + 1 }
+}
+`)
+    cli(ctx, ["build"]);
 }

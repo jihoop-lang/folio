@@ -35,18 +35,24 @@
   list.setAttribute('aria-orientation', 'vertical')
   list.setAttribute('aria-labelledby', examples.querySelector('h2').id)
   panels[0].before(list)
+  // Headings such as “Example 0” already own their fragment identifiers.
+  function availableId(id) {
+    while (document.getElementById(id)) id += '-'
+    return id
+  }
   const tabs = panels.map((panel, i) => {
     const heading = panel.querySelector('h3')
+    const anchor = heading.querySelector('.folio-anchor')
     const tab = document.createElement('button')
-    tab.textContent = heading.textContent.slice(0, -1)
-    tab.id = 'choice-' + i
+    tab.textContent = anchor.dataset.tabLabel ?? heading.textContent.slice(0, -1)
+    tab.id = availableId('choice-' + i)
     tab.setAttribute('role', 'tab')
     panel.setAttribute('role', 'tabpanel')
-    panel.id = 'example-' + i
+    panel.id = availableId('example-' + i)
     panel.tabIndex = 0
     panel.setAttribute('aria-labelledby', tab.id)
     tab.setAttribute('aria-controls', panel.id)
-    heading.querySelector('.folio-anchor').tabIndex = -1
+    anchor.tabIndex = -1
     list.append(tab)
     tab.onclick = () => activate(i)
     tab.onkeydown = e => {
@@ -77,10 +83,13 @@
   function followFragment() {
     let id
     try { id = decodeURIComponent(location.hash.slice(1)) } catch { return }
-    const index = panels.findIndex(p => p.querySelector('h3').id === id)
+    const target = document.getElementById(id)
+    const index = panels.findIndex(p => p.contains(target))
     if (index < 0 || !panels[index].hidden) return
     select(index)
-    panels[index].scrollIntoView({block:'start'})
+    // A tab replaces its h3 visually. Deeper headings are still visible.
+    const destination = target.matches('h3') ? panels[index] : target
+    destination.scrollIntoView({block:'start'})
   }
   select(0)
   followFragment()

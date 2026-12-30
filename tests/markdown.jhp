@@ -127,6 +127,11 @@ pub fn test_missing(ctx: *Context) {
 [unknown](bad.md)`, "unknown page")
 }
 
+// A thumbnail inside a chapter link must have a valid destination of its own.
+pub fn test_thumbnail(ctx: *Context) {
+    invalid(ctx, "# Title\n\n[![Read more](@/file name.svg)](README.md)", "unsupported link destination")
+}
+
 // Reject a mixed-case JavaScript URL
 pub fn test_javascript(ctx: *Context) {
     invalid(ctx, `# Title
@@ -137,4 +142,10 @@ pub fn test_javascript(ctx: *Context) {
 pub fn test_data(ctx: *Context) {
     invalid(ctx, `# Title
 ![image](data:text/html,html)`, "unsupported link")
+}
+
+// Report a missing translated chapter in the file that links to it.
+pub fn test_missing_translation(ctx: *Context) {
+    invalid(ctx, `# Title
+[한국어](ko/tables.md#표)`, "tables.md:2: unknown page ko/tables.md")
 }

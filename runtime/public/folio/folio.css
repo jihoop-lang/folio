@@ -52,10 +52,19 @@
 .folio-rail nav { gap: 0 }
 .folio-rail a.sub { padding-left: 1.65rem }
 .folio-rail a[aria-current] { color: var(--folio-accent); border-color: currentColor }
+.folio-outline-toggle { display: none }
+.folio-outline nav {
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  overflow-wrap: anywhere; padding: .4rem;
+}
+.folio-outline nav a { display: block; border-radius: .36rem; padding: .58rem .65rem }
+.folio-outline nav a.sub { padding-left: 1.65rem }
+.folio-outline nav a:hover { background: var(--folio-tint) }
+.folio-outline nav a[aria-current] { background: var(--folio-picked); color: var(--folio-accent) }
 .folio main { min-width: 0; padding: 2.5rem 0 5rem }
 .folio article { min-width: 0; overflow-wrap: anywhere; font-size: 1.075rem; line-height: 1.75 }
 .folio article :is(h1,h2,h3,h4,h5,h6), .folio #content {
-  scroll-margin-top: calc(var(--folio-top) + 1.5rem);
+  scroll-margin-top: calc(var(--folio-top) + var(--folio-outline-height, 0px) + 1.5rem);
 }
 .folio article :is(h1,h2,h3,h4,h5,h6) {
   color: var(--folio-ink); line-height: 1.2; font-family: var(--folio-heading);
@@ -110,7 +119,7 @@
 .folio-bar button, .folio-dialog button { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; border-radius: .35rem }
 .folio-bar button:hover { background: #ffffff18 }
 .folio-bar button:disabled { opacity: .4; cursor: default }
-.folio-bar svg, .folio-search svg, .folio-dialog svg { flex-shrink: 0; width: 1.13rem; height: 1.13rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.folio-bar svg, .folio-search svg, .folio-dialog svg, .folio-decl-actions svg { flex-shrink: 0; width: 1.13rem; height: 1.13rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .folio-bar button.folio-go {
   width: auto; padding: 0 .82rem; gap: .25rem; margin-left: .35rem;
   color: #152735; font: 680 .94rem var(--folio-heading); background: #99edb1;
@@ -129,6 +138,17 @@
 }
 .folio-editor textarea::selection { background: #91c5ff50 }
 .folio-editor textarea:focus-visible { outline: 1px solid #9bd4cc; outline-offset: -1px }
+.folio-goals {
+  display: flex; gap: .35rem; flex-wrap: wrap; padding: .45rem .7rem;
+  border-top: 1px solid #ffffff20; font: 600 .86rem var(--folio-ui);
+}
+.folio-goals button {
+  min-height: 2rem; padding-inline: .65rem; border-radius: .35rem;
+  background: #ffffff0d; color: #b8e8ff;
+}
+.folio-goals button:hover { background: #ffffff20 }
+.folio-goals button[aria-disabled=true] { opacity: .6; cursor: default }
+.folio-goals button:focus-visible { outline-color: currentColor }
 .folio-stdin {
   display: block; padding: .7rem 1.15rem; border-top: 1px solid #ffffff20;
   color: #cdd8e1; font: .9rem/1.5 var(--folio-ui);
@@ -142,6 +162,10 @@
 .folio-stdin textarea:focus-visible { outline: 2px solid #9bd4cc }
 .folio-block pre.folio-output { background: #0003; border-top: 1px solid #ffffff20; max-height: 14rem; padding-block: .86rem; color: #cdd8e1; white-space: pre-wrap; overflow-wrap: anywhere }
 .folio-output[data-state=error] { color: #ffad9f !important }
+.folio-output button.folio-location {
+  text-decoration: underline; text-underline-offset: .2em; min-height: 1.5rem;
+}
+.folio-output button.folio-location:focus-visible { outline-color: currentColor }
 .folio-output[data-state=success] { color: #a2e9b4 !important }
 .folio-block .kw { color: #ff9889 }
 .folio-block .num { color: #ffda8e }
@@ -160,16 +184,61 @@ dialog.folio-dialog {
   position: fixed; top: 10vh; margin: 0 auto; width: min(40rem, 92vw); color: var(--folio-ink); padding: 1rem;
   border: 1px solid var(--folio-line); border-radius: .8rem; max-height: 80dvh; box-shadow: 0 1rem 5rem #0a253c33;
 }
+dialog.folio-dialog[open] { display: flex; flex-direction: column }
 .folio-dialog::backdrop { background: #0f20346e }
-.folio-query { display: flex; gap: .5rem; align-items: center }
+.folio-dialog-heading { display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem }
+.folio-dialog-heading strong { margin-right: auto }
+.folio-copy button.folio-select { width: auto; padding-inline: .65rem; background: var(--folio-tint) }
+.folio-copy button:hover { background: var(--folio-picked) }
+.folio-copy label { color: var(--folio-muted); font-size: .94rem }
+.folio-copy textarea {
+  display: block; margin-top: .8rem; width: 100%; max-height: 45dvh; resize: vertical;
+  padding: .65rem; border: 1px solid var(--folio-line); border-radius: .5rem;
+  background: var(--folio-bg); color: var(--folio-ink); font: 1rem/1.5 var(--folio-mono); tab-size: 4;
+}
+.folio-query, .folio-feedback { display: flex; flex: none; gap: .5rem; align-items: center }
 .folio-query input { min-width: 0; flex: 1; padding: .55rem .8rem; font: inherit; border-radius: .5rem; background: var(--folio-bg); border: 1px solid var(--folio-line); color: inherit }
-.folio-dialog p { font-size: .94rem; color: var(--folio-muted); margin: .88rem .5rem .25rem }
+.folio-feedback { margin: .7rem 0 .25rem .5rem }
+.folio-feedback p { flex: 1; font-size: .94rem; color: var(--folio-muted); margin: 0; text-wrap: balance }
+.folio-choice { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.folio-pages { display: flex; gap: .5rem }
+.folio-pages button { width: 2.5rem; height: 2.5rem; background: var(--folio-tint) }
+.folio-pages button:disabled { opacity: .4; cursor: default }
+.folio-pages button:enabled:hover { background: var(--folio-picked) }
 .folio-results { overflow-y: auto; max-height: 54dvh; scrollbar-width: thin; padding: .3rem }
 .folio-results a { display: block; border-radius: .45rem; padding: .7rem .85rem; overflow-wrap: anywhere }
 .folio-results a:hover { background: var(--folio-tint) }
 .folio-results .selected { background: var(--folio-picked) }
 .folio-results small, .folio-results span { display: block; color: var(--folio-muted); font-size: .92rem }
 .folio-results small { color: var(--folio-accent); margin-bottom: .12rem }
+.folio-module { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem }
+.folio .folio-module button {
+  background: var(--folio-tint); color: var(--folio-accent); font: 600 .94rem var(--folio-ui);
+  border-radius: .4rem; padding: .55rem .7rem;
+}
+.folio .folio-module button:hover { background: var(--folio-picked) }
+.folio-selection { flex: none; margin-top: .5rem }
+.folio-selection pre {
+  margin: 0 0 .5rem; padding-inline: .45rem; overflow-wrap: anywhere; white-space: pre-wrap;
+  font: .92rem/1.5 var(--folio-mono); max-height: min(5.6rem, 15dvh); overflow-y: auto;
+}
+.folio-selection .folio-decl-actions { justify-content: end; flex-wrap: wrap; gap: .5rem }
+.folio-selection button { width: auto }
+.folio-selection button:disabled { opacity: .55; cursor: default }
+.folio-results label {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .65rem; align-items: center;
+  cursor: pointer; padding: .55rem .75rem; border-radius: .45rem; overflow-wrap: anywhere;
+}
+.folio-results label:hover { background: var(--folio-tint) }
+.folio-results label input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--folio-accent) }
+.folio-results label strong { font: 600 .96rem/1.6 var(--folio-mono) }
+.folio-results label small { grid-column: 2 }
+@media(max-height: 480px) {
+  dialog.folio-dialog { top: 2dvh; max-height: 96dvh; padding: .65rem }
+  .folio-feedback { margin: .45rem 0 .12rem .25rem }
+  .folio-results { max-height: none }
+  .folio-results a { padding: .5rem .65rem }
+}
 @media(min-width: 881px) {
   .folio-menu, .folio-rail { overflow: visible; max-height: none }
   .folio-menu nav, .folio-rail nav {
@@ -182,10 +251,25 @@ dialog.folio-dialog {
 @media(max-width: 1140px) {
   .folio-layout { grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr) }
   .folio-rail { display: none }
+  .folio main:has(> .folio-outline-toggle) { --folio-outline-height: 2.75rem }
+  .folio button.folio-outline-toggle {
+    display: flex; align-items: center; gap: .65rem; width: 100%; height: var(--folio-outline-height);
+    position: sticky; top: var(--folio-top); z-index: 2; margin-bottom: 1rem; white-space: nowrap;
+    background: var(--folio-bg); color: var(--folio-accent); border-bottom: 1px solid var(--folio-line);
+    font: 650 .94rem var(--folio-ui);
+  }
+  .folio-outline-toggle span {
+    margin-left: auto; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--folio-muted);
+  }
+  .folio-outline-toggle::after {
+    content: ''; flex: none; width: .48rem; height: .48rem; margin-right: .25rem;
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-.1rem) rotate(45deg);
+  }
 }
 @media(max-width: 880px) {
   .folio-layout { display: block; width: min(91%, 47rem) }
-  .folio-menu { position: relative; top: 0; padding: .8rem 0; border-bottom: 1px solid var(--folio-line); max-height: 60dvh }
+  .folio-menu { position: relative; top: 0; padding: .8rem 0; border-bottom: 1px solid var(--folio-line); max-height: none }
+  .folio-menu nav { max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere }
   .folio-menu a { padding-block: .55rem }
   .folio main { padding: 1.75rem 0 3rem }
   .folio article { font-size: 1.03rem }
@@ -209,9 +293,35 @@ dialog.folio-dialog {
 }
 
 .folio article h1.folio-path { font: 650 clamp(1.4rem, 2vw, 2rem)/1.4 var(--folio-mono); letter-spacing: -.06em }
-.folio article .folio-decl { font: 650 1.2rem/1.4 var(--folio-mono); margin-top: 2rem; display: flex; align-items: baseline; gap: .8rem }
+.folio article .folio-decl { font: 650 1.2rem/1.4 var(--folio-mono); margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem }
 .folio article .folio-decl > a:first-child { text-decoration: none; letter-spacing: -.035em; color: var(--folio-ink); overflow-wrap: anywhere }
 .folio-decl a.folio-source { font: 500 .92rem var(--folio-ui); margin-left: auto; flex-shrink: 0 }
+.folio article h3.folio-decl {
+  font-size: 1rem; margin: 0; padding: .45rem .5rem; border-bottom: 1px solid var(--folio-line);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; align-items: center;
+}
+.folio article h3.folio-decl:target { background: var(--folio-picked) }
+.folio article h3.folio-decl > a:first-child { color: var(--folio-accent); text-decoration: underline; justify-self: start }
+/* A shared fragment also selects its signature when scripts are disabled. */
+.folio h3.folio-decl:not(:target) .folio-owner,
+.folio h3.folio-decl:not(:target) + .folio-signature { display: none }
+.folio article h3.folio-decl + .folio-signature { margin-top: 0; border-radius: 0 0 .55rem .55rem }
+.folio article a.folio-owner { grid-column: 1; justify-self: start; font: 500 .9rem var(--folio-ui); letter-spacing: normal }
+.folio h3 .folio-decl-actions { grid-area: 1 / 2 / 3 }
+.folio-decl-actions { display: flex; align-items: center; gap: .8rem; margin-left: auto }
+.folio-decl-actions button {
+  display: inline-grid; align-items: center; gap: .3rem; min-height: 2rem; padding: .2rem .5rem;
+  border-radius: .35rem; background: var(--folio-tint); color: var(--folio-accent);
+  font: 600 .9rem var(--folio-ui);
+}
+/* Reserve the label width so the heading stays in place after a copy. */
+.folio-decl-actions button span, .folio-decl-actions button::after { grid-area: 1 / 2 }
+.folio-decl-actions button::after { visibility: hidden; content: attr(data-label) }
+.folio-decl-actions button:hover { background: var(--folio-picked) }
+@media(max-width: 420px) {
+  .folio h3 .folio-decl-actions button { width: 2.5rem; height: 2.5rem; justify-items: center }
+  .folio h3 .folio-decl-actions button span, .folio h3 .folio-decl-actions button::after { display: none }
+}
 .folio article .folio-signature { white-space: pre-wrap; overflow-wrap: anywhere; font: .92rem/1.65 var(--folio-mono); background: var(--folio-tint); padding: 1rem 1.2rem; border-radius: .55rem; letter-spacing: normal; tab-size: 4 }
 .folio article .folio-signature code { font: inherit }
 .folio-signature .kw { color: var(--folio-accent) }
@@ -219,7 +329,9 @@ dialog.folio-dialog {
 .folio-signature .comment { color: var(--folio-muted) }
 .folio article .folio-modules { list-style: none; padding-left: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(12rem,100%),1fr)); gap: .75rem 1.25rem; font: .94rem/1.6 var(--folio-mono) }
 .folio article .folio-modules li { padding: 0; margin: 0 }
-.folio-imports summary { cursor: pointer; font-weight: 600 }
+.folio-imports summary, .folio-example summary { cursor: pointer; font-weight: 600 }
+.folio-example > summary { color: var(--folio-accent); font: 600 1rem/2 var(--folio-ui) }
+.folio-example .folio-block { margin-top: .5rem }
 .folio article .folio-imports ul { padding: 0; list-style: none }
 .folio article .folio-imports li {
   display: flex; align-items: baseline; gap: .45rem; padding: .5rem 0; margin: 0;

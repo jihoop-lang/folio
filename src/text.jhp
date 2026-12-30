@@ -33,15 +33,13 @@ fn trim(a: *Arena, s: *u8) -> *u8 {
     return substring(a, s + i, n - i)
 }
 
-fn ascii_lower(a: *Arena, s: *u8) -> *u8 {
-    let t = substring(a, s, length(s))
-    var i = 0
-    while t[i] != 0 {
-        t[i] = lower(t[i])
-        i += 1
-    }
+fn lower_substring(a: *Arena, s: *u8, size: i64) -> *u8 {
+    let t = substring(a, s, size)
+    for i in 0..size { t[i] = lower(t[i]) }
     return t
 }
+
+fn ascii_lower(a: *Arena, s: *u8) -> *u8 { lower_substring(a, s, length(s)) }
 
 fn html_char(b: *Buffer, c: u8) {
     if c == '&' { add(b, "&amp;") }
@@ -72,11 +70,15 @@ fn json(b: *Buffer, s: *u8) {
     push(b, '"')
 }
 
+// Jihoop separates names with ASCII punctuation and whitespace. Keep all
+// bytes of an identifier together and leave Unicode validation to the compiler.
+fn name_byte(c: u8) -> bool { return c >= 128 || alpha(c) || digit(c) || c == '_' }
+
 fn identifier(s: *u8) -> bool {
     var i = 0
     while s[i] != 0 {
         let c = s[i]
-        if !alpha(c) && !digit(c) && c != '-' && c != '_' && c < 128 { return false }
+        if !name_byte(c) && c != '-' { return false }
         i += 1
     }
     return i != 0

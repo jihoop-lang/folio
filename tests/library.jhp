@@ -25,6 +25,52 @@ pub fn test_imports(ctx: *Context) {
     has(api, ["<code>as bits</code>", "<code>{ id as keep }</code>", "<code>@external/<wbr>io.jhp</code>"])
 }
 
+// Keep every constructor, including a wrapped payload, in the API and search.
+pub fn test_variants(ctx: *Context) {
+    library(ctx);
+    let path = "lib/app/variants.jhp"
+    write(ctx, path, `pub type InputError = Empty | Missing
+| LineTooLong | ReadFailed(i64)
+
+pub type Kind = Row | Column |
+    Space | Picture |
+    Dialog | Menu
+// This function follows the last constructor.
+pub fn first() -> Kind = Row
+pub type Packet(A)
+    = | Value(
+        A,
+        i64
+    )
+    // Between variants.
+    | End
+pub type Group = One // |
+/* | Skip /* nested | Foo */ also */
+type Hidden = Unlisted
+pub type Only = Last`)
+    jihoop(ctx, ["check", "--offline", "--lib", path])
+    cli(ctx, ["build"]);
+    let api = read(ctx, "dist/api/app/variants/index.html")
+    has(api, ["pub type InputError = Empty | Missing\n| LineTooLong | ReadFailed(i64)</code>",
+        "Space | Picture |\n    Dialog | Menu</code>", "variants.jhp#L8",
+        "<p>This function follows the last constructor.</p>", "pub fn first() -&gt; Kind</code>",
+        "pub type Packet(A)\n    = | Value(\n        A,\n        i64\n    )", "| End</code>",
+        "pub type Only = Last</code>"])
+    check_names(ctx, "@app/variants.jhp", ["@app/variants.jhp", "InputError", "Empty", "Missing", "LineTooLong",
+        "ReadFailed", "Kind", "Row", "Column", "Space", "Picture", "Dialog", "Menu", "first", "Packet", "Value",
+        "End", "Group", "One", "Only", "Last"])
+    indexed(ctx, "dist", "heading", "InputError", "ReadFailed(i64)")
+    indexed(ctx, "dist", "heading", "Kind", "Dialog | Menu")
+    indexed(ctx, "dist", "heading", "Packet", "| End")
+    indexed(ctx, "dist", "heading", "ReadFailed", "ReadFailed(i64)")
+    indexed(ctx, "dist", "heading", "Value", "Value(\n        A,\n        i64\n    )")
+    let search = read(ctx, "dist/search.json")
+    for text in ["Unlisted", "| Skip", "nested | Foo"] {
+        expect(!contains(api, str(text)) && !contains(search, str(text)))
+    }
+    cli(ctx, ["verify"]);
+}
+
 // Show public modules and signatures with correct source positions
 pub fn test_signatures(ctx: *Context) {
     let api = library(ctx)
@@ -42,6 +88,129 @@ pub fn test_signatures(ctx: *Context) {
     fail("missing public value")
 }
 
+// Universe arguments belong to the header, before constructors or module members.
+pub fn test_universe_signatures(ctx: *Context) {
+    unicode_library(ctx)
+    let file = "lib/example/models.jhp"
+    write(ctx, file, `pub hit Maybe.{u}(A: Type.{u}): Type.{u} {
+    none: Maybe(A)
+    some(x: A): Maybe(A)
+}
+pub hit W.{u, v}(A: Type.{u}, B: A -> Type.{v}): Type.{max(u, v)} {
+    sup(a: A, branches: B(a) -> W(A, B)): W(A, B)
+}
+pub hit Packet: Type. /* } */ {1} { parcel(A: Type): Packet }
+pub mutual {
+    hit Tree.{u}(A: Type.{u}): Type.{u} { leaf(x: A): Tree(A) }
+    hit Forest.{u}(A: Type.{u}): Type.{u} { twig(x: Tree(A)): Forest(A) }
+}
+pub module Types.
+    /* { */ {u}[A: Type.{u}] {
+    pub def keep(x: A) -> A { x }
+}
+pub def identity. {u}(A: Type.{u}, x: A) -> A { x }
+pub def untouched(x: Bool) -> Bool { !x }
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", file])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    for folder in ["dist", "dist/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/models/index.html"))
+        has(page, ["pub hit Maybe.{u}(A: Type.{u}): Type.{u} {\n    none: Maybe(A)\n    some(x: A): Maybe(A)\n}</code>",
+            "Type.{max(u, v)} {\n    sup(a: A, branches: B(a) -&gt; W(A, B)): W(A, B)",
+            "parcel(A: Type): Packet }</code>", "leaf(x: A): Tree(A)", "twig(x: Tree(A)): Forest(A)",
+            "Types.keep", "models.jhp#L15", "pub def identity. {u}(A: Type.{u}, x: A) -&gt; A</code>"])
+        indexed(ctx, str(folder), "heading", "Maybe", "some(x: A): Maybe(A)")
+        indexed(ctx, str(folder), "heading", "some", "some(x: A): Maybe(A) · Maybe")
+        indexed(ctx, str(folder), "heading", "sup", "sup(a: A, branches: B(a) -> W(A, B)): W(A, B) · W")
+        indexed(ctx, str(folder), "heading", "leaf", "leaf(x: A): Tree(A) · Tree")
+        indexed(ctx, str(folder), "heading", "twig", "twig(x: Tree(A)): Forest(A) · Forest")
+        indexed(ctx, str(folder), "heading", "Types.keep", "pub def keep(x: A) -> A")
+        expect(!contains(page, "{ !x }") && !contains(page, "{ x }"))
+    }
+    let expected = [1, 5, 8, 10, 11, 13, 15, 17, 18]
+    expect_equal(declaration_lines(ctx.mem, read(ctx, file)), expected[..])
+}
+
+// Distinguish each exported point and path from wrapped results, arguments and comments.
+pub fn test_hit_constructors(ctx: *Context) {
+    unicode_library(ctx)
+    let file = "lib/example/types.jhp"
+    write(ctx, file, `pub hit Orbit.{u}(A: Type.{u}): Type.{u} {
+    point
+        (x: A)
+        -> Orbit(A)
+    /* } ghost: Phantom */
+    travel(x: A):
+        Path(Orbit(A), point(A, x), point(A, x)),
+    귀환(x: A) -> Path(
+        Orbit(A), point(A, x),
+        point(A, x)
+    ), // ignored: Orbit(A)
+}
+pub hit EmptyFam {}
+pub hit Flag { mark: Flag, other -> Flag, }
+pub module Loops {
+    pub hit Value {
+        plain: Value,
+        section: Path(Value, plain, plain)
+    }
+}
+hit Hidden { secret: Hidden }
+pub def marked: Flag { mark }
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", file])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    check_names(ctx, "@example/types.jhp", ["@example/types.jhp", "Orbit", "point", "travel", "귀환",
+        "EmptyFam", "Flag", "mark", "other", "Loops", "Loops.Value", "Loops.plain", "Loops.section", "marked"])
+    for folder in ["dist", "dist/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/types/index.html"))
+        has(page, [`id="constructor-귀환" data-import="import &quot;@example/types.jhp&quot; { 귀환 }"`,
+            `id="constructor-loopssection" data-import="import &quot;@example/types.jhp&quot; { Loops }"`])
+        indexed(ctx, str(folder), "heading", "point", "point\n        (x: A)\n        -> Orbit(A) · Orbit")
+        indexed(ctx, str(folder), "heading", "travel", "travel(x: A):\n        Path(Orbit(A), point(A, x), point(A, x)) · Orbit")
+        indexed(ctx, str(folder), "heading", "귀환", "point(A, x)\n    ) · Orbit")
+        indexed(ctx, str(folder), "heading", "mark", "mark: Flag · Flag")
+        indexed(ctx, str(folder), "heading", "other", "other -> Flag · Flag")
+        indexed(ctx, str(folder), "heading", "Loops.section", "section: Path(Value, plain, plain) · Loops.Value")
+    }
+}
+
+// A short proof or expression ends the current signature, even at end of file.
+pub fn test_proofs(ctx: *Context) {
+    library(ctx);
+    let path = "lib/app/proofs.jhp"
+    write(ctx, path, `// Short definition.
+pub def negate(x: Bool) -> Bool = if x { false } else { true }
+pub def seeded = true
+pub theorem same : true == true by refl
+def privateDetail : Bool { true }
+pub opaque fixed : Path(Bool, true, true) by refl
+pub def chosen : Path(Bool, true, true) by refl
+pub theorem by : true == true by refl
+pub theorem shared(by: Bool) : by == by by refl
+pub theorem nearby : true == true
+    by
+    cubical
+pub def resolve(by: Type, x: by) -> by { x }
+pub theorem final : Path(Bool, true, true) by cubical`)
+    jihoop(ctx, ["check", "--offline", "--lib", path])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    check_names(ctx, "@app/proofs.jhp", ["@app/proofs.jhp", "negate", "seeded", "same", "fixed",
+            "chosen", "by", "shared", "nearby", "resolve", "final"])
+    let api = read(ctx, "dist/api/app/proofs/index.html")
+    has(api, ["pub def negate(x: Bool) -&gt; Bool</code>", "pub def seeded</code>",
+            "pub theorem by : true == true</code>", "pub theorem shared(by: Bool) : by == by</code>",
+            "pub def resolve(by: Type, x: by) -&gt; by</code>", "pub theorem nearby : true == true</code>",
+            "pub theorem final : Path(Bool, true, true)</code>", "proofs.jhp#L14"])
+    let index = read(ctx, "dist/search.json")
+    for hidden in ["privateDetail", "by refl", "cubical", "if x { false }", "seeded = true"] {
+        expect(!contains(api, str(hidden)) && !contains(index, str(hidden)))
+    }
+}
+
 // Stop at an expression body while keeping parameter defaults, equalities and later declarations
 pub fn test_expressions(ctx: *Context) {
     library(ctx);
@@ -56,7 +225,7 @@ pub fn head() -> Selector = Head`)
     jihoop(ctx, ["check", "--offline", "--lib", source])
     cli(ctx, ["build"]);
     let api = read(ctx, "dist/api/app/functions/index.html")
-    let signatures: [6]str = ["pub type Selector = Head | Other",
+    let signatures: [8]str = ["pub type Selector = Head | Other", "Head", "Other",
         "pub fn identity(comptime T: type = i64, x: T) -&gt; T", "pub fn plus(n)",
         "pub fn answer() /* = /* nested */ */ -&gt; i64", "pub theorem same : true == true",
         "pub fn head() -&gt; Selector"]
@@ -67,8 +236,91 @@ pub fn head() -> Selector = Head`)
         expect_equal(next(&signature) |> value_or(""), expected)
     }
     expect_equal(count(api, `<pre class="folio-signature"><code>`), signatures.len)
-    check_names(ctx, "@app/functions.jhp", ["@app/functions.jhp", "Selector", "identity", "plus", "answer", "same", "head"])
+    check_names(ctx, "@app/functions.jhp", ["@app/functions.jhp", "Selector", "Head", "Other", "identity", "plus",
+        "answer", "same", "head"])
+    has(api, [`id="constructor-head"`, `id="head"`])
     expect(!contains(read(ctx, "dist/search.json"), "1234567") && contains(api, "functions.jhp#L7"))
+}
+
+// Show function effects, contracts and members of verified modules without publishing bodies.
+pub fn test_contracts(ctx: *Context) {
+    library(ctx);
+    let source = "lib/app/queries.jhp"
+    write(ctx, source, `// Preserve a nonnegative entry.
+pub verified fn keep(x: i64) -> i64
+    ghost before = x
+    requires x >= 0
+    ensures result <= x && result == before && result != -1
+= x
+pub pure fn constant() -> i64 = 723451
+pub readonly fn first(xs: []i64) -> i64 { if xs.len > 0 { xs[0] } else { 723451 } }
+pub verified pure fn same(x: i64) -> i64 ensures result == x = x
+pub readonly verified fn noChange(x: i64) -> i64 ensures result == x = x
+pub verified module Tickets {
+    fn privateHelper(x: i64) -> i64 { x }
+    pub fn quote(x: i64) -> i64
+        requires 0 <= x && x <= 10
+        ensures result == x * 7
+    { x * 7 }
+}
+verified module Hidden {
+    pub fn notExported(n: i64) -> i64 { n }
+}
+pub fn ghost(n: i64) -> i64 = 723451
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", source])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    let expected = [2, 7, 8, 9, 10, 11, 13, 21]
+    expect_equal(declaration_lines(ctx.mem, read(ctx, source)), expected[..])
+    check_names(ctx, "@app/queries.jhp", ["@app/queries.jhp", "keep", "constant", "first", "same", "noChange",
+            "Tickets", "Tickets.quote", "ghost"])
+    let api = read(ctx, "dist/api/app/queries/index.html")
+    has(api, ["Preserve a nonnegative entry.", "pub verified fn keep", "requires x &gt;= 0",
+            "pub pure fn constant() -&gt; i64</code>", "pub readonly fn first", "pub verified module Tickets",
+            "queries.jhp#L13", "ensures result == x</code>"])
+    indexed(ctx, "dist", "heading", "keep", "ghost before = x")
+    indexed(ctx, "dist", "heading", "keep", "ensures result <= x && result == before && result != -1")
+    indexed(ctx, "dist", "heading", "Tickets.quote", "ensures result == x * 7")
+    let index = read(ctx, "dist/search.json")
+    for hidden in ["723451", "privateHelper", "notExported", "ensures result == x = x", "{ x * 7 }"] {
+        expect(!contains(api, str(hidden)) && !contains(index, str(hidden)))
+    }
+}
+
+// Keep predicate definitions in the signature and distinguish an argument named ghost.
+pub fn test_bindings(ctx: *Context) {
+    library(ctx);
+    let source = "lib/app/local.jhp"
+    write(ctx, source, `import std.heap { ListNode }
+pub verified fn clamp(p: *ListNode) -> i64
+    predicate ByteList(xs) = node(xs, 0 <= value && value <= 255) ** ByteList(xs.next)
+    requires list(p)
+    ensures ByteList(p)
+{
+    if p == null { return 0 }
+    if p.value < 0 { p.value = 0 }
+    if p.value > 255 { p.value = 255 }
+    clamp(p.next)
+}
+pub fn direct(x: i64) -> i64 requires x != 7 ensures result >= x = x
+pub fn shadow(ghost: i64) -> i64 ensures ghost == result = ghost
+pub verified fn wrapped(x: i64) -> i64
+    ghost
+        before = x
+    requires(x >= 0)
+    ensures(result == before)
+= x
+`)
+    jihoop(ctx, ["check", "--offline", "--lib", source])
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    indexed(ctx, "dist", "heading", "clamp", "predicate ByteList(xs) = node(xs, 0 <= value && value <= 255)")
+    indexed(ctx, "dist", "heading", "wrapped", "ensures(result == before)")
+    let api = read(ctx, "dist/api/app/local/index.html")
+    has(api, ["ensures ByteList(p)</code>", "requires x != 7 ensures result &gt;= x</code>",
+            "ensures ghost == result</code>"])
+    expect(!contains(api, "clamp(p.next)"))
 }
 
 // Match the manual checker's public declarations to the generated source links
@@ -109,7 +361,9 @@ pub fn test_scope(ctx: *Context) {
 pub fn test_symbols(ctx: *Context) {
     let api = library(ctx)
     check_names(ctx, "@app/mod.jhp", ["@app/mod.jhp", "Choice", "Choice.value", "On", "Nested",
-            "Nested.More", "Nested.More.Box", "Nested.More.Tag", "Tree", "Forest", "final", "selectValue"])
+            "Nested.More", "Nested.More.Box", "Nested.More.Tag", "Nested.More.First", "Nested.More.Last",
+            "Tree", "leaf", "Forest", "bare", "final", "selectValue"])
+    has(api, [`id="constructor-nestedmorefirst" data-import="import &quot;@app/mod.jhp&quot; { Nested }"`])
     indexed(ctx, "dist", "heading", "@app/mod.jhp", "lateName")
     indexed(ctx, "dist", "heading", "@app/mod.jhp", "as bits")
     indexed(ctx, "dist", "heading", "Choice.value", "A public member.")
@@ -124,5 +378,90 @@ pub fn test_symbols(ctx: *Context) {
             }
         }
         row = row.next
+    }
+}
+
+// Copy a single binding, selecting a public namespace for qualified members.
+pub fn test_selective_imports(ctx: *Context) {
+    unicode_library(ctx)
+    let square = `import "@example/계산.jhp" { 제곱 }`
+    let scope = `import "@example/계산.jhp" { 연산 }`
+    for folder in ["dist", "dist/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/계산/index.html"))
+        let api = replace(ctx.mem, page, "&quot;", "\"")
+        expect(contains(api, format(ctx.mem, f"id=\"제곱\" data-import=\"{square}\"")))
+        expect(contains(api, format(ctx.mem, f"id=\"연산더하기\" data-import=\"{scope}\"")))
+        expect(contains(api, `import "@example/계산.jhp" *`))
+        expect(!contains(api, "{ 연산.더하기 }"))
+    }
+    let call = "pub fn calculate(n: i64) -> i64 { 연산.더하기(제곱(n)) }"
+    write(ctx, "use.jhp", format(ctx.mem, f"{square}\n{scope}\n{call}\n"))
+    var compiler = *ctx
+    set_env(&compiler, "JIHOOP_LIB", format(ctx.mem, f"{ctx.tmp}/lib"))
+    jihoop(&compiler, ["check", "--offline", "--lib", "use.jhp"])
+}
+
+// Keep example lines and their indentation with the declaration they document.
+pub fn test_examples(ctx: *Context) {
+    unicode_library(ctx)
+    let file = "lib/example/계산.jhp"
+    plus(ctx, file, "  // Welcome.\r\n  /// > if true {\r\n  // > \r\n  // >     println(환영(\"A&B <x>\"))\r\n  // > }\r\n")
+    plus(ctx, file, `// Last sentence.
+pub fn 환영(x: str) -> str { x }
+// > println("private")
+fn secret() {}
+// > println("detached")
+
+pub module Math {
+    // > println(Math.two)
+    pub const two = 2
+}
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    for folder in ["dist", "dist/ko"] {
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/계산/index.html"))
+        expect_equal(count(page, `<details class="folio-example">`), 2)
+        has(page, ["<p>Welcome. Last sentence.</p>", `<code class="language-jihoop">import &quot;@example/계산.jhp&quot; { 환영 }
+if true {
+
+    println(환영(&quot;A&amp;B &lt;x&gt;&quot;))
+}
+</code>`, `import &quot;@example/계산.jhp&quot; { Math }
+println(Math.two)`])
+        for absent in ["&gt; println", "private", "detached", "data-mode"] { expect(!contains(page, str(absent))) }
+        indexed(ctx, str(folder), "heading", "환영", "if true {\n\n    println(환영(\"A&B <x>\"))\n}")
+    }
+    // A manual may document more packages than its compiler bundles.
+    replace_file(ctx, "folio.toml", "languages = \"en ko\"\nlibrary = \"lib\"\nplayground = \"local\"\n")
+    write(ctx, "dist/jihoop.wasm", "")
+    write(ctx, "dist/lib.json", `{"lib/example/mod.jhp":"// empty"}`)
+    cli(ctx, ["build"]);
+    let page = read(ctx, "dist/api/example/계산/index.html")
+    expect(contains(page, "println(Math.two)") && !contains(page, "data-mode"))
+    replace_file(ctx, "dist/lib.json", `{"lib/example/계산.jhp":"// bundled"}`)
+    cli(ctx, ["build"]);
+    expect_equal(count(read(ctx, "dist/ko/api/example/계산/index.html"), `data-mode="run"`), 2)
+    replace_file(ctx, "dist/lib.json", "[]")
+    expect_command(ctx, [binary(ctx), "build"], 1, AnyOutput, includes("expected a JSON object of playground files"))
+}
+
+// Keep Unicode declaration names and import aliases intact in both editions.
+pub fn test_unicode(ctx: *Context) {
+    unicode_library(ctx)
+    var compiler = *ctx
+    set_env(&compiler, "JIHOOP_LIB", format(ctx.mem, f"{ctx.tmp}/lib"))
+    jihoop(&compiler, ["check", "--offline", "--lib", "lib/example/mod.jhp"])
+    cli(ctx, ["verify", "--strict"]);
+    check_names(ctx, "@example/계산.jhp", ["@example/계산.jhp", "제곱", "to한글", "if문", "값if", "café", "π",
+            "연산", "연산.더하기"])
+    for folder in ["dist", "dist/ko"] {
+        let api = read(ctx, format(ctx.mem, f"{folder}/api/example/계산/index.html"))
+        has(api, [`id="제곱"`, `id="to한글"`, `id="연산더하기"`, `href="#café"`, "lib/example/계산.jhp#L9"])
+        expect(!contains(api, "n * n") && !contains(api, "{ n }"))
+        let module = read(ctx, format(ctx.mem, f"{folder}/api/example/mod/index.html"))
+        has(module, [`href="../../../api/example/계산/"`, "<code>as 계산기</code>"])
+        indexed(ctx, str(folder), "heading", "@example/mod.jhp", "as 계산기")
+        indexed(ctx, str(folder), "heading", "연산.더하기", "pub fn 더하기")
     }
 }

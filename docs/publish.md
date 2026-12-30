@@ -22,6 +22,11 @@ Relative links work at a project subdirectory. Folio has already written
 the [formulas](writing.md#formulas) as MathML. Each page with math links
 the stylesheet for the local Gori Math font.
 
+When you add a theme, keep paths in `@import` and `url()` relative to
+the stylesheet that uses them. For example, `url("images/Map (2).svg")`
+in `theme/main.css` points to `theme/images/Map (2).svg`. Run
+`folio verify` to catch missing stylesheets, images and fonts.
+
 Each language has a `search.json`. If you build a custom search tool,
 the `text` field keeps the original Markdown inside paragraphs and the
 literal contents of code blocks. The optional `markup` array gives pairs
@@ -29,6 +34,16 @@ of UTF-8 byte counts to keep and then skip. For example, `[0, 1, 3, 1]`
 removes the backticks around `*u8` and keeps all three characters.
 Keep any text after the last pair. `folio verify` checks these counts
 and reports any pair that splits a character.
+
+API records also include the dotted import path in `module`. For example,
+`@std/slice.jhp` has `module` set to `std.slice`. Append a dot and the
+`heading` to get a declaration's full name. When `heading` equals `page`,
+the record describes the module itself.
+
+A module record can include a `reexports` array. Each item names the
+original `module`. A `name` selects one member and an optional `alias`
+renames it. An `alias` alone names the module. Without either field, the
+module forwards all public members with `*`.
 
 ## Run the same job as CI
 
@@ -49,3 +64,8 @@ without writing to the output directory. It also checks each formula's
 MathML against its TeX annotation. It checks local destinations without
 making network requests. For translations with matching outlines, add
 `--strict` to require matching formulas and section links.
+
+For custom layouts, the verifier checks `href`, `src` and `data-ko-href`
+across line breaks, with single quotes, double quotes or unquoted values.
+HTML examples in comments or a `textarea` do not count as links. Test
+links created by JavaScript in a browser.
