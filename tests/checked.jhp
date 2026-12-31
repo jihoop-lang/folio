@@ -1,0 +1,84 @@
+import "../testing/sites.jhp" *
+
+// Both exercises use the compiler and library from one Jihoop 0.30+ checkout.
+fn lesson(ctx: *Context) {
+    if !interactive(ctx) { fail("run jihoop build playground with Jihoop 0.30.0 or later") }
+    init(ctx);
+    replace_file(ctx, "docs/README.md", `# Checked
+
+~~~jihoop run --checked stdin
+def main : IO Unit = do
+  name ← readLine
+  println ("안녕, " ++ name)
+~~~
+
+~~~jihoop check --checked
+def twice(b : Bool) : (!(!b) ≡ b) = by decide
+~~~
+
+~~~jihoop run
+println(42)
+~~~
+`)
+    remove(ctx, "docs/boolean.md")
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+}
+
+// Compile both grammars, check goals and reject mismatched source in the real worker.
+pub fn test_worker(ctx: *Context) {
+    lesson(ctx)
+    node(ctx, [format(ctx.mem, f"{ctx.root}/tests/checked.mjs"), "dist"])
+}
+
+// Run, check, select errors and discard stale edits when the source mode changes.
+pub fn test_browser(ctx: *Context) {
+    lesson(ctx)
+    set_env(ctx, "FOLIO_PORT", "0")
+    ctx.timeout_ms = 60000
+    run(ctx, [binary(ctx), "serve", "dist", "--", "node", format(ctx.mem, f"{ctx.root}/tests/checked.cjs")])
+}
+
+// Preserve checked rows, proofs, private implementations and source links in both languages.
+pub fn test_modules(ctx: *Context) {
+    unicode_library(ctx)
+    write(ctx, "lib/example/show.jihoop", `// Greet one reader.
+// > def main() : Unit ! {IO, Alloc} { hello("reader") }
+pub def hello(name : String) : Unit ! {IO, Alloc} {
+    println("Hello " ++ name)
+}
+pub def answer : Nat = 42
+pub theorem twice(b : Bool) : (!(!b) ≡ b) = by decide
+pub data Mark
+  | fresh
+  | seen (n : Nat)
+pub def keep {A} (x : A) : A = x
+pub def size : Mark → Nat
+  | fresh ⇒ 0
+  | seen n ⇒ n
+`)
+    write(ctx, "lib/example/face.jihoop", `pub import "show.jihoop" { hello as greet, answer }`)
+    write(ctx, "lib/example/mod.jihoop", "pub def separate : Bool = true")
+    jihoop(ctx, ["check", "--offline", "--lib", "lib/example/face.jihoop"])
+    plus(ctx, "docs/README.md", "\n[Checked](../lib/example/show.jihoop)\n")
+    plus(ctx, "docs/ko/README.md", "\n[인사](../../lib/example/show.jihoop)\n")
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify", "--strict"]);
+    for folder in ["dist", "dist/ko"] {
+        let home = read(ctx, format(ctx.mem, f"{folder}/index.html"))
+        expect(contains(home, `href="./api/example/show/"`))
+        let page = read(ctx, format(ctx.mem, f"{folder}/api/example/show/index.html"))
+        has(page, ["pub def hello(name : String) : Unit ! {IO, Alloc}</code>", "show.jihoop#L3",
+                "pub def keep {A} (x : A) : A</code>", "pub def size : Mark → Nat</code>",
+                "seen (n : Nat)</code>", "pub def answer : Nat</code>", "pub theorem twice(b : Bool) : (!(!b) ≡ b)</code>",
+                "import &quot;@example/show.jihoop&quot; { hello }"])
+        expect(!contains(page, "by decide") && !contains(page, "println("))
+        let face = read(ctx, format(ctx.mem, f"{folder}/api/example/face/index.html"))
+        has(face, [`href="../../../api/example/show/"`, "hello as greet, answer"])
+        let catalog = read(ctx, format(ctx.mem, f"{folder}/api/index.html"))
+        has(catalog, ["api/example/mod/", "api/example/mod.jihoop/"])
+        indexed(ctx, str(folder), "heading", "hello", "! {IO, Alloc}")
+        indexed(ctx, str(folder), "heading", "seen", "seen (n : Nat) · Mark")
+        indexed(ctx, str(folder), "page", "@example/face.jihoop", "hello as greet")
+    }
+}

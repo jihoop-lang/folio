@@ -2,6 +2,14 @@
 
 Set `library = "../lib"` and add `api.md` to each language. Place each package in a separate directory under the library root. A module such as `lib/std/io.jhp` gets a page at `api/std/io/`. Each page lists imports, aliases and selected names. A `pub` marks a re-export.
 
+Folio also indexes `.jihoop` declarations, including implicit parameters,
+effect rows, data constructors and public re-exports. A checked source
+such as `lib/example/show.jihoop` gets `api/example/show/`. If
+`show.jhp` is present too, its URL stays the same and the checked page
+moves to `api/example/show.jihoop/`. The copied import always keeps the
+extension. Bundle a matching [checked compiler](writing.md#checked-examples)
+to run examples on these pages.
+
 Choose **Copy import** next to a declaration to bring in just that name.
 For example, `std.path` and `std.text` both export `join`. If you already
 import everything from `std.path`, copy the import for `trim` from

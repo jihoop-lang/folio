@@ -17,7 +17,7 @@ pub fn playground(ctx: *Context) {
     let library = buffer(ctx.mem)
     append(library, "{")
     for name in files(ctx, format(ctx.mem, f"{root}/lib")) {
-        if !ends_with(name, ".jhp") { continue }
+        if !ends_with(name, ".jhp") && !ends_with(name, ".jihoop") { continue }
         if root.len >= name.len || name[root.len] != '/' { fail("invalid library path") }
         if library.len > 1 { append(library, ",") }
         append(library, encode_string(ctx.mem, str(name[root.len + 1..])))

@@ -129,6 +129,10 @@ and copyable. The compiler is fetched only when a reader requests a run or
 check. It uses an in-memory WASI filesystem, offline compilation, a ten-second
 timeout and a 64 KiB output limit. Only one job runs on a page at a time.
 
+For [checked examples](docs/writing.md#checked-examples), bundle Jihoop
+0.30.0 or later. Use `jihoop run --checked` or `jihoop check --checked` to
+select `demo.jihoop`. Run accepts `stdin`. Check can show proof goals.
+
 You can look up an API and return to your [draft](docs/writing.md#read-or-run)
 in the same tab. Reset clears the saved code for that block. Program input
 and output stay out of drafts.

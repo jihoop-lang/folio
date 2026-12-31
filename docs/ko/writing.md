@@ -54,6 +54,31 @@ Cmd+Shift+Enter를 눌러도 됩니다. 앞서 `cases x`가 증명을 `true`와 
 65,536개를 넘으면 **미저장**으로 표시합니다. 페이지를 떠나기 전에 코드를
 복사하세요. 문서의 예제가 바뀌면 새 코드로 시작합니다.
 
+## 검사 모드 예제
+
+같은 Jihoop 0.30.0 이상 소스로 빌드한 WebAssembly 컴파일러와 표준
+라이브러리를 함께 배포하세요. 실행 또는 검사 블록에 `--checked`를
+추가하면 편집기가 해당 블록의 파일 이름을 `demo.jihoop`으로 설정합니다.
+기본값은 `demo.jhp`입니다. 문법이 바뀌면 이전 문법으로 작성한 임시 저장
+내용을 지웁니다. 두 문법 모두 `project=NAME`을 지원합니다.
+
+~~~~markdown
+```jihoop run --checked stdin
+def main : IO Unit = do
+  name ← readLine
+  println ("안녕, " ++ name)
+```
+
+```jihoop check --checked
+def twice(b : Bool) : (!(!b) ≡ b) = by decide
+```
+~~~~
+
+`Jihoop`을 입력한 뒤 실행하면 `안녕, Jihoop`이 출력됩니다. 두 번째
+블록에서 **모든 목표**를 누르면 `decide`를 적용하기 전의 목표가 보입니다.
+직접 만든 편집기에서는 워커에 `name: 'demo.jihoop'`을 보내고
+`FolioJihoop.errorLocation`에도 같은 파일 이름을 넘기세요.
+
 ## 표준 입력
 
 `jihoop run stdin`을 쓰면 독자가 직접 입력할 수 있습니다. 다음 예제는
@@ -102,7 +127,7 @@ document.querySelector('#run').onclick = () => {
 됩니다. 편집기가 오류 위치로 이동해 `read_it`을 선택합니다.
 `read_int`를 입력하고 다시 실행하세요.
 
-증명을 검사할 때도 같은 방법을 쓸 수 있습니다. 오류 위치의 `demo.jhp`는
+증명을 검사할 때도 같은 방법을 쓸 수 있습니다. 오류 위치의 `demo.jhp`나 `demo.jihoop`은
 지금 편집하는 예제입니다. 컴파일러는 UTF-8 바이트로 열을 세므로
 한글이 있으면 눈에 보이는 글자 수와 열 번호가 다를 수 있습니다.
 

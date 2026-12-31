@@ -117,3 +117,28 @@ pub fn test_math(ctx: *Context) {
     cli(ctx, ["build"]);
     expect_equal(inventory(ctx, dist), before)
 }
+
+// Select checked input per interactive block and keep plain fences readable.
+pub fn test_checked(ctx: *Context) {
+    init(ctx);
+    plus(ctx, "docs/README.md", `
+~~~jihoop run project=demo --checked stdin
+def main() : Unit ! IO { println("<input>") }
+~~~
+~~~jihoop check --checked
+def twice(b : Bool) : (!(!b) ≡ b) = by decide
+~~~
+~~~jihoop
+def shown : Bool = true
+~~~
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    let page = read(ctx, "dist/index.html")
+    has(page, ["&lt;input&gt;", "def shown : Bool = true"])
+    if interactive(ctx) {
+        expect_equal(count(page, "data-checked"), 2)
+        has(page, [`data-project="demo" data-checked data-stdin data-mode="run"`,
+            `data-lang="jihoop" data-checked data-mode="check"`, `data-lang="jihoop" data-mode="run"`])
+    } else { expect(!contains(page, "data-checked") && !contains(page, "data-mode")) }
+}
