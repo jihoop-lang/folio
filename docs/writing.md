@@ -55,31 +55,6 @@ Drafts use the browser's session storage. If it is unavailable or the code
 exceeds 65,536 UTF-16 code units, the editor shows **Unsaved**. Copy the
 code before leaving. A changed example starts with its new source.
 
-## Checked examples
-
-Use `--checked` on a Run or Check fence with the WebAssembly compiler and
-standard library from the same Jihoop 0.30.0 or later checkout. The editor
-uses the file name `demo.jihoop` for this block. A block without the flag
-still uses `demo.jhp`. A grammar change discards any draft for the old
-grammar. Both forms support `project=NAME`.
-
-~~~~markdown
-```jihoop run --checked stdin
-def main : IO Unit = do
-  name ← readLine
-  println ("Hello, " ++ name)
-```
-
-```jihoop check --checked
-def twice(b : Bool) : (!(!b) ≡ b) = by decide
-```
-~~~~
-
-Enter `Jihoop` and press Run to see `Hello, Jihoop`. Use **All goals** on
-the second block to inspect the goal before `decide`. For a custom editor,
-pass `name: 'demo.jihoop'` to the worker and the same filename to
-`FolioJihoop.errorLocation`.
-
 ## Standard input
 
 Use `jihoop run stdin` to give readers an input box. This example uses
@@ -128,7 +103,7 @@ You can also focus it with Tab and press Enter. The editor scrolls to the
 reported position and selects `read_it`. Type `read_int` and run again.
 
 This also works when checking a proof. The location refers to the current
-example, `demo.jhp` or `demo.jihoop`. The compiler counts columns in UTF-8 bytes, so a
+example, `demo.jhp`. The compiler counts columns in UTF-8 bytes, so a
 column number can differ from the number of characters you see.
 
 ## Markdown

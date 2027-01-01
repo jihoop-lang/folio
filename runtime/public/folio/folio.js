@@ -123,7 +123,7 @@
   // Keep just the edited source in this tab. A rebuild can reorder the
   // examples or change the project under an otherwise identical program.
   const examples = []
-  function draftFor(index, original, mode, project, withInput, checked) {
+  function draftFor(index, original, mode, project, withInput) {
     const key = 'folio:example:' + location.pathname + ':' + index
     const limit = 65536
     function clear() {
@@ -133,7 +133,7 @@
       try {
         const draft = JSON.parse(sessionStorage.getItem(key))
         if (draft && draft.original === original && draft.mode === mode &&
-            draft.project === project && draft.withInput === withInput && (draft.checked === true) === checked &&
+            draft.project === project && draft.withInput === withInput &&
             typeof draft.source === 'string' && draft.source.length <= limit) return draft.source
         if (draft) clear()
       } catch { return fallback }
@@ -142,7 +142,7 @@
     function save(source) {
       if (source !== original && source.length <= limit) {
         try {
-          sessionStorage.setItem(key, JSON.stringify({original, mode, project, withInput, checked, source}))
+          sessionStorage.setItem(key, JSON.stringify({original, mode, project, withInput, source}))
           return true
         } catch {}
       }
@@ -160,9 +160,7 @@
     const code = pre.querySelector('code')
     const original = code.textContent.replace(/\n$/, '')
     const bar = element('div', 'folio-bar')
-    const checked = block.hasAttribute('data-checked')
-    const filename = checked ? 'demo.jihoop' : undefined
-    const title = element('span', '', filename || lang)
+    const title = element('span', '', lang)
     let editor
     const copy = copyButton(t('Copy code', '코드 복사'), () => editor ? editor.value : original)
     bar.append(title, copy)
@@ -178,7 +176,7 @@
     const go = element('button', 'folio-go')
     const withInput = !check && block.hasAttribute('data-stdin')
     const example = block.closest('details.folio-example')
-    const draft = draftFor(examples.length, original, mode, project, withInput, checked)
+    const draft = draftFor(examples.length, original, mode, project, withInput)
     let saved = true
     title.setAttribute('role', 'status')
     label(reset, 'reset', withInput ? t('Reset code and input', '코드와 입력 초기화') : t('Reset code', '코드 초기화'))
@@ -284,7 +282,6 @@
       busy(true)
       show(check ? t('Checking…', '검사 중…') : t('Compiling…', '컴파일 중…'))
       const request = {source: editor.value, mode, project}
-      if (filename) request.name = filename
       if (view) request.goals = view
       if (!check && document.documentElement.hasAttribute('data-runtime-errors')) request.runtimeErrors = true
       if (input) request.stdin = input.value
@@ -311,7 +308,7 @@
         if (result.timeout) return show(t('Stopped after 10 seconds.', '10초가 지나 중지했습니다.'), 'error')
         if (result.error) {
           const text = result.output || t('Compiler failed.', '컴파일러 오류')
-          return show(text, 'error', result.error === 1 && FolioJihoop.errorLocation?.(request.source, text, request.name))
+          return show(text, 'error', result.error === 1 && FolioJihoop.errorLocation?.(request.source, text))
         }
         if (check) return show(t('✓ Type check passed.', '✓ 타입 검사를 통과했습니다.'), 'success')
         const status = 'exit ' + result.status
@@ -332,7 +329,7 @@
       edited()
       const value = editor.value
       if (example && value !== original) example.open = true
-      const name = value === original ? filename || lang : saved ? t('Draft', '임시 저장') : t('Unsaved', '미저장')
+      const name = value === original ? lang : saved ? t('Draft', '임시 저장') : t('Unsaved', '미저장')
       if (title.textContent !== name) {
         title.textContent = name
         title.title = value === original ? '' : saved

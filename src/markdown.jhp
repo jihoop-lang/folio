@@ -63,7 +63,6 @@ fn fenced(page: *Page, line: *Line) -> *Line {
             fail_at(page.path, line.index, "expected jihoop run or jihoop check")
         }
         var input = false
-        var checked = false
         var project = false
         while flags[pos] != 0 {
             while space(flags[pos]) { pos += 1 }
@@ -75,18 +74,14 @@ fn fenced(page: *Page, line: *Line) -> *Line {
                     fail_at(page.path, line.index, "use stdin once with jihoop run")
                 }
                 input = true
-            } else if equal(option, "--checked") {
-                if checked { fail_at(page.path, line.index, "use --checked once per block") }
-                checked = true
             } else if !project && starts(option, "project=") && identifier(option + 8) {
                 project = true
                 add(b, " data-project=\"")
                 html(b, option + 8)
                 push(b, '"')
-            } else { fail_at(page.path, line.index, "expected project=NAME, stdin or --checked") }
+            } else { fail_at(page.path, line.index, "expected project=NAME or stdin") }
         }
         if !equal(site.playground, "off") {
-            if checked { add(b, " data-checked") }
             if input { add(b, " data-stdin") }
             add(b, " data-mode=\"")
             add(b, mode)

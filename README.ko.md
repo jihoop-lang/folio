@@ -119,11 +119,6 @@ fn main() { io.println("Hello, Folio!") }
 Cmd+Enter를 눌러 남은 목표를 확인해 보세요. `jihoop`만 적으면 예제를
 읽고 복사할 수 있습니다. 실행기를 준비하지 않은 경우에도 코드는 보입니다.
 
-[검사 모드 예제](docs/ko/writing.md#검사-모드-예제)에는 Jihoop 0.30.0 이상을
-함께 배포하세요. `jihoop run --checked`나 `jihoop check --checked`로
-`demo.jihoop`을 선택할 수 있습니다. 실행 블록에서는 `stdin`으로 입력을
-받고 검사 블록에서는 증명 목표를 볼 수 있습니다.
-
 API를 찾아본 다음 같은 탭에서 [수정한 코드](docs/ko/writing.md#실습-실행하기)로
 돌아올 수 있습니다. 초기화하면 해당 블록의 수정본을 지웁니다. 프로그램
 입력과 출력은 저장하지 않습니다.

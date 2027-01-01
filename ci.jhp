@@ -7,7 +7,7 @@ import std.release { packages }
 pub fn ci(ctx: *Context) {
     test(ctx, "-O0")
     jihoop(ctx, ["build", "playground", "--offline"])
-    jihoop(ctx, ["test", "--offline", "runtime_errors/worker", "checked/worker", "checked/modules"])
+    jihoop(ctx, ["test", "--offline", "runtime_errors/worker"])
     test(ctx, "-O3")
 }
 

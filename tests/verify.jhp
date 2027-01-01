@@ -166,23 +166,3 @@ pub fn test_schemes(ctx: *Context) {
     has(read(ctx, "dist/index.html"), [`href="Https://example.org/guide.md"`, `href="MAILTO:user@example.org"`])
     cli(ctx, ["verify"]);
 }
-
-// Keep checked example filenames intact in menus, buttons and query strings.
-pub fn test_examples(ctx: *Context) {
-    starter(ctx);
-    write(ctx, "dist/examples.json", `{"examples/hello.jhp":"","examples/checked/counter.jihoop":""}`)
-    plus(ctx, "dist/index.html", `<select><option value="">Choose</option>
-<option value="hello">Hello</option>
-<option value="checked/counter.jihoop">Counter</option></select>
-<button data-file="checked/counter.jihoop">Run</button>
-<a href="?example=checked%2Fcounter%2Ejihoop">Counter</a>
-<a href="?lang=en&amp;example=hello" data-ko-href="?example=checked/counter.jihoop">Hello</a>`)
-    cli(ctx, ["verify"]);
-    let html = read(ctx, "dist/index.html")
-    for bad in [`<option value="checked/counter">Missing suffix</option>`,
-            `<button data-file="checked/counter.jihoop.jhp">Extra suffix</button>`,
-            `<a href="?example=hello.jihoop">Wrong language</a>`] {
-        replace_file(ctx, "dist/index.html", format(ctx.mem, f"{html}{bad}"))
-        rejects(ctx, "unknown example")
-    }
-}

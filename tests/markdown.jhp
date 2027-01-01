@@ -149,10 +149,3 @@ pub fn test_missing_translation(ctx: *Context) {
     invalid(ctx, `# Title
 [한국어](ko/tables.md#표)`, "tables.md:2: unknown page ko/tables.md")
 }
-
-// A repeated grammar selection is a typo even on display-only sites.
-pub fn test_checked_repeat(ctx: *Context) {
-    invalid(ctx, `# Title
-~~~jihoop run --checked stdin --checked
-~~~`, "use --checked once")
-}

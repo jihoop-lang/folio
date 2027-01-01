@@ -3,9 +3,9 @@ window.FolioJihoop = (() => {
   const tokens = new RegExp([
     /(?<comment>\/\/[^\n]*|\/\*)/,
     /(?<str>`[^`]*(?:`|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')/,
-    /(?<kw>(?:import|pub|include|module(?=\s+[_\p{XID_Start}])|open(?=[ \t]+[_\p{XID_Start}])|type|data|where|fn|def|theorem|opaque|hit|mutual|verified|requires|ensures|invariant|decreases|ghost|with|path|let|var|const|struct|if|else|match|while|for|in|do|mut|return|comptime|as|break|continue|by(?=\s*(?:\{|\?|[_\p{XID_Start}]))|via(?=\s+[_\p{XID_Start}]\p{XID_Continue}*\s*=>))(?!\p{XID_Continue}))/u,
+    /(?<kw>(?:import|pub|include|module(?=\s+[_\p{XID_Start}])|open(?=[ \t]+[_\p{XID_Start}])|type|fn|def|theorem|opaque|hit|mutual|verified|requires|ensures|invariant|decreases|ghost|with|path|let|var|const|struct|if|else|match|while|return|comptime|as|break|continue|by(?=\s*(?:\{|\?|[_\p{XID_Start}]))|via(?=\s+[_\p{XID_Start}]\p{XID_Continue}*\s*=>))(?!\p{XID_Continue}))/u,
     /[{;\n][ \t]*(?<step>(?:exact|apply)(?!\p{XID_Continue})[?]?|(?:intro|assumption|split|constructor|exists|cases|decide|symm|trans|funext|rw|simp|calc|congr|trace_state)(?!\p{XID_Continue}))/u,
-    /(?<num>(?:[0-9]\w*|i(?:8|16|32|64)|bool|u(?:8|16|32|64)|true|false|null|Bool|Unit|Nat|String|Bytes|IO|State|Alloc|Div|Files|Clock|Tasks|Hardware|Type\d*|i0|i1|refl|rfl)(?!\p{XID_Continue}))/u,
+    /(?<num>(?:[0-9]\w*|i64|bool|u8|true|false|null|Bool|Type\d*|i0|i1|refl|rfl)(?!\p{XID_Continue}))/u,
     // Consume the whole name even when it needs no color. Otherwise a
     // keyword inside a mixed-script identifier can match on the next pass.
     /(?<name>[_\p{XID_Start}]\p{XID_Continue}*)/u

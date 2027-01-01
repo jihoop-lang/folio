@@ -49,7 +49,7 @@ fn exported(s: *Scope, line: str) -> bool {
         return false
     }
     kind == "def" || kind == "fn" || kind == "const" || kind == "type" ||
-        kind == "struct" || kind == "opaque" || kind == "theorem" || kind == "hit" || kind == "data"
+        kind == "struct" || kind == "opaque" || kind == "theorem" || kind == "hit"
 }
 
 pub fn declaration_lines(a: *Arena, source: str) -> []i64 {

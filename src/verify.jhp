@@ -133,8 +133,7 @@ fn example_link(m: *Manual, path: *u8, value: *u8) {
     if m.examples == null || value == null || value[0] == 0 { return }
     let a = m.site.a
     let name = decode_route(a, path, value)
-    let file = if ends(name, ".jihoop") { name } else { join(a, name, ".jhp") }
-    let key = join(a, "examples/", file)
+    let key = join(a, "examples/", join(a, name, ".jhp"))
     if document.field(m.examples, key) == null {
         fail_at(path, 0, join(a, "unknown example ", name))
     }
