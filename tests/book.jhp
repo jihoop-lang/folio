@@ -113,3 +113,27 @@ pub fn test_chapter_order(ctx: *Context) {
         `rel="next" href="../another/"><span>Next</span>Then read this</a>`])
     cli(ctx, ["verify"]);
 }
+
+// Only leading dash links order chapters. Quotes and other list markers remain prose.
+pub fn test_overview_links(ctx: *Context) {
+    init(ctx);
+    replace_file(ctx, "docs/README.md", `# Welcome
+
+## **읽기**
+
+* [Other](another.md)
++ [More](another.md)
+> - [Quote](another.md)
+
+- Before [link](another.md)
+- [**First**](./boolean.md) intro
+- [Second](another.md)
+`)
+    replace_file(ctx, "docs/boolean.md", "# Logic\n")
+    write(ctx, "docs/another.md", "# Another\n")
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    has(read(ctx, "dist/boolean/index.html"), [
+        `class="folio-group">읽기</div>`, `aria-current="page">First</a>`,
+        `rel="next" href="../another/"><span>Next</span>Second</a>`])
+}

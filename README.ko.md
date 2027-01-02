@@ -4,9 +4,10 @@
 
 [English](README.md) · [jihoop 한국어 문서](https://jihoop-lang.github.io/jihoop/docs/ko/) · [실행과 증명 실습](https://jihoop-lang.github.io/jihoop/docs/ko/start/)
 
-Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다. 파서와 HTML
-생성기, 템플릿, 링크 처리, 검색 색인, 라이브러리 레퍼런스 생성을
-[jihoop으로 구현](src/main.jhp)했습니다. 본문에 수식과 jihoop 예제를 넣을 수 있습니다.
+Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다.
+[Jihoop Markdown 파서](https://github.com/jihoop-lang/markdown)로 각 장을 읽고
+[HTML을 생성](src/markdown.jhp)하며 링크 처리, 검색 색인 작성, 라이브러리
+레퍼런스 생성을 담당합니다. 본문에 수식과 jihoop 예제를 넣을 수 있습니다.
 독자는 브라우저에서 직접 프로그램을 실행하고 증명을 검사할 수 있습니다.
 
 ## 첫 사이트 만들기
@@ -20,12 +21,15 @@ Git과 [Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
 [project.jhp](project.jhp)에 따라 `runtime/`은 `bin/`과 나란히 두세요.
 
 Folio는 procfs가 있는 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS,
-Windows x64에서 동작합니다. 소스에서 빌드하려면
-이 저장소에서 `jihoop build --offline`을 실행하세요. 빌드 결과를 옮길 때는 `out/`과
+Windows x64에서 동작합니다. 소스에서 빌드하려면 `jihoop fetch --locked`로
+[jihoop.lock](jihoop.lock)에 고정된 파서를 한 번 받은 뒤 `jihoop build --offline`을
+실행하세요. 해당 커밋이 로컬에 있다면 `jihoop fetch --locked --local markdown ../markdown`으로
+오프라인에서도 준비할 수 있습니다. 빌드 결과를 옮길 때는 `out/`과
 같은 위치에 `runtime/`을 두세요. Windows PowerShell에서는 다음과 같이 실행합니다.
 
 ```powershell
-jihoop build
+jihoop fetch --locked
+jihoop build --offline
 .\out\folio.exe init ".\out\한글 노트"
 .\out\folio.exe build ".\out\한글 노트\folio.toml"
 .\out\folio.exe dev ".\out\한글 노트\folio.toml"
@@ -42,6 +46,7 @@ git clone https://github.com/jihoop-lang/folio.git
 (cd jihoop && ./bootstrap/stage1)
 export PATH="$PWD/jihoop/out:$PATH"
 cd folio
+jihoop fetch --locked
 jihoop build --offline
 jihoop build playground -- ../jihoop
 out/folio init out/notes

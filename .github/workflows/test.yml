@@ -13,4 +13,5 @@ jobs:
         with:
           persist-credentials: false
       - uses: jihoop-lang/jihoop@c324885cd4a7c24cde647176a4fc7e0cfead4eea # Jihoop 0.26.0
+      - run: jihoop fetch --locked
       - run: jihoop ci --offline

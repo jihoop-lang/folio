@@ -200,3 +200,22 @@ pub fn test_images(ctx: *Context) {
     remove(ctx, "web/chart.svg")
     expect_command(ctx, [binary(ctx), "verify", "--out", "web"], 1, AnyOutput, includes("missing local destination"))
 }
+
+// Map normalized multiline text back to intact Korean labels, code and math.
+pub fn test_multiline(ctx: *Context) {
+    init(ctx);
+    let quote = "> 첫 **여러\r\n>   줄**과 [주소\r\n> 나머지](README.md)\r\n"
+    let list = "- 앞\\*말\r\n  이어서 `a|b` $\\pi_1$\r\n"
+    replace_file(ctx, "docs/boolean.md", format(ctx.mem, f"# Index\r\n\r\n{quote}\r\n{list}"))
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    let row = result(ctx, "dist", "boolean/#index")
+    expect_equal(field(row, "text"), "첫 **여러 줄**과 [주소 나머지](README.md) 앞\\*말 이어서 `a|b` $\\pi_1$")
+    let plain = snippet(ctx, row)
+    expect_equal(plain, "첫 여러 줄과 주소 나머지 앞*말 이어서 a|b \\pi_1")
+    expect_equal(apply_ranges(ctx, plain, json.field(row, "math"), true),
+                 "첫 여러 줄과 주소 나머지 앞*말 이어서 a|b π₁")
+    has(read(ctx, "dist/boolean/index.html"), [
+        "<blockquote><p>첫 <strong>여러 줄</strong>과 <a href=\"../\">주소 나머지</a></p></blockquote>",
+        "<li>앞*말 이어서 <code>a|b</code>"])
+}

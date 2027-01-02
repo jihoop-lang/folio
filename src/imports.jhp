@@ -134,9 +134,11 @@ fn import_entries(p: *Page, b: *Buffer, line: *Line, public: bool) {
     if !starts(text, prefix) { return }
     var s = trim(a, text + length(prefix))
     if s[0] == '"' {
-        let end = delimiter_end(s, 1, "\"")
-        if end > 1 {
-            import_link(p, b, substring(a, s + 1, end - 1), trim(a, s + end + 1), public, null)
+        var state = ApiText { comments: 0, quote: '"' }
+        var after = 1
+        while state.quote != 0 && s[after] != 0 { after += literal_width(&state, s + after) }
+        if state.quote == 0 && after > 2 {
+            import_link(p, b, substring(a, s + 1, after - 2), trim(a, s + after), public, null)
         }
         return
     }

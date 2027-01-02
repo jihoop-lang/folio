@@ -31,7 +31,9 @@ jobs:
           persist-credentials: false
       - name: Check this revision of Folio's own manual
         if: github.repository == 'jihoop-lang/folio'
-        run: jihoop ci pages --offline
+        run: |
+          jihoop fetch --locked
+          jihoop ci pages --offline
       - name: Render and check both languages with the pinned Folio compiler
         if: github.repository != 'jihoop-lang/folio'
         run: jihoop -C out/tools/folio ci pages --offline -- "$GITHUB_WORKSPACE"

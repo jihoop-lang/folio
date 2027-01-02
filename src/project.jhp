@@ -1,5 +1,7 @@
 include "files.jhp"
 import std.json as document
+import std.string { append as write, from_c, to_c }
+import markdown as md
 
 struct Site {
     a: *Arena
@@ -30,6 +32,7 @@ struct Book {
     dir: *u8
     route: *u8
     root: *u8
+    overview: *md.Node
     pages: *Page
     last: *Page
     next: *Book
@@ -39,7 +42,7 @@ struct Page {
     book: *Book
     path: *u8
     filename: *u8
-    text: *Line
+    source: str
     title: *u8
     label: *u8
     group: *u8
@@ -76,11 +79,16 @@ struct Heading {
 struct Markup { first: *Range, last: *Range, math: bool }
 struct Range { start: i64, end: i64, label: *u8, next: *Range }
 
-fn index_heading(h: *Heading, text: *u8) {
+// A search entry combines prose, table cells and lines of literal code.
+// Return each piece's byte offset before adding any presentation ranges.
+fn index_span(h: *Heading, text: str) -> i64 {
     if h.text.len != 0 { push(h.text, ' ') }
-    add(h.text, text)
+    let offset = h.text.len
+    write(h.text, text)
+    offset
 }
 
+fn index_heading(h: *Heading, text: *u8) { index_span(h, str(from_c(text))); }
 fn index_text(page: *Page, text: *u8) { index_heading(page.last, text) }
 
 fn setting(site: *Site, key: *u8, value: *u8, line: i64) {
@@ -197,6 +205,33 @@ fn lookup(book: *Book, filename: *u8) -> *Page {
     return null
 }
 
+// The shared parser can recover while someone is typing. A published book
+// must be complete, so report its first diagnostic at the Markdown source.
+fn reject_issue(path: *u8, issue: *md.Diagnostic) {
+    let message: *u8 = match issue.kind {
+        md.UnclosedFence => "unclosed code fence"
+        md.UnclosedMath => "unclosed display math"
+        md.EmptyMath => "empty display math"
+        md.ColumnMismatch => "inconsistent number of table columns"
+        md.NestingLimit => "too many nested inline elements"
+        md.NodeLimit => "too many Markdown elements"
+        md.ScanLimit => "Markdown scan limit exceeded"
+    }
+    fail_at(path, issue.line, message)
+}
+
+// Parse the overview once for both reading order and rendering. All other
+// chapters use a temporary arena, released as soon as their HTML is ready.
+fn chapter_blocks(a: *Arena, page: *Page) -> *md.Node {
+    let parsed = md.parse_with(a, page.source, md.folio())
+    if parsed.diagnostics != null { reject_issue(page.path, parsed.diagnostics) }
+    let first = parsed.root.first
+    if first == null || first.kind != md.Heading || first.level != 1 || first.text.len == 0 {
+        fail_at(page.path, 1, "expected a title")
+    }
+    first
+}
+
 fn read_page(book: *Book, file: *u8, label: *u8, group: *u8) -> *Page {
     let a = book.site.a
     let page = alloc_one(Page, a)
@@ -206,10 +241,15 @@ fn read_page(book: *Book, file: *u8, label: *u8, group: *u8) -> *Page {
     page.book = book
     page.filename = file
     page.path = at(a, book.dir, file)
-    page.text = lines(a, read_text(a, page.path))
-    if page.text == null || !starts(page.text.text, "# ") { fail_at(page.path, 1, "start a page with # Title") }
-    page.title = trim(a, page.text.text + 2)
-    if page.title[0] == 0 { fail_at(page.path, 1, "expected a title") }
+    let source = read_text(a, page.path)
+    if !starts(source, "# ") { fail_at(page.path, 1, "start a page with # Title") }
+    page.source = str(from_c(source))
+    // Verification also reads the chapter list, without rendering articles.
+    var pos = 2
+    while source[pos] == ' ' || source[pos] == '\t' { pos += 1 }
+    if source[pos] == 0 || source[pos] == '\r' || source[pos] == '\n' {
+        fail_at(page.path, 1, "expected a title")
+    }
     page.label = label
     page.group = group
     page.prev = book.last
@@ -229,53 +269,38 @@ fn read_page(book: *Book, file: *u8, label: *u8, group: *u8) -> *Page {
     return page
 }
 
-fn run_end(s: *u8, start: i64) -> i64 {
-    var i = start + 1
-    while s[i] == s[start] { i += 1 }
-    return i
+// Only a leading "- [label](file.md)" in the overview orders chapters.
+// Other lists stay in the article. The same nodes drive the rendered links.
+fn chapter_item(index: *Page, item: *md.Node, group: *u8) {
+    let source = index.source
+    if item.start < 0 || item.start >= source.len || source[item.start] != '-' { return }
+    let paragraph = item.first
+    if paragraph == null || paragraph.kind != md.Paragraph { return }
+    let link = paragraph.first
+    if link == null || link.kind != md.Link || link.start != item.start + 2 || link.text.len == 0 { return }
+    var file = to_c(index.book.site.a, link.destination)
+    if starts(file, "./") { file = file + 2 }
+    if !ends(file, ".md") || find(file, 0, "/") >= 0 || equal(file, "README.md") { return }
+    read_page(index.book, file, inline_label(index, null, link, null), group);
 }
 
-fn closes_fence(s: *u8, fence: *u8) -> bool {
-    return starts(s, fence) && s[run_end(s, 0)] == 0
-}
-
-// An ordinary Markdown list doubles as navigation. Pages still appear if
-// their author has not placed them in the reading order yet.
 fn read_pages(book: *Book) {
     let a = book.site.a
     let index = read_page(book, "README.md", null, "")
     var group: *u8 = ""
-    var line = index.text
-    var fence: *u8 = null
-    var display = false
-    while line != null {
-        let s = line.text
-        let line_no = line.index
-        line = line.next
-        if fence != null {
-            if closes_fence(trim(a, s), fence) { fence = null }
-            continue
+    book.overview = chapter_blocks(a, index)
+    var block = book.overview
+    while block != null {
+        if block.kind == md.Heading && block.level == 2 {
+            group = inline_label(index, null, block, null)
+        } else if block.kind == md.List {
+            var item = block.first
+            while item != null {
+                chapter_item(index, item, group)
+                item = item.next
+            }
         }
-        if display {
-            if ends(trim(a, s), "$$") { display = false }
-            continue
-        }
-        if starts(s, "\x60\x60\x60") || starts(s, "~~~") {
-            fence = substring(a, s, run_end(s, 0))
-            continue
-        }
-        if starts(s, "$$") { display = !ends(trim(a, s + 2), "$$"); continue }
-        if starts(s, "## ") { group = inline_label(index, null, trim(a, s + 3), line_no, true) }
-        if !starts(s, "- [") { continue }
-        let end = delimiter_end(s, 3, "]")
-        if end <= 3 || s[end + 1] != '(' { continue }
-        let close = link_end(s, end + 2)
-        if close < 0 { continue }
-        var file = substring(a, s + end + 2, close - end - 2)
-        if starts(file, "./") { file = file + 2 }
-        if !ends(file, ".md") || find(file, 0, "/") >= 0 || equal(file, "README.md") { continue }
-        let label = inline_label(index, null, substring(a, s + 3, end - 3), line_no, false)
-        read_page(book, file, label, group)
+        block = block.next
     }
     var entry = entries(a, book.dir)
     while entry != null {

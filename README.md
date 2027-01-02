@@ -4,9 +4,10 @@
 
 [Korean](README.ko.md) · [Read the jihoop manual](https://jihoop-lang.github.io/jihoop/docs/) · [Try a program and proof](https://jihoop-lang.github.io/jihoop/docs/start/)
 
-Folio turns a directory of Markdown files into a static site. The parser,
-link resolver, template engine, search indexer and library reference generator
-are [written in Jihoop](src/main.jhp). A page can include TeX formulas and
+Folio turns a directory of Markdown files into a static site. It uses the
+[Jihoop Markdown parser](https://github.com/jihoop-lang/markdown) to read
+chapters. Folio [renders the pages](src/markdown.jhp), resolves links, builds
+the search index and generates library references. A page can include TeX formulas and
 editable jihoop examples. Readers can **Run** a program or **Check** a proof
 using the compiler in a browser worker.
 
@@ -20,12 +21,16 @@ for your platform and add its `bin/` directory to `PATH`. Keep `runtime/`
 beside `bin/` as specified in [project.jhp](project.jhp).
 
 Folio runs on Linux x86-64 and AArch64 with procfs, macOS on Apple Silicon
-and Windows x64. To build from source, run
-`jihoop build --offline` in this checkout. Keep `runtime/` next to `out/` when moving the build.
+and Windows x64. To build from source, run `jihoop fetch --locked` once
+to fetch the parser pinned in [jihoop.lock](jihoop.lock), then
+`jihoop build --offline`. With a local clone containing that commit,
+`jihoop fetch --locked --local markdown ../markdown` also works offline.
+Keep `runtime/` next to `out/` when moving the build.
 On Windows, try these commands in PowerShell.
 
 ```powershell
-jihoop build
+jihoop fetch --locked
+jihoop build --offline
 .\out\folio.exe init ".\out\field notes"
 .\out\folio.exe build ".\out\field notes\folio.toml"
 .\out\folio.exe dev ".\out\field notes\folio.toml"
@@ -40,6 +45,7 @@ git clone https://github.com/jihoop-lang/folio.git
 (cd jihoop && ./bootstrap/stage1)
 export PATH="$PWD/jihoop/out:$PATH"
 cd folio
+jihoop fetch --locked
 jihoop build --offline
 jihoop build playground -- ../jihoop
 out/folio init out/notes

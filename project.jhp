@@ -6,4 +6,8 @@ pub fn project() = Package {
     entry: "src/main.jhp",
 }
 
+pub fn dependencies() = [
+    git("markdown", "https://github.com/jihoop-lang/markdown.git", rev("8a1fcf3209883c09432fc7f07fb4a9bba88346bc")),
+]
+
 pub fn resources() = [tree("runtime", "runtime"), file("LICENSE", "LICENSE")]

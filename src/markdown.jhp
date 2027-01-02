@@ -1,15 +1,20 @@
 include "inline.jhp"
+import std.text { lines as code_lines }
 
-fn prose(page: *Page, text: *u8, line: i64) {
-    index_text(page, text)
-    var ctx = Inline { page: page, out: page.body, line: line, markup: &page.last.markup, label_only: false }
-    inline_text(&ctx, text, page.last.text.len - length(text), 0, true)
+// The parser returns the same normalized Markdown used by the search index.
+// Keep the original delimiters in the index and hide them with byte ranges.
+fn prose(page: *Page, node: *md.Node) {
+    if node == null { index_text(page, ""); return }
+    let base = index_span(page.last, node.text)
+    var ctx = Inline { page, out: page.body, base, markup: &page.last.markup, label_only: false }
+    inline_nodes(&ctx, node)
 }
 
-fn render_heading(page: *Page, line: *Line, level: i64, tab: bool) {
+fn render_heading(page: *Page, node: *md.Node, tab: bool) {
     let a = page.book.site.a
     let b = page.body
-    let text = trim(a, line.text + level + 1)
+    let text = to_c(a, node.text)
+    let level = node.level
     // Generate the ID from the original source for existing bookmarks.
     let h = heading(page, text, level)
     let tag = join(a, "h", number(a, level))
@@ -18,7 +23,7 @@ fn render_heading(page: *Page, line: *Line, level: i64, tab: bool) {
     add(b, " id=\"")
     html(b, h.id)
     add(b, "\">")
-    h.title = inline_label(page, h, text, line.index, true)
+    h.title = inline_label(page, h, node, null)
     if level == 1 {
         if page.label == null { page.label = h.title }
         page.title = h.title
@@ -41,13 +46,12 @@ fn render_heading(page: *Page, line: *Line, level: i64, tab: bool) {
     add(b, ">\n")
 }
 
-fn fenced(page: *Page, line: *Line) -> *Line {
+// Code is literal. Folio alone interprets the playground options.
+fn fenced(page: *Page, node: *md.Node) {
     let site = page.book.site
     let a = site.a
     let b = page.body
-    let width = run_end(line.text, 0)
-    let fence = substring(a, line.text, width)
-    let info = trim(a, line.text + width)
+    let info = to_c(a, node.info)
     var end = 0
     while info[end] != 0 && !space(info[end]) { end += 1 }
     let lang = if end == 0 { "text" } else { substring(a, info, end) }
@@ -60,7 +64,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
         while flags[pos] != 0 && !space(flags[pos]) { pos += 1 }
         let mode = substring(a, flags, pos)
         if !equal(mode, "run") && !equal(mode, "check") {
-            fail_at(page.path, line.index, "expected jihoop run or jihoop check")
+            fail_at(page.path, node.line, "expected jihoop run or jihoop check")
         }
         var input = false
         var project = false
@@ -71,7 +75,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
             let option = substring(a, flags + start, pos - start)
             if equal(option, "stdin") {
                 if input || !equal(mode, "run") {
-                    fail_at(page.path, line.index, "use stdin once with jihoop run")
+                    fail_at(page.path, node.line, "use stdin once with jihoop run")
                 }
                 input = true
             } else if !project && starts(option, "project=") && identifier(option + 8) {
@@ -79,7 +83,7 @@ fn fenced(page: *Page, line: *Line) -> *Line {
                 add(b, " data-project=\"")
                 html(b, option + 8)
                 push(b, '"')
-            } else { fail_at(page.path, line.index, "expected project=NAME or stdin") }
+            } else { fail_at(page.path, node.line, "expected project=NAME or stdin") }
         }
         if !equal(site.playground, "off") {
             if input { add(b, " data-stdin") }
@@ -91,224 +95,110 @@ fn fenced(page: *Page, line: *Line) -> *Line {
     add(b, "><pre><code class=\"language-")
     html(b, lang)
     add(b, "\">")
-    var next = line.next
-    while next != null && !closes_fence(trim(a, next.text), fence) {
-        html(b, next.text)
-        push(b, '\n')
-        index_text(page, next.text)
-        next = next.next
-    }
-    if next == null { fail_at(page.path, line.index, "unclosed code fence") }
+    for c in node.text { html_char(b, c) }
+    for line in code_lines(node.text) { index_span(page.last, line); }
     add(b, "</code></pre></div>\n")
-    return next.next
 }
 
-fn display_math(page: *Page, line: *Line) -> *Line {
+fn display_math(page: *Page, node: *md.Node) {
     let a = page.book.site.a
-    let b = buffer(a)
-    var s = trim(a, line.text + 2)
-    var cur = line
-    var start = line.index
-    while true {
-        let done = ends(s, "$$")
-        if done { s = substring(a, s, length(s) - 2) }
-        if s[0] != 0 || (b.len > 0 && !done) {
-            if b.len == 0 { start = cur.index }
-            if b.len > 0 { push(b, '\n') }
-            add(b, s)
-        }
-        cur = cur.next
-        if done { break }
-        if cur == null { fail_at(page.path, line.index, "unclosed display math") }
-        s = trim(a, cur.text)
+    let source = page.source
+    var line = node.line
+    // A formula can start after empty lines following the opening fence.
+    var cr = false
+    for i in node.start..node.inner_start {
+        if i < 0 || i >= source.len { break }
+        if source[i] == '\r' || (source[i] == '\n' && !cr) { line += 1 }
+        cr = source[i] == '\r'
     }
-    if b.len == 0 { fail_at(page.path, line.index, "empty display math") }
-    let formula = finish(b)
-    let label = math_span(page, page.body, formula, true, start)
+    let formula = to_c(a, node.text)
+    let label = math_span(page, page.body, formula, true, line)
     push(page.body, 10)
-    index_text(page, formula)
-    if !equal(label, formula) {
-        let end = page.last.text.len
-        mark_text(a, &page.last.markup, end - b.len, end, label)
-    }
-    return cur
+    let base = index_span(page.last, node.text)
+    if !equal(label, formula) { mark_text(a, &page.last.markup, base, base + node.text.len, label) }
 }
 
-fn table_rule(s: *u8) -> bool {
-    if s[0] != '|' { return false }
-    var i = 1
-    var hyphens = 0
-    while s[i] != 0 {
-        let c = s[i]
-        if c == '-' { hyphens += 1 }
-        else if c != ':' && c != '|' && !space(c) { return false }
-        i += 1
-    }
-    return hyphens > 0
-}
-
-fn cells(page: *Page, line: *Line) -> *Entry {
-    let a = page.book.site.a
-    let s = trim(a, line.text)
-    var head: *Entry = null
-    var tail = &head
-    var i = 1
-    while s[i] != 0 {
-        let start = i
-        while s[i] != 0 && s[i] != '|' {
-            if s[i] == '\\' && s[i + 1] != 0 { i += 2; continue }
-            if s[i] == 96 { i = code_span(s, i).after; continue }
-            if s[i] == '$' {
-                let end = inline_math_end(s, i)
-                if end >= 0 { i = end + 1; continue }
-            }
-            i += 1
-        }
-        let e = alloc_one(Entry, a)
-        e.name = trim(a, substring(a, s + start, i - start))
-        *tail = e
-        tail = &e.next
-        if s[i] != 0 { i += 1 }
-    }
-    return head
-}
-
-fn table_row(page: *Page, line: *Line, rules: *Entry, header: bool) {
+fn table_row(page: *Page, row: *md.Node, header: bool) {
     let b = page.body
     add(b, "<tr>")
-    var cell = cells(page, line)
-    var rule = rules
-    while cell != null && rule != null {
+    var cell = row.first
+    while cell != null {
         add(b, if header { "<th scope=\"col\"" } else { "<td" })
-        if ends(rule.name, ":") {
-            add(b, if rule.name[0] == ':' { " class=\"center\"" } else { " class=\"right\"" })
-        }
+        if cell.align == md.Center { add(b, " class=\"center\"") }
+        else if cell.align == md.Right { add(b, " class=\"right\"") }
         push(b, '>')
-        prose(page, cell.name, line.index)
+        prose(page, cell)
         add(b, if header { "</th>" } else { "</td>" })
         cell = cell.next
-        rule = rule.next
     }
-    if cell != null || rule != null { fail_at(page.path, line.index, "inconsistent number of table columns") }
     add(b, "</tr>\n")
 }
 
-fn render_table(page: *Page, line: *Line) -> *Line {
+fn render_table(page: *Page, node: *md.Node) {
     let b = page.body
-    let rules = cells(page, line.next)
     page.tables += 1
     add(b, "<div class=\"folio-table\" tabindex=\"0\" role=\"region\" aria-label=\"")
     html(b, page.last.title)
     add(b, localize(page.book, " · Table ", " · 표 "))
     add(b, number(page.book.site.a, page.tables))
     add(b, "\"><table><thead>")
-    table_row(page, line, rules, true)
+    table_row(page, node.first, true)
     add(b, "</thead><tbody>\n")
-    var cur = line.next.next
-    while cur != null && cur.text[0] == '|' {
-        table_row(page, cur, rules, false)
-        cur = cur.next
+    var row = node.first.next
+    while row != null {
+        table_row(page, row, false)
+        row = row.next
     }
     add(b, "</tbody></table></div>\n")
-    return cur
 }
 
-fn marker(s: *u8) -> i64 {
-    if (s[0] == '-' || s[0] == '*' || s[0] == '+') && s[1] == ' ' { return 2 }
-    var i = 0
-    while digit(s[i]) { i += 1 }
-    if i > 0 && starts(s + i, ". ") { return i + 2 }
-    return 0
-}
-
-fn heading_level(s: *u8) -> i64 {
-    var i = 0
-    while s[i] == '#' { i += 1 }
-    if i >= 1 && i <= 6 && s[i] == ' ' { return i }
-    return 0
-}
-
-fn block_start(line: *Line) -> bool {
-    let s = line.text
-    return heading_level(s) != 0 || starts(s, "\x60\x60\x60") || starts(s, "~~~") ||
-        starts(s, "$$") || marker(s) != 0 || starts(s, "> ") || equal(s, "---") ||
-        (s[0] == '|' && line.next != null && table_rule(line.next.text))
-}
-
-fn list_block(page: *Page, line: *Line) -> *Line {
-    let a = page.book.site.a
+// Folio's Markdown dialect uses flat lists and one paragraph per item.
+fn list_block(page: *Page, node: *md.Node) {
     let b = page.body
-    let ordered = digit(line.text[0])
-    add(b, if ordered { "<ol>\n" } else { "<ul>\n" })
-    var cur = line
-    while cur != null && marker(cur.text) > 0 && digit(cur.text[0]) == ordered {
-        let first = cur.index
-        let item = buffer(a)
-        add(item, cur.text + marker(cur.text))
-        cur = cur.next
-        while cur != null && !block_start(cur) {
-            let text = trim(a, cur.text)
-            if text[0] == 0 { break }
-            push(item, ' ')
-            add(item, text)
-            cur = cur.next
-        }
+    add(b, if node.ordered { "<ol>\n" } else { "<ul>\n" })
+    var item = node.first
+    while item != null {
         add(b, "<li>")
-        prose(page, finish(item), first)
+        prose(page, item.first)
         add(b, "</li>\n")
+        item = item.next
     }
-    add(b, if ordered { "</ol>\n" } else { "</ul>\n" })
-    return cur
+    add(b, if node.ordered { "</ol>\n" } else { "</ul>\n" })
 }
 
 fn render_page(page: *Page) {
-    let a = page.book.site.a
     let b = page.body
     // A themed overview groups the introduction, chapters and examples
     // without changing their heading IDs, search entries or translations.
     let overview = page.book.site.theme != null && page == page.book.pages
     var subsection = false
-    var cur = page.text
-    while cur != null {
-        let s = cur.text
-        let level = heading_level(s)
-        if trim(a, s)[0] == 0 { cur = cur.next }
-        else if level > 0 {
-            if level == 1 && page.first != null { fail_at(page.path, cur.index, "use one # Title per page") }
+    let temp = arena()
+    defer release(temp)
+    var node = if page == page.book.pages { page.book.overview } else { chapter_blocks(temp, page) }
+    while node != null {
+        let k = node.kind
+        if k == md.Heading {
+            let level = node.level
+            if level == 1 && page.first != null { fail_at(page.path, node.line, "use one # Title per page") }
             if overview && level <= 3 {
                 if subsection { add(b, "</section>\n") }
                 if level == 2 { add(b, "</section>\n") }
                 add(b, "<section>\n")
                 subsection = level == 3
             }
-            render_heading(page, cur, level, overview && level == 3)
-            cur = cur.next
-        }
-        else if starts(s, "\x60\x60\x60") || starts(s, "~~~") { cur = fenced(page, cur) }
-        else if starts(s, "$$") { cur = display_math(page, cur) }
-        else if marker(s) > 0 { cur = list_block(page, cur) }
-        else if s[0] == '|' && cur.next != null && table_rule(cur.next.text) { cur = render_table(page, cur) }
-        else if equal(s, "---") { add(b, "<hr>\n"); cur = cur.next }
-        else {
-            let quote = starts(s, "> ")
-            let text = buffer(a)
-            let first = cur.index
-            while cur != null && trim(a, cur.text)[0] != 0 {
-                if quote {
-                    if !starts(cur.text, "> ") { break }
-                    add(text, trim(a, cur.text + 2))
-                } else {
-                    if block_start(cur) { break }
-                    add(text, trim(a, cur.text))
-                }
-                push(text, ' ')
-                cur = cur.next
-            }
-            if text.len == 0 { fail_at(page.path, first, "cannot parse paragraph") }
+            render_heading(page, node, overview && level == 3)
+        } else if k == md.CodeBlock { fenced(page, node) }
+        else if k == md.DisplayMath { display_math(page, node) }
+        else if k == md.List { list_block(page, node) }
+        else if k == md.Table { render_table(page, node) }
+        else if k == md.ThematicBreak { add(b, "<hr>\n") }
+        else if k == md.Paragraph || k == md.BlockQuote {
+            let quote = k == md.BlockQuote
             add(b, if quote { "<blockquote><p>" } else { "<p>" })
-            prose(page, trim(a, finish(text)), first)
+            prose(page, if quote { node.first } else { node })
             add(b, if quote { "</p></blockquote>\n" } else { "</p>\n" })
-        }
+        } else { fail_at(page.path, node.line, "unsupported Markdown block") }
+        node = node.next
     }
     if subsection { add(b, "</section>\n") }
     if overview { add(b, "</section>\n") }

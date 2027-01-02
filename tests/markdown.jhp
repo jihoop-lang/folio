@@ -149,3 +149,34 @@ pub fn test_missing_translation(ctx: *Context) {
     invalid(ctx, `# Title
 [한국어](ko/tables.md#표)`, "tables.md:2: unknown page ko/tables.md")
 }
+
+// Keep editor-only syntax literal when publishing existing books.
+pub fn test_folio_syntax(ctx: *Context) {
+    init(ctx);
+    replace_file(ctx, "docs/boolean.md", `# Boolean
+
+_name_ ~~removed~~ <https://example.org/> & <b>raw</b>
+
+- [x] done
+- [ ] later
+
+*kept* and **bold**
+`)
+    cli(ctx, ["build"]);
+    cli(ctx, ["verify"]);
+    let page = read(ctx, "dist/boolean/index.html")
+    has(page, ["_name_ ~~removed~~ &lt;https://example.org/&gt; &amp; &lt;b&gt;raw&lt;/b&gt;",
+               "<li>[x] done</li>", "<li>[ ] later</li>", "<em>kept</em> and <strong>bold</strong>"])
+}
+
+// Reject recovered blocks with the original one-based line, including CRLF.
+pub fn test_issue_lines(ctx: *Context) {
+    init(ctx);
+    for item in [["# A\r\n\r\n한글\r\n~~~demo\r\nx", "boolean.md:4: unclosed code fence"],
+                 ["# A\n\n$$\n", "boolean.md:3: unclosed display math"],
+                 ["# A\n\n$$\n$$\n", "boolean.md:3: empty display math"],
+                 ["# A\n\n| a | b |\n| --- | --- |\n| c |", "boolean.md:5: inconsistent number of table columns"]] {
+        replace_file(ctx, "docs/boolean.md", str(item[0]))
+        expect_command(ctx, [binary(ctx), "build"], 1, exact(""), includes(str(item[1])))
+    }
+}
