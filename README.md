@@ -1,4 +1,4 @@
-# Folio 0.6.0
+# Folio 0.7.0
 
 [Manual](https://jihoop-lang.github.io/folio/) · [The Jihoop Project](https://jihoop-lang.github.io/) · [Contributing](https://github.com/jihoop-lang/.github/blob/main/CONTRIBUTING.md)
 

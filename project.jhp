@@ -2,7 +2,7 @@ import std.package *
 
 pub fn project() = Package {
     name: "folio",
-    version: "0.6.0",
+    version: "0.7.0",
     entry: "src/main.jhp",
 }
 
