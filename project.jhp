@@ -7,7 +7,7 @@ pub fn project() = Package {
 }
 
 pub fn dependencies() = [
-    git("markdown", "https://github.com/jihoop-lang/markdown.git", rev("8a1fcf3209883c09432fc7f07fb4a9bba88346bc")),
+    git("markdown", "https://github.com/jihoop-lang/markdown.git", rev("c7246afcd0f21ea2671c7a37265868612f658a1c")),
 ]
 
 pub fn resources() = [tree("runtime", "runtime"), file("LICENSE", "LICENSE")]
