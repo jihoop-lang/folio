@@ -114,7 +114,7 @@ pub fn test_chapter_order(ctx: *Context) {
     cli(ctx, ["verify"]);
 }
 
-// Only leading dash links order chapters. Quotes and other list markers remain prose.
+// Only single-line leading dash links order chapters.
 pub fn test_overview_links(ctx: *Context) {
     init(ctx);
     replace_file(ctx, "docs/README.md", `# Welcome
@@ -126,6 +126,8 @@ pub fn test_overview_links(ctx: *Context) {
 > - [Quote](another.md)
 
 - Before [link](another.md)
+- [Wrapped
+  line](another.md)
 - [**First**](./boolean.md) intro
 - [Second](another.md)
 `)

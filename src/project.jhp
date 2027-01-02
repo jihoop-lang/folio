@@ -269,8 +269,8 @@ fn read_page(book: *Book, file: *u8, label: *u8, group: *u8) -> *Page {
     return page
 }
 
-// Only a leading "- [label](file.md)" in the overview orders chapters.
-// Other lists stay in the article. The same nodes drive the rendered links.
+// Only a leading "- [label](file.md)" on one line orders chapters.
+// Wrapped links still render as prose in the overview.
 fn chapter_item(index: *Page, item: *md.Node, group: *u8) {
     let source = index.source
     if item.start < 0 || item.start >= source.len || source[item.start] != '-' { return }
@@ -278,6 +278,9 @@ fn chapter_item(index: *Page, item: *md.Node, group: *u8) {
     if paragraph == null || paragraph.kind != md.Paragraph { return }
     let link = paragraph.first
     if link == null || link.kind != md.Link || link.start != item.start + 2 || link.text.len == 0 { return }
+    for i in link.start..link.end {
+        if i < 0 || i >= source.len || source[i] == '\r' || source[i] == '\n' { return }
+    }
     var file = to_c(index.book.site.a, link.destination)
     if starts(file, "./") { file = file + 2 }
     if !ends(file, ".md") || find(file, 0, "/") >= 0 || equal(file, "README.md") { return }
