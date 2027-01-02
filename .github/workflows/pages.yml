@@ -21,22 +21,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jihoop-lang/jihoop@c324885cd4a7c24cde647176a4fc7e0cfead4eea # Jihoop 0.26.0
+      - uses: jihoop-lang/jihoop@main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.repository != 'jihoop-lang/folio'
         with:
           repository: jihoop-lang/folio
-          ref: d5245962de4c696f1e84dffb351f10a62dc8675a # Folio 0.5.0
+          ref: main
           path: out/tools/folio
           persist-credentials: false
       - name: Check this revision of Folio's own manual
         if: github.repository == 'jihoop-lang/folio'
         run: |
-          jihoop fetch --locked
+          jihoop fetch
           jihoop ci pages --offline
-      - name: Render and check both languages with the pinned Folio compiler
+      - name: Render and check both languages with Folio main
         if: github.repository != 'jihoop-lang/folio'
-        run: jihoop -C out/tools/folio ci pages --offline -- "$GITHUB_WORKSPACE"
+        run: |
+          jihoop -C out/tools/folio fetch
+          jihoop -C out/tools/folio ci pages --offline -- "$GITHUB_WORKSPACE"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.ref == 'refs/heads/main'
         with:

@@ -47,7 +47,7 @@ module forwards all public members with `*`.
 
 ## Run the same job as CI
 
-From a Folio checkout, run `jihoop fetch --locked` once to get the Markdown
+From a Folio checkout, run `jihoop fetch` once to get the Markdown
 parser. Run `jihoop ci pages --offline` to build this
 manual, typeset its formulas and check the generated site. To check
 another project that has its own `folio.toml`, supply the project directory

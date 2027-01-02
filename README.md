@@ -13,7 +13,7 @@ using the compiler in a browser worker.
 
 ## Make a site
 
-With Git and [Jihoop 0.26.0 or later](https://jihoop-lang.github.io/jihoop/#install),
+With Git and [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main),
 run `jihoop install folio`.
 The explicit form `jihoop install https://github.com/jihoop-lang/folio.git`
 also installs the command with its templates, themes and static assets. You can also unpack a [release](https://github.com/jihoop-lang/folio/releases)
@@ -21,15 +21,14 @@ for your platform and add its `bin/` directory to `PATH`. Keep `runtime/`
 beside `bin/` as specified in [project.jhp](project.jhp).
 
 Folio runs on Linux x86-64 and AArch64 with procfs, macOS on Apple Silicon
-and Windows x64. To build from source, run `jihoop fetch --locked` once
-to fetch the parser pinned in [jihoop.lock](jihoop.lock), then
-`jihoop build --offline`. With a local clone containing that commit,
-`jihoop fetch --locked --local markdown ../markdown` also works offline.
+and Windows x64. To build from source, run `jihoop fetch` to get the Markdown
+parser from `main`, then `jihoop build --offline`. With a local checkout,
+`jihoop fetch --local markdown ../markdown` also works offline.
 Keep `runtime/` next to `out/` when moving the build.
 On Windows, try these commands in PowerShell.
 
 ```powershell
-jihoop fetch --locked
+jihoop fetch
 jihoop build --offline
 .\out\folio.exe init ".\out\field notes"
 .\out\folio.exe build ".\out\field notes\folio.toml"
@@ -45,7 +44,7 @@ git clone https://github.com/jihoop-lang/folio.git
 (cd jihoop && ./bootstrap/stage1)
 export PATH="$PWD/jihoop/out:$PATH"
 cd folio
-jihoop fetch --locked
+jihoop fetch
 jihoop build --offline
 jihoop build playground -- ../jihoop
 out/folio init out/notes
@@ -153,7 +152,7 @@ When a compiler error points into the example, select the underlined
 [source location](docs/writing.md#correct-an-error) to return to the editor.
 You can type over the selected name and run or check the block again.
 
-Both **Run** and **Check** use Jihoop 0.26.0's compile-time checks.
+Both **Run** and **Check** use the compile-time checks from Jihoop main.
 An invalid index or division stops compilation before any output from the
 program. For programs that start and then report an error, a custom editor
 can send `{mode: "run", source, runtimeErrors: true}` to receive a separate

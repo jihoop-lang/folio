@@ -45,7 +45,7 @@ API 항목의 `module` 필드에는 가져오기 경로가 점으로 구분되�
 
 ## CI와 같은 작업 실행하기
 
-Folio 저장소에서 `jihoop fetch --locked`로 Markdown 파서를 한 번 받습니다.
+Folio 저장소에서 `jihoop fetch`로 Markdown 파서를 한 번 받습니다.
 `jihoop ci pages --offline`을 실행하면 이 설명서를 만들고
 수식을 렌더링한 뒤 결과를 검사합니다. 다른 프로젝트에 `folio.toml`이 있다면
 `--` 뒤에 해당 디렉터리를 지정하세요. 결과는 선택한 프로젝트의 `out/site`에

@@ -12,7 +12,7 @@ Folio는 Markdown 파일을 정적 웹사이트로 만드는 도구입니다.
 
 ## 첫 사이트 만들기
 
-Git과 [Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
+Git과 [Jihoop main](https://github.com/jihoop-lang/jihoop/tree/main)을
 준비하고 `jihoop install folio`를 실행하세요.
 `jihoop install https://github.com/jihoop-lang/folio.git`처럼 URL을 지정해도
 명령과 템플릿, 테마, 정적 파일을 함께 설치합니다.
@@ -21,14 +21,14 @@ Git과 [Jihoop 0.26.0 이상](https://jihoop-lang.github.io/jihoop/#install)을
 [project.jhp](project.jhp)에 따라 `runtime/`은 `bin/`과 나란히 두세요.
 
 Folio는 procfs가 있는 리눅스 x86-64와 AArch64, Apple Silicon을 쓰는 macOS,
-Windows x64에서 동작합니다. 소스에서 빌드하려면 `jihoop fetch --locked`로
-[jihoop.lock](jihoop.lock)에 고정된 파서를 한 번 받은 뒤 `jihoop build --offline`을
-실행하세요. 해당 커밋이 로컬에 있다면 `jihoop fetch --locked --local markdown ../markdown`으로
+Windows x64에서 동작합니다. 소스에서 빌드하려면 `jihoop fetch`로
+Markdown 파서의 `main` 브랜치를 받은 뒤 `jihoop build --offline`을
+실행하세요. 로컬 저장소가 있다면 `jihoop fetch --local markdown ../markdown`으로
 오프라인에서도 준비할 수 있습니다. 빌드 결과를 옮길 때는 `out/`과
 같은 위치에 `runtime/`을 두세요. Windows PowerShell에서는 다음과 같이 실행합니다.
 
 ```powershell
-jihoop fetch --locked
+jihoop fetch
 jihoop build --offline
 .\out\folio.exe init ".\out\한글 노트"
 .\out\folio.exe build ".\out\한글 노트\folio.toml"
@@ -46,7 +46,7 @@ git clone https://github.com/jihoop-lang/folio.git
 (cd jihoop && ./bootstrap/stage1)
 export PATH="$PWD/jihoop/out:$PATH"
 cd folio
-jihoop fetch --locked
+jihoop fetch
 jihoop build --offline
 jihoop build playground -- ../jihoop
 out/folio init out/notes
@@ -146,7 +146,7 @@ API를 찾아본 다음 같은 탭에서 [수정한 코드](docs/ko/writing.md#�
 예제에서 컴파일 오류가 나면 밑줄 친 [오류 위치](docs/ko/writing.md#오류-고치기)를
 눌러 편집기로 돌아가세요. 선택된 이름을 고친 뒤 다시 실행하거나 검사할 수 있습니다.
 
-**실행**과 **검사** 모두 Jihoop 0.26.0의 컴파일 시점 검사를 사용합니다.
+**실행**과 **검사** 모두 Jihoop main의 컴파일 시점 검사를 사용합니다.
 잘못된 인덱스나 나눗셈이 있으면 프로그램이 출력을 내기 전에 컴파일이
 중단됩니다. 직접 만든 편집기에서는 `{mode: "run", source, runtimeErrors: true}`를
 보내 프로그램이 실행된 뒤 실패했을 때 표준 오류를 `stderr`로 따로 받을 수
